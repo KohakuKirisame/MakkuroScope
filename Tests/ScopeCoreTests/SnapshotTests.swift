@@ -2,7 +2,8 @@
 
 import Foundation
 import Testing
-@testable import ScopeCore
+@testable import Calcifer
+import Susuwatari
 
 @Test func batteryCapacity() {
     #expect(Power.percentage(current: 0, maximum: 100) == 0)
@@ -12,7 +13,7 @@ import Testing
 }
 
 @Test func missingAndEmptyReadings() throws {
-    let port = Port(kind: .usbC, number: 1, connected: nil, activeTransports: [],
+    let port = Susuwatari.Port(kind: .usbC, number: 1, connected: nil, activeTransports: [],
                     connectionCount: 0, overcurrentCount: nil)
     let encoded = try JSONEncoder().encode(port)
     let row = try #require(JSONSerialization.jsonObject(with: encoded) as? [String: Any])

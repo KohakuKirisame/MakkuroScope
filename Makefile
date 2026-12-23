@@ -8,7 +8,7 @@ app: build .build/AppIcon.icns
 	cp .build/release/MakkuroScope $(CONTENTS)/MacOS/
 	cp .build/release/makkuro dist/
 	cp Resources/Info.plist $(CONTENTS)/
-	cp LICENSE .build/AppIcon.icns $(CONTENTS)/Resources/
+	cp LICENSE Resources/Mascot*.svg .build/AppIcon.icns $(CONTENTS)/Resources/
 	codesign --force --sign - $(APP)
 
 build:

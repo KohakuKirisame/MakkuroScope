@@ -2,15 +2,16 @@
 
 # MakkuroScope
 
-**A native macOS hardware inspector for your window, menu bar, and terminal.** Check which USB-C ports are active, see how your Mac is powered, and copy a hardware snapshot as JSON. Everything runs locally, without an account or administrator privileges.
+**A native USB-C, power and display inspector for macOS.** Follow a device through its hubs, compare a cable’s declared capabilities with its active link, or see how battery power changes under load. MakkuroScope runs locally in a window, the menu bar, or Terminal.
 
-## What you can see
+## Explore your hardware
 
-- **USB-C and MagSafe** — connection state, active transports, connection counts, and overcurrent events reported by macOS.
-- **USB devices** — vendor ID, product ID, and device class in hexadecimal.
-- **Power and system** — power source, battery percentage, charging state, adapter rating, macOS version, logical CPU count, physical memory, and thermal state.
+- **Ports and cables** — inspect USB-C and MagSafe, USB4, Thunderbolt and DisplayPort links, lane counts, E-marker declarations, and controller faults. Name cables, compare observed sessions and inspect the counters behind each stability score.
+- **Power** — view advertised USB-PD options, the selected contract, battery health, charging limits and available live meters. Charts show peaks, time-weighted averages and accumulated energy across observed intervals.
+- **Displays** — check pixel and logical resolutions, refresh rates, available modes, HDR, compression and display paths.
+- **Devices** — explore the USB tree, search by name or ID, label routes, inspect descriptors and export SVG or JSON. USB storage read/write rates and latency are shown separately from predicted bandwidth and power budget constraints.
 
-Port details use undocumented IORegistry properties and vary by Mac and macOS version. Adapter wattage is the rating reported by the system. The app takes snapshots on demand and keeps no history.
+Hardware coverage varies by Mac and macOS release. The app uses private interfaces where needed. Missing readings stay unavailable. The charging-path estimate includes the supply and connectors. For an estimate of the cable itself, enter simultaneous meter readings from both ends.
 
 ## Build and run
 
@@ -23,14 +24,21 @@ open dist/MakkuroScope.app
 
 The app opens in a window on first launch. Choose **Use Menu Bar** for an icon-only menu bar app. Click the waveform icon to refresh the snapshot and open its panel. Choose **Use Window** to bring back the window and Dock icon. MakkuroScope remembers your choice.
 
-Use **Refresh** or **⌘R** in the window. **Copy JSON** copies the displayed snapshot. The command-line tool captures a fresh one each time.
+The app samples power and port state every two seconds and updates the device tree on hotplug. Choose **Refresh** or press **⌘R** for a full scan. **Copy JSON** copies the displayed snapshot. The command-line tool captures a fresh one each time.
 
 ```sh
 dist/makkuro
 dist/makkuro --json > snapshot.json
+dist/makkuro --topology
+dist/makkuro --topology svg > devices.svg
+dist/makkuro --topology json > devices.json
 ```
 
-Missing readings appear as unavailable, unknown, or a dash. JSON omits them. An empty USB device list means macOS reported no matching devices.
+## Local data
+
+Routine monitoring requires no network connection. Cable profiles keep up to 200 observed sessions each in local Application Support. Automatic matching requires a unique cable identity. Unidentified cables can be assigned manually on each connection. Route aliases and display preferences stay on this Mac.
+
+PD controller counters mapped by controller order are labeled as inferred and excluded from scoring. The stability score is the percentage of assessed connections without recorded fault increments. It depends on available counters and observation time. JSON omits missing readings and local matching keys. Exports can contain device names and routes. Review them before sharing.
 
 ## License and participation
 

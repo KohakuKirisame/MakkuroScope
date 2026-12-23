@@ -8,6 +8,7 @@ import ScopeCore
 @MainActor
 final class MakkuroScopeApp: NSObject, NSApplicationDelegate {
     private let monitor = Monitor()
+    private lazy var events = HardwareEvents(monitor: monitor)
     private var window: NSWindow?
     private var statusItem: NSStatusItem?
     private let panel = NSPopover()
@@ -22,12 +23,16 @@ final class MakkuroScopeApp: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         installMainMenu()
+        events.start()
         if UserDefaults.standard.bool(forKey: preference) {
             enterMenuBar()
+            monitor.refresh()
         } else {
             showWindow()
         }
     }
+
+    func applicationWillTerminate(_ notification: Notification) { events.stop() }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
         if let button = statusItem?.button {
@@ -57,7 +62,7 @@ final class MakkuroScopeApp: NSObject, NSApplicationDelegate {
             window.title = "MakkuroScope"
             window.styleMask = [.titled, .closable, .miniaturizable, .resizable]
             window.isReleasedWhenClosed = false
-            window.setContentSize(NSSize(width: 780, height: 660))
+            window.setContentSize(NSSize(width: 980, height: 740))
             window.center()
             window.setFrameAutosaveName("Overview")
             self.window = window
@@ -111,36 +116,15 @@ final class MakkuroScopeApp: NSObject, NSApplicationDelegate {
         main.setSubmenu(file, for: fileItem)
         file.addItem(withTitle: "Refresh", action: #selector(refresh), keyEquivalent: "r").target = self
         file.addItem(withTitle: "Close", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
+        let edit = NSMenu(title: "Edit")
+        let editItem = main.addItem(withTitle: "Edit", action: nil, keyEquivalent: "")
+        main.setSubmenu(edit, for: editItem)
+        for (title, action, key) in [("Cut", "cut:", "x"), ("Copy", "copy:", "c"),
+                                     ("Paste", "paste:", "v"), ("Select All", "selectAll:", "a")] {
+            edit.addItem(withTitle: title, action: NSSelectorFromString(action), keyEquivalent: key)
+        }
         NSApp.mainMenu = main
     }
 
     @objc private func refresh() { monitor.refresh() }
-}
-
-@Observable @MainActor
-final class Monitor {
-    private(set) var snapshot: Snapshot?
-    private(set) var refreshing = false
-    private(set) var copyLabel = "Copy JSON"
-
-    func refresh() {
-        guard !refreshing else { return }
-        refreshing = true
-        copyLabel = "Copy JSON"
-        Task {
-            snapshot = await Task.detached(priority: .userInitiated) { Snapshot.capture() }.value
-            refreshing = false
-        }
-    }
-
-    func copyJSON() {
-        guard let snapshot else { return }
-        do {
-            let json = try snapshot.json()
-            NSPasteboard.general.clearContents()
-            copyLabel = NSPasteboard.general.setString(json, forType: .string) ? "Copied" : "Copy failed"
-        } catch {
-            copyLabel = "Encoding failed"
-        }
-    }
 }

@@ -16,7 +16,13 @@ public struct Power: Encodable, Sendable {
     /// Adapter information supplied by macOS, distinct from real-time consumption.
     public let adapterWatts: Int?
 
-    static func capture() -> Self? {
+    public let charger: ChargerIdentity?
+    public let battery: BatteryStatus?
+    public let channels: [PowerChannel]
+    public let portPower: [PortPower]
+    public let soleInputPortID: String?
+
+    package static func capture() -> Self? {
         guard let info = IOPSCopyPowerSourcesInfo()?.takeRetainedValue() else { return nil }
         let source: Source?
         switch IOPSGetProvidingPowerSourceType(info)?.takeUnretainedValue() as String? {
@@ -29,6 +35,7 @@ public struct Power: Encodable, Sendable {
         let handles = IOPSCopyPowerSourcesList(info)?.takeRetainedValue() as? [AnyObject]
         var percent: Int?
         var charging: Bool?
+        var condition: String?
         for handle in handles ?? [] {
             guard let details = IOPSGetPowerSourceDescription(info, handle)?
                 .takeUnretainedValue() as? [String: Any],
@@ -38,13 +45,17 @@ public struct Power: Encodable, Sendable {
                 current: details[kIOPSCurrentCapacityKey] as? Int,
                 maximum: details[kIOPSMaxCapacityKey] as? Int
             )
+            condition = details[kIOPSBatteryHealthKey] as? String
             charging = details[kIOPSIsChargingKey] as? Bool
             break
         }
         let adapter = IOPSCopyExternalPowerAdapterDetails()?.takeRetainedValue() as? [String: Any]
         let watts = adapter?[kIOPSPowerAdapterWattsKey] as? Int
+        let energy = EnergyReader.capture(onAC: source == .ac, condition: condition)
         return Self(source: source, batteryPercent: percent, isCharging: charging,
-                    adapterWatts: watts.flatMap { $0 > 0 ? $0 : nil })
+                    adapterWatts: watts.flatMap { $0 >= 0 ? $0 : nil },
+                    charger: energy.charger, battery: energy.battery, channels: energy.channels,
+                    portPower: energy.ports, soleInputPortID: energy.soleInputPortID)
     }
 
     static func percentage(current: Int?, maximum: Int?) -> Int? {

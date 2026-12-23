@@ -15,7 +15,9 @@ This rule governs official collaboration. The software license is AGPL-3.0-only.
 ## Project layout
 
 - Swift 6, macOS 14+, SwiftPM. Run `make app` for the local app bundle and CLI in `dist/`. Use `swift test` for the focused core tests.
-- `Sources/ScopeCore/` owns hardware access, typed snapshots, and JSON. Keep registry handles scoped to collection. Read named properties only.
+- Every feature module must use its assigned codename in SwiftPM, source directories, and implementation. When responsibilities change, adjust names or module count and update the local development plan and code together. Never omit codenames or add empty targets.
+- Susuwatari collects hardware readings. Calcifer handles power. Dango builds device topology. Homura records history. GriefSeed analyzes faults. Reserve Hikaridama for community reports, Sibyl for interface inference, and Rebellion for version comparisons.
+- `Sources/ScopeCore/` assembles typed snapshots and JSON. Keep registry handles scoped to collection. Read named properties only.
 - `Sources/MakkuroScope/` hosts SwiftUI in a window or a menu bar popover. Keep mode selection persistent and share the snapshot. Collect off the main thread.
 - `Sources/ScopeCLI/` reads the same snapshot. Keep JSON on stdout and diagnostics on stderr.
 

@@ -15,7 +15,7 @@ Review excerpts before sharing. Omit serial numbers, hardware UUIDs, account nam
 ## Submit a change
 
 1. Build with `make app` on macOS 14 or later using Xcode with Swift 6.
-2. Keep hardware reads and conversions in `ScopeCore`. Use the same values and units in the app and CLI. Document the source of each new reading and how missing data appears.
+2. Keep hardware reads and conversions in the relevant Swift module. Assemble snapshots in `ScopeCore`. Use the same values and units in the app and CLI. Document the source of each new reading and how missing data appears.
 3. Keep changes focused. For logic changes, add a small regression case when useful. Run `swift test` for the core tests.
 4. Explain the behavior change and the hardware or sample data you used. Exclude local references, development notes, captures, and build products.
 

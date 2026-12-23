@@ -3,44 +3,82 @@
 import AppKit
 import SwiftUI
 import ScopeCore
+import Susuwatari
+import Calcifer
+import Dango
+import Homura
+import GriefSeed
 
 struct Dashboard: View {
     let monitor: Monitor
     let compact: Bool
     let switchMode: () -> Void
 
+    @State private var showMascot = false
+
     var body: some View {
         VStack(spacing: 0) {
             header
             Divider()
-            ScrollView {
-                if let snapshot = monitor.snapshot {
-                    VStack(alignment: .leading, spacing: compact ? 18 : 24) {
-                        overview(snapshot)
-                        ports(snapshot)
-                        usb(snapshot)
-                    }
-                    .padding(compact ? 16 : 24)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+            if let snapshot = monitor.snapshot {
+                if monitor.page == .devices, !compact, let topology = snapshot.topology {
+                    TopologyView(topology: topology)
                 } else {
-                    ProgressView("Reading hardware…").padding(40)
+                    ScrollView {
+                        LazyVStack(alignment: .leading, spacing: compact ? 16 : 20) {
+                            switch monitor.page {
+                            case .overview:
+                                overview(snapshot)
+                                ports(snapshot)
+                                if !compact { usb(snapshot) }
+                            case .ports:
+                                PortInspector(monitor: monitor, ports: snapshot.ports ?? [], compact: compact)
+                            case .cables:
+                                CableLibrary(monitor: monitor, compact: compact)
+                            case .power:
+                                if let power = snapshot.power {
+                                    PowerInspector(monitor: monitor, power: power, compact: compact)
+                                } else {
+                                    Text("Power data unavailable")
+                                }
+                            case .displays:
+                                if snapshot.displays.screens == nil { Text("Display modes unavailable") }
+                                ReadingSections(items: snapshot.displays.sections, compact: compact)
+                            case .devices:
+                                if let topology = snapshot.topology {
+                                    Text("\(topology.idlePortCount) idle bus ports · \(topology.findings.count) theoretical risks")
+                                    Button("Open device tree in window", action: switchMode)
+                                }
+                                usb(snapshot)
+                            }
+                        }
+                        .padding(compact ? 16 : 22)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    }.id(monitor.page)
                 }
+            } else {
+                ProgressView("Reading hardware…").frame(maxWidth: .infinity, maxHeight: .infinity)
             }
             Divider()
             footer
         }
         .background(Color(nsColor: .windowBackgroundColor))
-        .frame(minWidth: compact ? 370 : 690, minHeight: 450)
+        .frame(minWidth: compact ? 370 : 770, minHeight: compact ? 450 : 630)
         .frame(width: compact ? 370 : nil, height: compact ? 596 : nil)
     }
 
     private var header: some View {
         HStack(spacing: 12) {
-            Image(nsImage: NSApp.applicationIconImage)
-                .resizable().frame(width: compact ? 38 : 54, height: compact ? 38 : 54)
-                .accessibilityHidden(true)
+            Button { showMascot.toggle() } label: {
+                Image(nsImage: NSApp.applicationIconImage)
+                    .resizable().frame(width: compact ? 38 : 47, height: compact ? 38 : 47)
+            }
+            .buttonStyle(.plain)
+            .help("Meet Makkuro")
+            .accessibilityLabel("Meet Makkuro")
+            .popover(isPresented: $showMascot) { MascotView() }
             VStack(alignment: .leading, spacing: 3) {
-                Text(compact ? "MakkuroScope" : "Hardware overview")
+                Text("MakkuroScope")
                     .font(compact ? .headline : .title2.bold())
                 if let snapshot = monitor.snapshot {
                     HStack(spacing: 5) {
@@ -55,7 +93,23 @@ struct Dashboard: View {
                 }
             }
             Spacer()
-            Button(action: monitor.refresh) {
+            if compact {
+                Menu {
+                    ForEach(InspectorPage.allCases) { page in
+                        Button { monitor.page = page } label: { Label(page.rawValue, systemImage: page.symbol) }
+                    }
+                } label: { Text(monitor.page.rawValue) }
+                .fixedSize()
+                .controlSize(.small)
+            } else {
+                Picker("Section", selection: Binding(get: { monitor.page }, set: { monitor.page = $0 })) {
+                    ForEach(InspectorPage.allCases) { page in Text(page.rawValue).tag(page) }
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                .frame(maxWidth: 585)
+            }
+            Button { monitor.refresh() } label: {
                 Label("Refresh", systemImage: "arrow.clockwise")
                     .labelStyle(.iconOnly)
             }
@@ -124,7 +178,12 @@ struct Dashboard: View {
                 ForEach(ports) { port in
                     Divider()
                     HStack {
-                        Text(port.id).fontWeight(.medium)
+                        Button(port.id) {
+                            monitor.portID = port.id
+                            monitor.page = .ports
+                        }
+                        .buttonStyle(.link)
+                        .fontWeight(.medium)
                             .frame(width: compact ? 88 : 115, alignment: .leading)
                         HStack(spacing: 5) {
                             Circle().fill(port.connected == true ? Color.teal : Color.secondary.opacity(0.5))
