@@ -1,0 +1,167 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+import { HttpError } from "./schema.ts";
+import type { Usage } from "./schema.ts";
+
+export const threshold = 5;
+export const dimensions = [
+	"model",
+	"osVersion",
+	"appVersion",
+	"charging",
+	"link",
+	"throughput",
+	"adapter",
+	"contract",
+] as const;
+const buckets = {
+	charging: [5, 15, 30, 60, 100, 140],
+	adapter: [5, 15, 30, 60, 100, 140],
+	contract: [5, 15, 30, 60, 100, 140],
+	link: [0.48, 5, 10, 20, 40, 80],
+	throughput: [100, 250, 500, 1000, 2000, 4000],
+};
+function labels(key: keyof typeof buckets, index: number) {
+	const edges = buckets[key];
+	const unit = key === "link" ? "Gb/s" : key === "throughput" ? "MB/s" : "W";
+	const low = index === 0 ? 0 : edges[index - 1];
+	return (index === edges.length ? low + "+" : low + "–<" + edges[index]) + " " + unit;
+}
+export async function digest(value: string): Promise<string> {
+	const bytes = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
+	return Array.from(new Uint8Array(bytes), (b) => b.toString(16).padStart(2, "0")).join("");
+}
+export function randomToken() {
+	return Array.from(crypto.getRandomValues(new Uint8Array(32)), (b) =>
+		b.toString(16).padStart(2, "0"),
+	).join("");
+}
+function cutoff(now: Date) {
+	return new Date(Date.UTC(now.getUTCFullYear() - 1, now.getUTCMonth(), 1))
+		.toISOString()
+		.slice(0, 7);
+}
+export async function recordUsage(db: D1Database, data: Usage) {
+	const now = new Date();
+	if (data.month < cutoff(now) || data.month > now.toISOString().slice(0, 7)) {
+		throw new HttpError(422);
+	}
+	const rows: Array<[string, string, number]> = [["installs", "all", 1]];
+	for (const key of ["model", "osVersion", "appVersion"] as const) {
+		const item = data[key];
+		if (item !== undefined) {
+			rows.push([key, item, 1]);
+		}
+	}
+	for (const key of ["charging", "link", "throughput", "adapter", "contract"] as const) {
+		for (const [i, n] of data.bins[key].entries()) {
+			if (n > 0) {
+				rows.push([key, String(i), n]);
+			}
+		}
+	}
+	const id = await digest("usage/" + data.month + "/" + data.requestID);
+	const nonce = randomToken();
+	// D1 batch is atomic. Only the successful receipt insertion owns this transaction.
+	// Never save a row containing an installation's attributes and histogram together.
+	await db.batch([
+		db
+			.prepare(
+				"INSERT OR IGNORE INTO usage_receipts(month,request_digest,transaction_id) VALUES(?,?,?)",
+			)
+			.bind(data.month, id, nonce),
+		db
+			.prepare(`INSERT INTO usage_totals(month,dimension,bucket,samples,contributors)
+      SELECT ?1,json_extract(value,'$[0]'),json_extract(value,'$[1]'),json_extract(value,'$[2]'),1
+      FROM json_each(?2) WHERE EXISTS(SELECT 1 FROM usage_receipts WHERE month=?1 AND request_digest=?3 AND transaction_id=?4)
+      ON CONFLICT(month,dimension,bucket) DO UPDATE SET samples=samples+excluded.samples, contributors=contributors+1`)
+			.bind(data.month, JSON.stringify(rows), id, nonce),
+	]);
+}
+type Total = {
+	month: string;
+	dimension: string;
+	bucket: string;
+	samples: number;
+	contributors: number;
+};
+export function buildSummary(rows: Array<Total>, time: Date) {
+	const months = Array.from(new Set(rows.map((r) => r.month)))
+		.sort()
+		.reverse()
+		.flatMap((month) => {
+			const current = rows.filter((r) => r.month === month);
+			const installations = current.find((r) => r.dimension === "installs")?.samples ?? 0;
+			if (installations < threshold) {
+				return [];
+			}
+			const groups = dimensions.map((id) => {
+				const all = current.filter((r) => r.dimension === id);
+				const visible = all.filter((r) => r.contributors >= threshold);
+				const sampleBased = id !== "model" && id !== "osVersion" && id !== "appVersion";
+				const valid = visible.length ? all.reduce((n, r) => n + r.samples, 0) : 0;
+				const items = visible
+					.sort((a, b) =>
+						sampleBased ? Number(a.bucket) - Number(b.bucket) : b.samples - a.samples,
+					)
+					.map((row) => ({
+						label: sampleBased ? labels(id, Number(row.bucket)) : row.bucket,
+						count: row.samples,
+						percent: Math.round((row.samples * 10_000) / valid) / 100,
+					}));
+				return {
+					id,
+					basis: sampleBased ? "samples" : "installations",
+					valid,
+					suppressed: all.length > visible.length,
+					items,
+				};
+			});
+			return [{ month, installations, groups }];
+		});
+	return { generatedAt: time.toISOString(), threshold, months };
+}
+
+export async function publish(db: D1Database) {
+	const now = new Date();
+	const t = Math.floor(now.getTime() / 1000);
+	await db.batch([
+		db.prepare("DELETE FROM reports WHERE expires<=?").bind(t),
+		db.prepare("UPDATE reports SET link_digest=NULL,link_until=NULL WHERE link_until<=?").bind(t),
+		db.prepare("DELETE FROM usage_receipts WHERE month<?").bind(cutoff(now)),
+	]);
+	const totals = await db
+		.prepare("SELECT * FROM usage_totals ORDER BY month DESC,dimension,bucket")
+		.all<Total>();
+	const summary = buildSummary(totals.results, now);
+	await db
+		.prepare("INSERT OR REPLACE INTO published(name,payload) VALUES('usage',?)")
+		.bind(JSON.stringify(summary))
+		.run();
+	return summary;
+}
+
+export async function community(db: D1Database) {
+	// A maintainer's explicit review is required. The projection deliberately excludes
+	// report identifiers, measurements, timestamps, errors and private link credentials.
+	const result = await db
+		.prepare(`WITH approved AS (
+      SELECT id, review AS status, json_extract(payload,'$.model') AS model,
+      json_extract(payload,'$.osVersion') AS osVersion, payload
+      FROM reports WHERE consent=1 AND expires>unixepoch() AND review IN('compatible','limited','incompatible')
+    ), features AS (
+      SELECT a.id,model,osVersion,status,'port' AS category,t.value AS label
+      FROM approved a,json_each(a.payload,'$.ports') p,json_each(p.value,'$.protocols') t
+      UNION SELECT a.id,model,osVersion,status,'cable',json_extract(p.value,'$.cableType')
+      FROM approved a,json_each(a.payload,'$.ports') p WHERE json_extract(p.value,'$.cableType') IS NOT NULL
+      UNION SELECT a.id,model,osVersion,status,'device',printf('%04X:%04X',json_extract(d.value,'$.vendorID'),json_extract(d.value,'$.productID'))
+      FROM approved a,json_each(a.payload,'$.devices') d
+      WHERE json_type(d.value,'$.vendorID')='integer' AND json_type(d.value,'$.productID')='integer'
+    ) SELECT model,osVersion,status,category,label,count(*) AS reports FROM features
+      GROUP BY model,osVersion,status,category,label ORDER BY reports DESC,category,label LIMIT 1000`)
+		.all();
+	const coverage = await db
+		.prepare(`SELECT count(*) AS reports,count(DISTINCT json_extract(payload,'$.model')) AS models
+    FROM reports WHERE expires>unixepoch() AND consent=1 AND review IN('compatible','limited','incompatible')`)
+		.first();
+	return { coverage, items: result.results, verification: "reviewed" };
+}

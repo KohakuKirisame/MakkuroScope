@@ -1,0 +1,107 @@
+name: Hikaridama
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'Hikaridama/**'
+      - '.github/workflows/hikaridama.yml'
+  workflow_dispatch:
+  schedule:
+    - cron: '17 3 * * *'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: hikaridama-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: github.event_name != 'schedule' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: hikaridama-production
+    timeout-minutes: 12
+    defaults:
+      run:
+        working-directory: Hikaridama
+    env:
+      CF_SEND_TELEMETRY: 'false'
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: Hikaridama/package-lock.json
+      - run: npm ci --no-fund --no-audit
+      - run: npm run check
+      - run: npm test -- --run
+      - run: npm run build
+      - name: Apply migrations and deploy the tested Worker
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          PUBLISH_SECRET: ${{ secrets.HIKARIDAMA_PUBLISH }}
+        run: |
+          set -euo pipefail
+          test -n "$CLOUDFLARE_ACCOUNT_ID" && test -n "$CLOUDFLARE_API_TOKEN" && test -n "$PUBLISH_SECRET"
+          umask 077
+          secrets_file=$(mktemp "$RUNNER_TEMP/hikaridama.XXXXXX")
+          trap 'rm -f -- "$secrets_file"' EXIT
+          printf 'PUBLISH_SECRET=%s\n' "$PUBLISH_SECRET" > "$secrets_file"
+          unset PUBLISH_SECRET
+          ./node_modules/.bin/cf d1 migrations apply 1c4ab87f-f7a5-4914-98f0-74fef54b3250 --dir migrations
+          ./node_modules/.bin/cf deploy --prebuilt --secrets-file "$secrets_file"
+
+  publish:
+    needs: deploy
+    if: always() && github.ref == 'refs/heads/main' && (needs.deploy.result == 'success' || github.event_name == 'schedule')
+    runs-on: ubuntu-latest
+    environment: hikaridama-production
+    timeout-minutes: 4
+    steps:
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+      - name: Clean expired data and publish aggregate statistics
+        env:
+          PUBLISH_SECRET: ${{ secrets.HIKARIDAMA_PUBLISH }}
+        run: |
+          node --input-type=module <<'JS'
+          import { writeFile } from "node:fs/promises";
+          import { setTimeout as sleep } from "node:timers/promises";
+          const service = "https://makkuroscope-hikaridama.kohaku-8e0.workers.dev";
+          if (!process.env.PUBLISH_SECRET) throw new Error("Missing publish credential");
+          let ready = false;
+          for (let i = 0; i < 10; i++) {
+            const response = await fetch(service + "/v1/health", {redirect: "error"}).catch(() => undefined);
+            if (response?.ok && (await response.json()).service === "Hikaridama") { ready = true; break; }
+            await sleep(5000);
+          }
+          if (!ready) throw new Error("Worker not ready");
+          const response = await fetch(service + "/v1/maintenance", {
+            method:"POST",redirect:"error", headers:{authorization:"Bearer "+process.env.PUBLISH_SECRET}
+          });
+          if (!response.ok) throw new Error("Publication failed: HTTP "+response.status);
+          const data = await response.json();
+          if (data.threshold !== 5 || !Array.isArray(data.months)) throw new Error("Invalid publication");
+          await writeFile("statistics.json",JSON.stringify(data,null,2));
+          let text = "## [MakkuroScope community data]("+service+"/)\n\n[Public JSON]("+service+"/v1/statistics) · Groups require at least five contributors.\n\n";
+          for (const month of data.months.slice(0,1)) {
+            text += "### "+month.month+" · "+month.installations+" installations\n\n";
+            for(const g of month.groups) {
+              text += "#### "+g.id+" · "+g.valid+" valid "+g.basis+"\n\n";
+              for(const row of g.items.slice(0,25)) text += "- "+row.label+" "+("█".repeat(Math.round(row.percent/5)))+" "+row.percent+"% ("+row.count+")\n";
+            }
+          }
+          if (!data.months.length) text+="No month meets the publication threshold yet.\n";
+          await writeFile(process.env.GITHUB_STEP_SUMMARY,text);
+          JS
+      - uses: actions/upload-artifact@v6
+        with:
+          name: community-statistics
+          path: statistics.json
+          retention-days: 30
