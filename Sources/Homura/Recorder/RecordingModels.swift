@@ -2,6 +2,7 @@
 
 import Foundation
 import GriefSeed
+import ScopeCore
 
 public struct RecordingSession: Codable, Identifiable, Sendable {
     public let id: UUID
@@ -10,14 +11,16 @@ public struct RecordingSession: Codable, Identifiable, Sendable {
     public let endedAt: Date?
     public let lastSampleAt: Date?
     public let frameCount: Int
+    public let context: MachineContext?
 
-    public init(id: UUID, name: String, startedAt: Date, endedAt: Date?, lastSampleAt: Date?, frameCount: Int) {
+    public init(id: UUID, name: String, startedAt: Date, endedAt: Date?, lastSampleAt: Date?, frameCount: Int, context: MachineContext? = nil) {
         self.id = id
         self.name = name
         self.startedAt = startedAt
         self.endedAt = endedAt
         self.lastSampleAt = lastSampleAt
         self.frameCount = frameCount
+        self.context = context
     }
 }
 

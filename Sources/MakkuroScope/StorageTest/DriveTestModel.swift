@@ -22,6 +22,7 @@ final class DriveTestModel {
     private(set) var activeVolume: String?
     var baselineID: UUID?
     var candidateID: UUID?
+    @ObservationIgnored var onTestCompleted: ((DriveTestResult) -> Void)?
     @ObservationIgnored private let history = DriveTestHistory()
     @ObservationIgnored private var cancellation: DriveTestCancellation?
     @ObservationIgnored private var task: Task<Void, Never>?
@@ -106,6 +107,7 @@ final class DriveTestModel {
         running = false; cancelling = false; cancellation = nil; task = nil; activeRunID = nil
         switch outcome {
         case .success(let result):
+            onTestCompleted?(result)
             let updated = Array(([result] + results).prefix(DriveTestHistory.limit))
             results = updated
             candidateID = result.id

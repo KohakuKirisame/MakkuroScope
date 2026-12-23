@@ -3,7 +3,7 @@
 
 import PackageDescription
 
-let features: [Target.Dependency] = ["Susuwatari", "Calcifer", "Dango", "GriefSeed", "Homura"]
+let features: [Target.Dependency] = ["Susuwatari", "Calcifer", "Dango", "GriefSeed", "Homura", "Sibyl", "Rebellion", "Hikaridama"]
 let package = Package(
     name: "MakkuroScope",
     platforms: [.macOS(.v14)],
@@ -18,6 +18,9 @@ let package = Package(
         .target(name: "GriefSeed", dependencies: ["ScopeCore", "Susuwatari", "Calcifer", "Dango"]),
         .target(name: "Homura", dependencies: ["GriefSeed", "Susuwatari", "ScopeCore", "Calcifer", "Dango"], linkerSettings: [.linkedLibrary("sqlite3")]),
         .target(name: "ScopeCore", dependencies: ["Susuwatari", "Calcifer", "Dango"]),
+        .target(name: "Sibyl", dependencies: ["ScopeCore", "Susuwatari", "Calcifer", "Dango"]),
+        .target(name: "Rebellion", dependencies: ["Sibyl", "ScopeCore"]),
+        .target(name: "Hikaridama", dependencies: ["ScopeCore", "Susuwatari", "Calcifer", "Dango", "Homura", "GriefSeed"]),
         .executableTarget(name: "MakkuroScope", dependencies: features + ["ScopeCore"]),
         .executableTarget(name: "ScopeCLI", dependencies: features + ["ScopeCore"]),
         .testTarget(name: "ScopeCoreTests", dependencies: features + ["ScopeCore"]),

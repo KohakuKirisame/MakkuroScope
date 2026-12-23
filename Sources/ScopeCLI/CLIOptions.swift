@@ -47,6 +47,26 @@ struct CLIOptions {
     History commands read the local database without starting a recording.
     Quote IDs containing spaces. Use the app to start, stop and manage recordings.
 
+    Hardware interfaces and compatibility:
+      makkuro interfaces
+      makkuro interface-diff BEFORE.json AFTER.json [--format text|json|csv]
+      makkuro compatibility [--format text|json|csv]
+
+      interfaces              Capture named hardware fields and write one JSON snapshot.
+                              No file is saved. The sample window is 0.75 seconds.
+      interface-diff          Compare two local interface JSON files, each at most 16 MB.
+                              Match model, chip, system and build metadata; report changes.
+      compatibility           Export locally saved compatibility evidence.
+                              An empty library produces an empty report.
+      --format FORMAT         text (default), json, or csv; interfaces always uses JSON.
+
+    These commands stay offline, never collect processes and never start a CPU load.
+    Difference and compatibility commands read files without hardware collection.
+    Use the app's Hardware explorer to save evidence, import reports or run a confirmed
+    bounded CPU experiment. Output goes to stdout; diagnostics go to stderr.
+    Exit codes: 0 success, 64 invalid usage, 65 invalid/oversized interface document,
+    66 unreadable interface input, 1 other collection or storage error.
+
     Monitoring options:
 
       --json                  Full snapshot JSON; streaming modes use NDJSON.
@@ -81,6 +101,9 @@ struct CLIOptions {
       makkuro sessions --format json
       makkuro session UUID --port "USB-C 1" --format csv
       makkuro report --format json
+      makkuro interfaces > before.json
+      makkuro interface-diff before.json after.json --format csv
+      makkuro compatibility --format json
     """
 
     static func parse(_ arguments: [String]) throws -> Self {

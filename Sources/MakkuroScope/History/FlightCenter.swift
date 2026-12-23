@@ -15,6 +15,7 @@ final class FlightCenter {
     private var pending: Task<Void, Never>?
     private var changing: Task<Void, Never>?
     private var terminating = false
+    private(set) var latestFrame: HistoryFrame?
     private(set) var sessions: [RecordingSession] = []
     private(set) var active: RecordingSession?
     private(set) var written = 0
@@ -126,11 +127,9 @@ final class FlightCenter {
     func observe(_ snapshot: Snapshot, pins: Set<String>) {
         guard !terminating else { return }
         let batch = engine.observe(snapshot, rules: rules)
-        let frame: HistoryFrame?
-        if let active, snapshot.capturedAt >= active.startedAt {
-            frame = HistoryFrame(snapshot: snapshot, pinned: pins.union(batch.events.compactMap(\.metricID)))
-        } else { frame = nil }
-        receive(batch, frame: frame)
+        let current = HistoryFrame(snapshot: snapshot, pinned: pins.union(batch.events.compactMap(\.metricID)))
+        latestFrame = current
+        receive(batch, frame: active.map { snapshot.capturedAt >= $0.startedAt } == true ? current : nil)
     }
 
     func lifecycle(sleeping: Bool) {

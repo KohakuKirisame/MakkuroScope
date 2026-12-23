@@ -20,3 +20,10 @@ Review excerpts before sharing. Omit serial numbers, hardware UUIDs, account nam
 4. Explain the behavior change and the hardware or sample data you used. Exclude local references, development notes, captures, and build products.
 
 Submit original work you have the right to contribute under AGPL-3.0-only. All features are available without a paid tier.
+
+
+## Community service
+
+The Worker lives in `Hikaridama/`. With Node.js 24 and the Cloudflare CLI, use `npm ci`, `npm run check`, `npm test -- --run` and `npm run build` in that directory. Use the local Worker runtime and simulated D1 for test reports. Keep production credentials and private links out of commits, test data and logs.
+
+Maintainers with D1 access can review opted-in reports from a local terminal with `npm run review -- queue` and `npm run review -- show ID`. Use `npm run review -- decide ID compatible` only after verifying the reported configuration. The other outcomes are `limited`, `incompatible` and `rejected`. Each decision covers the entire contribution. Reject ambiguous reports. Do not copy private reports into issues or CI artifacts.

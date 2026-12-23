@@ -60,10 +60,14 @@ struct Dashboard: View {
                     }
                 }
             }.padding(.bottom, 4)
-            navigation("Monitor", [.overview, .performance, .processes, .sensors, .power])
-            navigation("Connections", [.ports, .cables, .displays, .devices])
-            navigation("Tools", [.history, .diagnostics, .speedTest])
-            Spacer()
+            ScrollView {
+                VStack(alignment: .leading, spacing: 2) {
+                    navigation("Monitor", [.overview, .performance, .processes, .sensors, .power])
+                    navigation("Connections", [.ports, .cables, .displays, .devices])
+                    navigation("Tools", [.history, .diagnostics, .speedTest, .explorer])
+                    navigation("Sharing", [.share, .statistics, .community])
+                }
+            }
             Divider()
             navigation(nil, [.customize])
         }
@@ -82,7 +86,7 @@ struct Dashboard: View {
                 HStack(spacing: 9) {
                     Image(systemName: page.symbol).frame(width: 18)
                         .foregroundStyle(active ? Color.teal : Color.secondary)
-                    Text(page.rawValue).fontWeight(active ? .semibold : .regular)
+                    Text(page.rawValue).fontWeight(active ? .semibold : .regular).lineLimit(1).minimumScaleFactor(0.85)
                     Spacer()
                     if page == .history && monitor.flight.active != nil {
                         Circle().fill(.red).frame(width: 7, height: 7)
@@ -101,6 +105,14 @@ struct Dashboard: View {
         switch monitor.page {
         case .devices where !compact && s.topology != nil:
             if let topology = s.topology { TopologyView(topology: topology) }
+        case .explorer:
+            ExplorerView(snapshot: s, compact: compact)
+        case .share:
+            ShareDiagnosticsView(center: monitor.flight, compact: compact)
+        case .statistics:
+            UsageSettingsView(model: monitor.usage, compact: compact)
+        case .community:
+            CommunityView(compact: compact)
         case .history:
             HistoryView(center: monitor.flight, compact: compact)
         case .diagnostics:
@@ -141,7 +153,7 @@ struct Dashboard: View {
                             Button("Open device tree in window", action: switchMode)
                         }
                         usb(s)
-                    case .processes, .sensors, .customize, .history, .diagnostics, .speedTest: EmptyView()
+                    case .processes, .sensors, .customize, .history, .diagnostics, .speedTest, .community, .statistics, .share, .explorer: EmptyView()
                     }
                 }
                 .padding(compact ? 16 : 22)

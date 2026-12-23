@@ -13,12 +13,13 @@
 - **Power** — view advertised USB-PD options, the selected contract, battery health, charging limits and available live meters. Charts show peaks, time-weighted averages and accumulated energy across observed intervals.
 - **Displays** — check pixel and logical resolutions, refresh rates, available modes, HDR, compression and display paths.
 - **Devices** — explore the USB tree, search by name or ID, label routes, inspect descriptors and export SVG or JSON. USB storage read/write rates and latency are shown separately from predicted bandwidth and power budget constraints.
+- **Interfaces** — inspect named hardware properties and counters, compare captures across Mac models and macOS builds, and maintain a local compatibility matrix with evidence and verification status.
 
 Hardware coverage varies by Mac and macOS release. The app uses private interfaces where needed. Missing readings stay unavailable. The charging-path estimate includes the supply and connectors. For an estimate of the cable itself, enter simultaneous meter readings from both ends.
 
 ## Build and run
 
-Use macOS 14 or later and Xcode with Swift 6. The project has no third-party dependencies.
+Use macOS 14 or later and Xcode with Swift 6. The native app and CLI have no third-party dependencies. The community service has its own JavaScript dependencies.
 
 ```sh
 make app
@@ -38,6 +39,24 @@ In **Customize**, pin and reorder readings separately for the window and popover
 
 **Drive test** measures sequential file throughput on an eligible external physical volume. Choose 256 MiB, 1 GiB or 4 GiB, then review and confirm. The test writes a temporary file, synchronizes it, reads it back and verifies the contents. Write rates include synchronization and read rates include verification. Compare runs with matching sizes and cache policies. The results describe the tested storage path and workload. Cable ratings are shown separately in **Ports**.
 
+## Explore hardware interfaces
+
+Open **Interfaces** to capture the current model, chip, operating system, build and available readings. Search by property or service and filter unknown fields. Save two captures to compare additions, removals, possible renames, structure changes and potential unit changes. A candidate rename keeps both original records.
+
+Pair a numeric field with reference measurements or explicitly start a cancellable, single-worker CPU experiment. The explorer compares baseline, load and recovery. Each interpretation includes its scope and supporting evidence. Manage verified, inferred, failed, unverified and unavailable capabilities under **Compatibility**. Captures and matrix files stay local.
+
+## Community and privacy
+
+[Community dashboard](https://makkuroscope-hikaridama.kohaku-8e0.workers.dev/) · [Aggregate JSON](https://makkuroscope-hikaridama.kohaku-8e0.workers.dev/v1/statistics) · [Reviewed compatibility](https://makkuroscope-hikaridama.kohaku-8e0.workers.dev/v1/community)
+
+Routine monitoring works offline. **Share report** and **Usage statistics** have separate permissions. Both are off by default. **Community** loads the public data only when requested.
+
+- **Share report** — choose a finding or recorded interval. Review the exact JSON and authorize that submission. Reports expire after 90 days. From **My reports**, create a link for 1–168 hours, revoke it or delete the report. Anyone with a valid link can view the shared fields. Keep this Mac’s Keychain entry to retain management access. Community contributions require separate permission and maintainer review.
+- **Usage statistics** — contribute at most one summary per active installation per UTC month. Preview it locally. A new random request ID each month allows duplicate suppression without a permanent device ID. At month end the next active run sends the summary. Manual early submission closes that month. Turning statistics off clears unsent data. Accepted counts cannot be withdrawn individually.
+- Model and version percentages use valid contributing installations. Battery charging power, negotiated link speed, tested storage throughput, adapter ratings and selected PD contracts use separate observation counts. Missing readings are excluded. Groups with fewer than five contributing installations are hidden. The results describe volunteers.
+
+The app excludes serial numbers, hardware UUIDs, paths, network identifiers, process lists, raw logs and free text from submissions. The service uses a Cloudflare Worker with an EU D1 database. Requests reach Cloudflare over the network. The Worker uses a short-lived keyed rate-limit bucket and does not store source IPs or request logs. GitHub Actions deploys the service and publishes aggregate statistics daily.
+
 ## Terminal
 
 ```sh
@@ -50,6 +69,10 @@ dist/makkuro --watch --metrics disk.read,disk.write,network.in,network.out
 dist/makkuro --processes --filter Safari --sort gpu --json
 dist/makkuro --topology svg > devices.svg
 dist/makkuro --topology json > devices.json
+dist/makkuro interfaces > before.json
+dist/makkuro interfaces > after.json
+dist/makkuro interface-diff before.json after.json --format text
+dist/makkuro compatibility --format csv > compatibility.csv
 ```
 
 `--live` prints each frame. `--watch` prints the initial state and changes at display precision. Both support newline-delimited JSON. `--count` counts observations, including unchanged ones. The first rate calculation needs two readings.
@@ -75,7 +98,7 @@ Set `SESSION_ID` to an ID from `makkuro sessions`. Use `--from` and `--through` 
 
 ## Local data
 
-Routine monitoring requires no network connection. Process collection runs only while the process inspector is open or when you specify `--processes`. **Copy JSON** excludes process data. **Copy list** in Processes copies the filtered rows, including names and PIDs. Command arguments and environment variables are never collected.
+Process collection runs only while the process inspector is open or when you specify `--processes`. **Copy JSON** excludes process data. **Copy list** in Processes copies the filtered rows, including names and PIDs. Command arguments and environment variables are never collected.
 
 Flight Recorder and notifications are separate and off by default. Recordings stay in `~/Library/Application Support/MakkuroScope/FlightRecorder.sqlite3` until you delete a session. They include performance and power readings, pinned sensors, USB names and routes, port states, events, notes and findings. Recordings exclude process lists, raw logs, hardware UUIDs and serial number fields. The app keeps up to 100 completed drive tests. Deleting a result leaves the tested volume untouched.
 

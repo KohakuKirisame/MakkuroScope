@@ -2,6 +2,7 @@
 
 import Foundation
 import GriefSeed
+import ScopeCore
 
 /// Local, opt-in history. Construction and queries never create a database or start a session.
 public actor FlightRecorder {
@@ -40,10 +41,15 @@ public actor FlightRecorder {
         try validate(time)
         let store = try open(write: true, create: true)
         guard let store else { throw FlightRecorderError.storage("Could not create database.") }
-        let session = RecordingSession(id: UUID(), name: label, startedAt: time, endedAt: nil, lastSampleAt: nil, frameCount: 0)
-        try store.execute("INSERT INTO recording_sessions(id, name, started_at) VALUES (?, ?, ?)", [
-            .text(session.id.uuidString), .text(label), .number(time.timeIntervalSince1970),
-        ])
+        let session = RecordingSession(id: UUID(), name: label, startedAt: time, endedAt: nil, lastSampleAt: nil, frameCount: 0, context: .current)
+        let context = String(decoding: try encoder.encode(MachineContext.current), as: UTF8.self)
+        try store.transaction(write: true) {
+            try store.execute("INSERT INTO recording_sessions(id, name, started_at) VALUES (?, ?, ?)", [
+                .text(session.id.uuidString), .text(label), .number(time.timeIntervalSince1970),
+            ])
+            try store.execute("INSERT INTO recording_dimensions(session_id, category, key, name) VALUES (?, 'origin', 'machine', ?)",
+                              [.text(session.id.uuidString), .text(context)])
+        }
         return session
     }
 
@@ -116,6 +122,7 @@ public actor FlightRecorder {
         while try query.step() {
             let key = try query.string(1)
             switch try query.string(0) {
+            case "origin": break
             case "port": catalog.ports.append(key)
             case "device": catalog.devices[key] = try query.string(2)
             case "metric": catalog.metrics[key] = try query.string(2)
@@ -142,7 +149,7 @@ public actor FlightRecorder {
     /// Lists metadata only, newest first. An absent database has no sessions.
     public func sessions() throws -> [RecordingSession] {
         guard let store = try open(write: false) else { return [] }
-        let query = try store.statement("SELECT id, name, started_at, ended_at, last_sample_at, frame_count FROM recording_sessions ORDER BY started_at DESC, id")
+        let query = try store.statement("SELECT id, name, started_at, ended_at, last_sample_at, frame_count, (SELECT name FROM recording_dimensions WHERE session_id=recording_sessions.id AND category='origin' AND key='machine') FROM recording_sessions ORDER BY started_at DESC, id")
         var result: [RecordingSession] = []
         while try query.step() { result.append(try decodeSession(query)) }
         return result
@@ -235,7 +242,7 @@ public actor FlightRecorder {
     }
 
     private func session(_ id: UUID, in store: RecorderDatabase) throws -> RecordingSession {
-        let query = try store.statement("SELECT id, name, started_at, ended_at, last_sample_at, frame_count FROM recording_sessions WHERE id = ?", [.text(id.uuidString)])
+        let query = try store.statement("SELECT id, name, started_at, ended_at, last_sample_at, frame_count, (SELECT name FROM recording_dimensions WHERE session_id=recording_sessions.id AND category='origin' AND key='machine') FROM recording_sessions WHERE id = ?", [.text(id.uuidString)])
         guard try query.step() else { throw FlightRecorderError.sessionNotFound(id) }
         return try decodeSession(query)
     }
@@ -245,7 +252,8 @@ public actor FlightRecorder {
         return RecordingSession(id: id, name: try query.string(1), startedAt: Date(timeIntervalSince1970: query.number(2)),
                                 endedAt: query.isNull(3) ? nil : Date(timeIntervalSince1970: query.number(3)),
                                 lastSampleAt: query.isNull(4) ? nil : Date(timeIntervalSince1970: query.number(4)),
-                                frameCount: Int(query.integer(5)))
+                                frameCount: Int(query.integer(5)),
+                                context: query.isNull(6) ? nil : try decoder.decode(MachineContext.self, from: Data(query.string(6).utf8)))
     }
 
     private func insert<T: Encodable>(_ value: T, at time: Date, kind: Int64, id: UUID?, sessionID: UUID, in store: RecorderDatabase) throws {

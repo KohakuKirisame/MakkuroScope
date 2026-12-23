@@ -83,9 +83,13 @@ if arguments.contains("--help") || arguments.contains("-h") {
         switch command {
         case .monitoring(let options): try await run(options)
         case .reporting(let options): try await run(options)
+        case .interfaces(let options): try await run(options)
         }
     } catch is CancellationError {
         exit(EXIT_SUCCESS)
+    } catch let error as CLIInterfaceError {
+        FileHandle.standardError.write(Data("makkuro: \(CLITerminal.clean(error.message))\n".utf8))
+        exit(error.exitCode)
     } catch {
         let description = (error as? LocalizedError)?.errorDescription ?? String(describing: error)
         FileHandle.standardError.write(Data("makkuro: \(CLITerminal.clean(description))\n".utf8))

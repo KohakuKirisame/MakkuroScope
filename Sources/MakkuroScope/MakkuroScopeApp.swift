@@ -30,6 +30,7 @@ final class MakkuroScopeApp: NSObject, NSApplicationDelegate, NSWindowDelegate, 
         if Bundle.main.bundleURL.pathExtension == "app" {
             UNUserNotificationCenter.current().delegate = notifications
         }
+        DriveTestModel.shared.onTestCompleted = { [weak self] result in self?.monitor.usage.observeTest(result) }
         events.start()
         panel.delegate = self
         monitor.flight.didStart = { [weak self] in self?.monitor.refresh(inventory: false) }
@@ -49,6 +50,7 @@ final class MakkuroScopeApp: NSObject, NSApplicationDelegate, NSWindowDelegate, 
         case .idle: break
         }
         events.stop()
+        monitor.usage.shutdown()
         guard monitor.flight.active != nil || monitor.flight.busy || DriveTestModel.shared.running else {
             return .terminateNow
         }

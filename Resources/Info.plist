@@ -4,6 +4,8 @@
 <dict>
     <key>CFBundleIdentifier</key>
     <string>app.makkuroscope.MakkuroScope</string>
+    <key>CommunityEndpoint</key>
+    <string>https://makkuroscope-hikaridama.kohaku-8e0.workers.dev</string>
     <key>CFBundleName</key>
     <string>MakkuroScope</string>
     <key>CFBundleExecutable</key>

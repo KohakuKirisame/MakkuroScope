@@ -17,6 +17,10 @@ enum InspectorPage: String, CaseIterable, Identifiable {
     case history = "History"
     case diagnostics = "Diagnostics"
     case speedTest = "Drive test"
+    case explorer = "Interfaces"
+    case share = "Share report"
+    case statistics = "Usage statistics"
+    case community = "Community"
     case customize = "Customize"
 
     var id: String { rawValue }
@@ -29,6 +33,10 @@ enum InspectorPage: String, CaseIterable, Identifiable {
         case .history: "clock.arrow.circlepath"
         case .diagnostics: "stethoscope"
         case .speedTest: "externaldrive"
+        case .explorer: "point.3.filled.connected.trianglepath.dotted"
+        case .share: "square.and.arrow.up"
+        case .statistics: "chart.bar"
+        case .community: "person.2"
         case .customize: "slider.horizontal.3"
         case .ports: "cable.connector"
         case .cables: "cable.connector.horizontal"

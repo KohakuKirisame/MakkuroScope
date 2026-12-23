@@ -322,7 +322,7 @@ private struct ReplayChart: View {
 }
 
 /// SwiftUI's macOS date picker cannot edit seconds. Flight Recorder samples every two seconds.
-private struct RecordingDatePicker: NSViewRepresentable {
+struct RecordingDatePicker: NSViewRepresentable {
     @Binding var value: Date
 
     func makeCoordinator() -> Coordinator { Coordinator(value: $value) }

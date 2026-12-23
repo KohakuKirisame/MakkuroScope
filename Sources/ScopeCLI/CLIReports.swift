@@ -8,8 +8,12 @@ import Homura
 enum CLICommand {
     case monitoring(CLIOptions)
     case reporting(CLIReportOptions)
+    case interfaces(CLIInterfaceOptions)
 
     static func parse(_ arguments: [String]) throws -> Self {
+        if let first = arguments.first, let command = CLIInterfaceOptions.Command(rawValue: first) {
+            return .interfaces(try CLIInterfaceOptions.parse(command, arguments: Array(arguments.dropFirst())))
+        }
         if let first = arguments.first, let command = CLIReportOptions.Command(rawValue: first) {
             return .reporting(try CLIReportOptions.parse(command, arguments: Array(arguments.dropFirst())))
         }
