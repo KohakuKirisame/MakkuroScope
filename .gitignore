@@ -1,0 +1,29 @@
+# Local research, feature briefs and development notes
+/ref/
+/docs/
+/development/
+/dev-docs/
+/notes/
+/macOS_Hardware_Observability_Features.md
+/*.md
+!/README.md
+!/CONTRIBUTING.md
+!/AGENTS.md
+
+# SwiftPM, Xcode and local bundles
+.build/
+.swiftpm/
+DerivedData/
+xcuserdata/
+*.xcuserstate
+*.app/
+*.dSYM/
+*.xcarchive/
+/dist/
+
+# Workstation files and diagnostic captures
+.DS_Store
+.env
+.env.*
+/captures/
+/snapshots/
