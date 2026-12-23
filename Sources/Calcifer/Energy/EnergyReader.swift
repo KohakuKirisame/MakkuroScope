@@ -23,9 +23,8 @@ private struct EnergySource {
 }
 
 enum EnergyReader {
-    static func capture(onAC: Bool, condition: String?) -> EnergyCapture {
+    static func capture(onAC: Bool, condition: String?, smc: EnergySMC?) -> EnergyCapture {
         var result = EnergyCapture()
-        let smc = EnergySMC()
         let batteries: [[String: Any]] = RegistryEntry.collect("AppleSmartBattery") { entry in
             var fields: [String: Any] = [:]
             for key in ["BatteryInstalled", "BatteryData", "CycleCount", "FullyCharged", "ExternalConnected", "ExternalChargeCapable", "Voltage", "InstantAmperage", "ChargerData", "AdapterDetails"] {

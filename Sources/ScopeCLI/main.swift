@@ -1,77 +1,86 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
+import Darwin
 import Foundation
 import ScopeCore
-import Susuwatari
-import Dango
-import Calcifer
 
-private let usage = """
-Usage: makkuro [--json | --topology [text|json|svg]]
-  Print a hardware report for this Mac or export the USB device tree.
-  --json      Output the full snapshot with ISO 8601 timestamps.
-  --topology  Output the USB tree as text (default), JSON, or SVG.
-  -h, --help  Print this help.
-"""
-
-func printSections(_ sections: [HardwareSection]) {
-    for section in sections {
-        print("  \(section.title)")
-        for field in section.rows {
-            print("    \(field.label): \(field.value ?? "Unavailable")")
-        }
+func writeOutput(_ text: String) throws {
+    do { try FileHandle.standardOutput.write(contentsOf: Data(text.utf8)) }
+    catch let error as NSError where error.domain == NSPOSIXErrorDomain && error.code == Int(EPIPE) {
+        exit(EXIT_SUCCESS)
     }
 }
 
-func printReport(_ snapshot: Snapshot) {
-    print("MakkuroScope  \(snapshot.capturedAt.ISO8601Format())")
-    print("macOS \(snapshot.macOS) · \(snapshot.logicalCPUCount) logical CPUs · \(snapshot.memoryLabel) memory")
-    print("Thermal state: \(snapshot.thermalState ?? "Unavailable")")
-    let power = snapshot.power
-    print("Power source: \(power?.source?.rawValue ?? "Unavailable")")
-    print("Battery: \(power?.batteryPercent.map { "\($0)%" } ?? "Unavailable")")
-    print("Charging: \(power?.isCharging.map { $0 ? "Yes" : "No" } ?? "Unavailable")")
-    print("Adapter rating: \(power?.adapterWatts.map { "\($0) W" } ?? "Unavailable")")
-    if let ports = snapshot.ports {
-        for port in ports {
-            print("\n\(port.id) · \(port.statusLabel) · \(port.transportLabel)")
-            printSections(port.detailSections)
+func run(_ options: CLIOptions) async throws {
+    let sampler = SnapshotSampler()
+    let initial = await sampler.capture(inventory: true, includeProcesses: options.processes)
+    if let format = options.topology {
+        guard let tree = initial.topology else { throw CLIError("USB topology unavailable.") }
+        switch format {
+        case "json": try writeOutput(String(decoding: try tree.jsonData(), as: UTF8.self) + "\n")
+        case "svg": try writeOutput(CLITerminal.cleanMultiline(tree.svgDocument) + "\n")
+        default: try writeOutput(CLITerminal.cleanMultiline(tree.textReport) + "\n")
         }
-    } else { print("Built-in port data unavailable") }
-    print("\nPower")
-    if let power {
-        printSections(power.detailSections)
-    } else { print("  Unavailable") }
-    print("\nDisplays")
-    printSections(snapshot.displays.sections)
-    if snapshot.displays.screens == nil { print("  Display modes unavailable") }
-    for device in snapshot.usbDevices ?? [] {
-        print("USB · VID \(device.vendorHex ?? "—") · PID \(device.productHex ?? "—") · Class \(device.classHex ?? "—")")
+        return
     }
-    print("\n" + (snapshot.topology?.textReport ?? "USB topology unavailable"))
+    if options.listMetrics {
+        try writeOutput("ID\tUNIT\tDESCRIPTION\n" + initial.metrics.map { "\(CLITerminal.clean($0.id))\t\($0.unit.rawValue)\t\(CLITerminal.clean($0.name))" }.joined(separator: "\n") + "\n")
+        return
+    }
+    try await Task.sleep(for: .seconds(0.75))
+    var observed = 0
+    var previous: [String: CLIObservation] = [:]
+    var knownMetrics: [String: Metric] = [:]
+    while true {
+        let started = ContinuousClock.now
+        let snapshot = await sampler.capture(includeProcesses: options.processes)
+        let frame = try CLIFrame(snapshot: snapshot, options: options, knownMetrics: knownMetrics)
+        if options.metricIDs != nil {
+            for metric in frame.metrics { knownMetrics[metric.id] = metric.unavailable }
+        }
+        observed += 1
+        if options.mode == .watch {
+            let changes = CLIChange.compare(previous: previous, current: frame.observations)
+            if !changes.isEmpty {
+                if options.json {
+                    try writeOutput(CLIJSON.encode(CLIChangeFrame(capturedAt: snapshot.capturedAt, observation: observed, changes: changes)) + "\n")
+                } else {
+                    try writeOutput(frame.changeText(changes, observation: observed) + "\n")
+                }
+            }
+            previous = frame.observations
+        } else if options.json {
+            try writeOutput(frame.json(pretty: options.mode == .report) + "\n")
+        } else if options.mode == .report, options.metricIDs == nil {
+            try writeOutput(frame.fullReport + "\n")
+        } else if options.mode == .dashboard, let size = CLITerminal.size {
+            try writeOutput("\u{1B}[H\u{1B}[2J" + frame.dashboard(width: size.columns, height: size.rows) + "\n")
+        } else {
+            try writeOutput(frame.monitorText + "\n\n")
+        }
+        if options.mode == .report || options.count.map({ observed >= $0 }) == true { return }
+        try await ContinuousClock().sleep(until: started.advanced(by: .seconds(options.interval)))
+    }
 }
 
+signal(SIGPIPE, SIG_IGN)
+setlocale(LC_CTYPE, "")
 let arguments = Array(CommandLine.arguments.dropFirst())
-do {
-    switch arguments {
-    case []: printReport(Snapshot.capture())
-    case ["--json"]: print(try Snapshot.capture().json())
-    case ["--topology"], ["--topology", "text"], ["--topology", "json"], ["--topology", "svg"]:
-        guard let tree = USBTopology.capture() else {
-            FileHandle.standardError.write(Data("USB topology unavailable\n".utf8))
-            exit(EXIT_FAILURE)
+if arguments.contains("--help") || arguments.contains("-h") {
+    try? writeOutput(CLIOptions.help + "\n")
+} else {
+    do {
+        let options: CLIOptions
+        do { options = try CLIOptions.parse(arguments) }
+        catch {
+            FileHandle.standardError.write(Data("makkuro: \(CLITerminal.clean(String(describing: error)))\nUse --help for usage.\n".utf8))
+            exit(64)
         }
-        switch arguments.last {
-        case "json": print(String(decoding: try tree.jsonData(), as: UTF8.self))
-        case "svg": print(tree.svgDocument)
-        default: print(tree.textReport)
-        }
-    case ["-h"], ["--help"]: print(usage)
-    default:
-        FileHandle.standardError.write(Data("\(usage)\n".utf8))
-        exit(64)
+        try await run(options)
+    } catch is CancellationError {
+        exit(EXIT_SUCCESS)
+    } catch {
+        FileHandle.standardError.write(Data("makkuro: \(CLITerminal.clean(String(describing: error)))\n".utf8))
+        exit(EXIT_FAILURE)
     }
-} catch {
-    FileHandle.standardError.write(Data("Cannot export hardware data: \(error)\n".utf8))
-    exit(EXIT_FAILURE)
 }

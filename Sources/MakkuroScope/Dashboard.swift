@@ -17,107 +17,157 @@ struct Dashboard: View {
     @State private var showMascot = false
 
     var body: some View {
-        VStack(spacing: 0) {
-            header
-            Divider()
-            if let snapshot = monitor.snapshot {
-                if monitor.page == .devices, !compact, let topology = snapshot.topology {
-                    TopologyView(topology: topology)
-                } else {
-                    ScrollView {
-                        LazyVStack(alignment: .leading, spacing: compact ? 16 : 20) {
-                            switch monitor.page {
-                            case .overview:
-                                overview(snapshot)
-                                ports(snapshot)
-                                if !compact { usb(snapshot) }
-                            case .ports:
-                                PortInspector(monitor: monitor, ports: snapshot.ports ?? [], compact: compact)
-                            case .cables:
-                                CableLibrary(monitor: monitor, compact: compact)
-                            case .power:
-                                if let power = snapshot.power {
-                                    PowerInspector(monitor: monitor, power: power, compact: compact)
-                                } else {
-                                    Text("Power data unavailable")
-                                }
-                            case .displays:
-                                if snapshot.displays.screens == nil { Text("Display modes unavailable") }
-                                ReadingSections(items: snapshot.displays.sections, compact: compact)
-                            case .devices:
-                                if let topology = snapshot.topology {
-                                    Text("\(topology.idlePortCount) idle bus ports · \(topology.findings.count) theoretical risks")
-                                    Button("Open device tree in window", action: switchMode)
-                                }
-                                usb(snapshot)
-                            }
-                        }
-                        .padding(compact ? 16 : 22)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                    }.id(monitor.page)
-                }
-            } else {
-                ProgressView("Reading hardware…").frame(maxWidth: .infinity, maxHeight: .infinity)
+        HStack(spacing: 0) {
+            if !compact {
+                sidebar
+                Divider()
             }
-            Divider()
-            footer
+            VStack(spacing: 0) {
+                header
+                Divider()
+                if let snapshot = monitor.snapshot {
+                    content(snapshot)
+                } else {
+                    ProgressView("Reading hardware…").frame(maxWidth: .infinity, maxHeight: .infinity)
+                }
+                Divider()
+                footer
+            }
         }
         .background(Color(nsColor: .windowBackgroundColor))
-        .frame(minWidth: compact ? 370 : 770, minHeight: compact ? 450 : 630)
+        .frame(minWidth: compact ? 370 : 906, minHeight: compact ? 450 : 630)
         .frame(width: compact ? 370 : nil, height: compact ? 596 : nil)
     }
 
-    private var header: some View {
-        HStack(spacing: 12) {
-            Button { showMascot.toggle() } label: {
-                Image(nsImage: NSApp.applicationIconImage)
-                    .resizable().frame(width: compact ? 38 : 47, height: compact ? 38 : 47)
+    private var logo: some View {
+        Button { showMascot.toggle() } label: {
+            Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 38, height: 38)
+        }
+        .buttonStyle(.plain)
+        .help("Meet Makkuro")
+        .accessibilityLabel("Meet Makkuro")
+        .popover(isPresented: $showMascot) { MascotView() }
+    }
+
+    private var sidebar: some View {
+        VStack(alignment: .leading, spacing: 5) {
+            HStack(spacing: 7) {
+                logo
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("MakkuroScope").font(.headline)
+                    if let s = monitor.snapshot {
+                        Text("macOS " + s.macOS).font(.caption).foregroundStyle(.secondary)
+                    }
+                }
+            }.padding(.bottom, 20)
+            navigation("Monitor", [.overview, .performance, .processes, .sensors, .power])
+            navigation("Connections", [.ports, .cables, .displays, .devices])
+            Spacer()
+            Divider()
+            navigation(nil, [.customize])
+        }
+        .padding(14).frame(width: 184)
+        .background(.regularMaterial)
+    }
+
+    @ViewBuilder private func navigation(_ title: String?, _ pages: [InspectorPage]) -> some View {
+        if let title {
+            Text(title).font(.caption.bold()).foregroundStyle(.secondary)
+                .padding(.leading, 9).padding(.top, 9)
+        }
+        ForEach(pages) { page in
+            let active = monitor.page == page
+            Button { monitor.page = page } label: {
+                HStack(spacing: 9) {
+                    Image(systemName: page.symbol).frame(width: 18)
+                        .foregroundStyle(active ? Color.teal : Color.secondary)
+                    Text(page.rawValue).fontWeight(active ? .semibold : .regular)
+                    Spacer()
+                }
+                .padding(.horizontal, 9).padding(.vertical, 7)
+                .background(active ? Color.teal.opacity(0.16) : .clear, in: RoundedRectangle(cornerRadius: 8))
+                .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .help("Meet Makkuro")
-            .accessibilityLabel("Meet Makkuro")
-            .popover(isPresented: $showMascot) { MascotView() }
-            VStack(alignment: .leading, spacing: 3) {
-                Text("MakkuroScope")
-                    .font(compact ? .headline : .title2.bold())
-                if let snapshot = monitor.snapshot {
-                    HStack(spacing: 5) {
-                        Text("macOS \(snapshot.macOS)")
-                        Text("·")
-                        Text(snapshot.capturedAt.formatted(date: .omitted, time: .standard))
-                            .monospacedDigit()
-                            .help(snapshot.capturedAt.formatted(date: .abbreviated, time: .standard))
+            .accessibilityAddTraits(active ? .isSelected : [])
+        }
+    }
+
+    @ViewBuilder private func content(_ s: Snapshot) -> some View {
+        switch monitor.page {
+        case .devices where !compact && s.topology != nil:
+            if let topology = s.topology { TopologyView(topology: topology) }
+        case .processes:
+            ProcessesView(processes: s.processes, compact: compact)
+        case .sensors:
+            SensorsView(monitor: monitor, compact: compact)
+        case .customize:
+            CustomizeMetrics(monitor: monitor, compact: compact)
+        default:
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: compact ? 16 : 20) {
+                    switch monitor.page {
+                    case .overview:
+                        PinnedMetrics(monitor: monitor, compact: compact)
+                        overview(s)
+                        ports(s)
+                        if !compact { usb(s) }
+                    case .performance:
+                        PerformanceInspector(monitor: monitor, snapshot: s, compact: compact)
+                    case .ports:
+                        PortInspector(monitor: monitor, ports: s.ports ?? [], compact: compact)
+                    case .cables:
+                        CableLibrary(monitor: monitor, compact: compact)
+                    case .power:
+                        if let power = s.power {
+                            PowerInspector(monitor: monitor, power: power, compact: compact)
+                        } else { Text("Power data unavailable") }
+                    case .displays:
+                        if s.displays.screens == nil { Text("Display modes unavailable") }
+                        ReadingSections(items: s.displays.sections, compact: compact)
+                    case .devices:
+                        if let topology = s.topology {
+                            Text("\(topology.idlePortCount) idle bus ports · \(topology.findings.count) theoretical risks")
+                            Button("Open device tree in window", action: switchMode)
+                        }
+                        usb(s)
+                    case .processes, .sensors, .customize: EmptyView()
                     }
-                    .foregroundStyle(.secondary)
-                    .font(.subheadline)
                 }
-            }
-            Spacer()
+                .padding(compact ? 16 : 22)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }.id(monitor.page)
+        }
+    }
+
+    private var header: some View {
+        HStack(spacing: compact ? 7 : 12) {
             if compact {
+                logo
                 Menu {
                     ForEach(InspectorPage.allCases) { page in
                         Button { monitor.page = page } label: { Label(page.rawValue, systemImage: page.symbol) }
                     }
                 } label: { Text(monitor.page.rawValue) }
                 .fixedSize()
-                .controlSize(.small)
             } else {
-                Picker("Section", selection: Binding(get: { monitor.page }, set: { monitor.page = $0 })) {
-                    ForEach(InspectorPage.allCases) { page in Text(page.rawValue).tag(page) }
-                }
-                .pickerStyle(.segmented)
-                .labelsHidden()
-                .frame(maxWidth: 585)
+                Text(monitor.page.rawValue).font(.title2.bold())
+            }
+            Spacer()
+            if let snapshot = monitor.snapshot {
+                HStack(spacing: 6) {
+                    Circle().fill(Color.teal).frame(width: 6, height: 6)
+                    Text(snapshot.capturedAt.formatted(date: .omitted, time: .standard))
+                }.monospacedDigit().foregroundStyle(.secondary).font(.caption)
             }
             Button { monitor.refresh() } label: {
-                Label("Refresh", systemImage: "arrow.clockwise")
-                    .labelStyle(.iconOnly)
+                Label("Refresh", systemImage: "arrow.clockwise").labelStyle(.iconOnly)
             }
             .help("Refresh snapshot (⌘R)")
             .disabled(monitor.refreshing)
         }
-        .padding(.horizontal, compact ? 16 : 22)
-        .padding(.vertical, compact ? 12 : 16)
+        .padding(.horizontal, compact ? 14 : 22)
+        .padding(.vertical, compact ? 10 : 16)
     }
 
     private func overview(_ snapshot: Snapshot) -> some View {
@@ -255,6 +305,7 @@ struct Dashboard: View {
             }
             Spacer()
             Button(monitor.copyLabel, action: monitor.copyJSON)
+                .help("Copy hardware readings without process names or PIDs")
                 .disabled(monitor.snapshot == nil || monitor.refreshing)
             if compact {
                 Button("Quit") { NSApp.terminate(nil) }.keyboardShortcut("q")

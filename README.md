@@ -2,10 +2,13 @@
 
 # MakkuroScope
 
-**A native USB-C, power and display inspector for macOS.** Follow a device through its hubs, compare a cable’s declared capabilities with its active link, or see how battery power changes under load. MakkuroScope runs locally in a window, the menu bar, or Terminal.
+**A native macOS system monitor and USB-C inspector.** Track Apple Silicon performance, find resource-heavy processes and see what your ports and cables negotiated. MakkuroScope runs locally in a window, the menu bar and Terminal.
 
 ## Explore your hardware
 
+- **Performance** — switch between overall and CPU cluster views. Plot available CPU, GPU and Neural Engine activity, active frequency and modeled power. Check memory pressure, compression, swap, storage capacity, physical drive traffic and network speeds.
+- **Processes** — filter by name or PID, then sort by CPU load, memory footprint, GPU time, CPU power or cumulative CPU energy.
+- **Sensors** — browse AppleSMC temperature, voltage, power and fan speed readings. Search by key or filter by sensor type. Fan monitoring is read-only.
 - **Ports and cables** — inspect USB-C and MagSafe, USB4, Thunderbolt and DisplayPort links, lane counts, E-marker declarations, and controller faults. Name cables, compare observed sessions and inspect the counters behind each stability score.
 - **Power** — view advertised USB-PD options, the selected contract, battery health, charging limits and available live meters. Charts show peaks, time-weighted averages and accumulated energy across observed intervals.
 - **Displays** — check pixel and logical resolutions, refresh rates, available modes, HDR, compression and display paths.
@@ -22,21 +25,38 @@ make app
 open dist/MakkuroScope.app
 ```
 
-The app opens in a window on first launch. Choose **Use Menu Bar** for an icon-only menu bar app. Click the waveform icon to refresh the snapshot and open its panel. Choose **Use Window** to bring back the window and Dock icon. MakkuroScope remembers your choice.
+The app starts in a window. Choose **Use Menu Bar** for an icon-only app, then click the waveform to open its panel. **Use Window** brings back the window and Dock icon. MakkuroScope remembers your choice.
 
-The app samples power and port state every two seconds and updates the device tree on hotplug. Choose **Refresh** or press **⌘R** for a full scan. **Copy JSON** copies the displayed snapshot. The command-line tool captures a fresh one each time.
+In **Customize**, pin and reorder readings separately for the window and popover. Choose up to three values to appear beside the menu bar icon. Remove them to keep just the icon. The app samples every two seconds and updates the USB tree on hotplug. With the panel closed, background sensor sampling is limited to pinned sensors and power monitoring. Press **⌘R** for a full scan.
+
+## Terminal
 
 ```sh
 dist/makkuro
 dist/makkuro --json > snapshot.json
-dist/makkuro --topology
+dist/makkuro --dashboard --processes --sort memory --limit 8
+dist/makkuro --list-metrics
+dist/makkuro --live --interval 1 --count 10 --metrics cpu,gpu,ane.watts,memory --json
+dist/makkuro --watch --metrics disk.read,disk.write,network.in,network.out
+dist/makkuro --processes --filter Safari --sort gpu --json
 dist/makkuro --topology svg > devices.svg
 dist/makkuro --topology json > devices.json
 ```
 
+`--live` prints each frame. `--watch` prints the initial state and changes at display precision. Both support newline-delimited JSON. `--count` counts observations, including unchanged ones. The first rate calculation needs two readings.
+
+## Reading the numbers
+
+- CPU activity uses active core time. Frequency is weighted by time in active states. IOReport energy differences give average power over the interval. Each engine and cluster requires matching counters. Missing readings appear as a dash and are omitted from JSON.
+- In the process list, 100% CPU equals one logical core. GPU time sums concurrent queues and can exceed 1,000 ms per second. Process power and energy cover CPU work only. Permissions and driver support determine which rows have data.
+- Memory uses binary units. Disk and network rates use decimal bytes per second. The storage capacity indicator covers the startup volume. I/O rates cover physical drives and Ethernet or Wi-Fi interfaces.
+- Sensor family labels marked **≈** are inferred from SMC keys. The raw key is shown with each reading.
+
 ## Local data
 
-Routine monitoring requires no network connection. Cable profiles keep up to 200 observed sessions each in local Application Support. Automatic matching requires a unique cable identity. Unidentified cables can be assigned manually on each connection. Route aliases and display preferences stay on this Mac.
+Routine monitoring requires no network connection. Process collection runs only while the process inspector is open or when you specify `--processes`. **Copy JSON** excludes process data. **Copy list** in Processes copies the filtered rows, including names and PIDs. Command arguments and environment variables are never collected.
+
+Cable profiles keep up to 200 observed sessions each in local Application Support. Automatic matching requires a unique cable identity. Unidentified cables can be assigned manually on each connection. Route aliases and display preferences stay on this Mac.
 
 PD controller counters mapped by controller order are labeled as inferred and excluded from scoring. The stability score is the percentage of assessed connections without recorded fault increments. It depends on available counters and observation time. JSON omits missing readings and local matching keys. Exports can contain device names and routes. Review them before sharing.
 

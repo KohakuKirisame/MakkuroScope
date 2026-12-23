@@ -17,7 +17,35 @@ final class Monitor {
     private(set) var resistance = ChargingPath()
     private(set) var cables = CableHistory()
     private(set) var archiveIssue: String?
-    var page: InspectorPage = .overview
+    var page: InspectorPage = .overview {
+        didSet {
+            if page != oldValue && (page == .processes || oldValue == .processes) {
+                refresh(inventory: false)
+            }
+        }
+    }
+    var inspectorVisible = false {
+        didSet {
+            if page == .processes && inspectorVisible != oldValue { refresh(inventory: false) }
+        }
+    }
+    var windowPins = UserDefaults.standard.stringArray(forKey: "windowPins") ?? Metric.overviewDefaults {
+        didSet { UserDefaults.standard.set(windowPins, forKey: "windowPins") }
+    }
+    var panelPins = UserDefaults.standard.stringArray(forKey: "panelPins") ?? ["cpu", "memory"] {
+        didSet { UserDefaults.standard.set(panelPins, forKey: "panelPins") }
+    }
+    var statusPins = UserDefaults.standard.stringArray(forKey: "statusPins") ?? [] {
+        didSet {
+            UserDefaults.standard.set(statusPins, forKey: "statusPins")
+            updateStatus?()
+        }
+    }
+    private(set) var metrics: [Metric] = []
+    private(set) var tracks: [String: Trend] = [:]
+    var updateStatus: (() -> Void)?
+    private var sampler = SnapshotSampler(pollInventory: false)
+    private var wantsProcesses: Bool { page == .processes && inspectorVisible }
     var portID: String?
     private var pendingInventory = false
     private var paused = false
@@ -43,17 +71,22 @@ final class Monitor {
             return
         }
         refreshing = true
-        let previous = inventory ? nil : snapshot
         let expected = generation
+        let includeProcesses = wantsProcesses
+        let source = sampler
+        let pins = windowPins + panelPins + statusPins
+        let sensorKeys: Set<String>? = inspectorVisible ? nil : Set(pins.compactMap {
+            $0.hasPrefix("smc.") ? String($0.dropFirst(4)) : nil
+        })
         Task {
-            let reading = await Task.detached(priority: .utility) {
-                Snapshot.capture(reusingInventoryFrom: previous)
-            }.value
+            let reading = await source.capture(inventory: inventory, includeProcesses: includeProcesses,
+                                               sensorKeys: sensorKeys)
             if !paused && generation == expected { observe(reading) }
             refreshing = false
-            if pendingInventory {
+            if pendingInventory || wantsProcesses != includeProcesses {
+                let scan = pendingInventory
                 pendingInventory = false
-                refresh()
+                refresh(inventory: scan)
             }
         }
     }
@@ -77,7 +110,14 @@ final class Monitor {
         for key in Set(trends.keys).union(values.keys) {
             trends[key, default: Trend()].append(values[key], at: time)
         }
+        metrics = reading.metrics
+        let selected = Set(windowPins + panelPins + statusPins)
+        let tracked = metrics.filter { !$0.id.hasPrefix("smc.") || selected.contains($0.id) }
+        let active = Set(tracked.map(\.id))
+        for key in Array(tracks.keys) where !active.contains(key) { tracks[key] = nil }
+        for item in tracked { tracks[item.id, default: Trend()].append(item.value, at: time) }
         snapshot = reading
+        updateStatus?()
     }
 
     func resetTrends() {
@@ -90,6 +130,8 @@ final class Monitor {
     func pause() {
         generation += 1
         paused = true
+        sampler = SnapshotSampler(pollInventory: false)
+        for key in Array(tracks.keys) { tracks[key]?.append(nil, at: .now) }
         for key in Array(trends.keys) { trends[key]?.append(nil, at: .now) }
         resistance = ChargingPath()
         cables.stopObserving()

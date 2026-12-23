@@ -5,6 +5,7 @@ import IOKit
 /// Scoped read-only user client. The ABI has 80-byte requests and selector 2.
 final class EnergySMC {
     private var connection: io_connect_t = 0
+    private var formats: [UInt32: (size: UInt32, type: UInt32)] = [:]
     init?() {
         let service = IOServiceGetMatchingService(kIOMainPortDefault, IOServiceMatching("AppleSMC"))
         guard service != 0 else { return nil }
@@ -13,17 +14,36 @@ final class EnergySMC {
     }
     deinit { if connection != 0 { IOServiceClose(connection) } }
 
+    /// Enumerate key names once per connection. Never issue SMC writes.
+    func keyNames() -> [String]? {
+        guard let count = read("#KEY")?.unsigned, count > 0, count <= 16_384 else { return nil }
+        var request = [UInt8](repeating: 0, count: 80)
+        request[42] = 8
+        var names = Set<String>()
+        for index in 0..<UInt32(count) {
+            Self.put(index, into: &request, at: 44)
+            guard let reply = call(request) else { continue }
+            let bytes = reply.prefix(4).reversed()
+            guard bytes.allSatisfy({ (32...126).contains($0) }) else { continue }
+            names.insert(String(decoding: bytes, as: UTF8.self))
+        }
+        return names.sorted()
+    }
+
     func read(_ name: String) -> SMCValue? {
         let chars = Array(name.utf8)
         guard chars.count == 4 else { return nil }
         let key = chars.reduce(UInt32(0)) { ($0 << 8) | UInt32($1) }
         var request = [UInt8](repeating: 0, count: 80)
         Self.put(key, into: &request, at: 0)
-        request[42] = 9 // key metadata, never a write command
-        guard let metadata = call(request) else { return nil }
-        let size = Self.word(metadata, at: 28)
-        let type = Self.word(metadata, at: 32)
-        guard (1...32).contains(size) else { return nil }
+        if formats[key] == nil {
+            request[42] = 9
+            guard let metadata = call(request) else { return nil }
+            let size = Self.word(metadata, at: 28)
+            guard (1...32).contains(size) else { return nil }
+            formats[key] = (size, Self.word(metadata, at: 32))
+        }
+        guard let (size, type) = formats[key] else { return nil }
         Self.put(size, into: &request, at: 28)
         Self.put(type, into: &request, at: 32)
         request[42] = 5 // read bytes

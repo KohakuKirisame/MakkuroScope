@@ -22,7 +22,7 @@ public struct Power: Encodable, Sendable {
     public let portPower: [PortPower]
     public let soleInputPortID: String?
 
-    package static func capture() -> Self? {
+    static func capture(smc: EnergySMC?) -> Self? {
         guard let info = IOPSCopyPowerSourcesInfo()?.takeRetainedValue() else { return nil }
         let source: Source?
         switch IOPSGetProvidingPowerSourceType(info)?.takeUnretainedValue() as String? {
@@ -51,7 +51,7 @@ public struct Power: Encodable, Sendable {
         }
         let adapter = IOPSCopyExternalPowerAdapterDetails()?.takeRetainedValue() as? [String: Any]
         let watts = adapter?[kIOPSPowerAdapterWattsKey] as? Int
-        let energy = EnergyReader.capture(onAC: source == .ac, condition: condition)
+        let energy = EnergyReader.capture(onAC: source == .ac, condition: condition, smc: smc)
         return Self(source: source, batteryPercent: percent, isCharging: charging,
                     adapterWatts: watts.flatMap { $0 >= 0 ? $0 : nil },
                     charger: energy.charger, battery: energy.battery, channels: energy.channels,

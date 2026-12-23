@@ -1,0 +1,234 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
+import SwiftUI
+import Calcifer
+import Susuwatari
+import ScopeCore
+
+struct PerformanceInspector: View {
+    let monitor: Monitor
+    let snapshot: Snapshot
+    let compact: Bool
+    @State private var grouped = false
+    @State private var selected = Activity.use
+
+    private enum Activity: String, CaseIterable {
+        case use = "Activity"
+        case frequency = "Frequency"
+        case energy = "Power"
+
+        var suffix: String {
+            switch self {
+            case .use: ""
+            case .frequency: ".mhz"
+            case .energy: ".watts"
+            }
+        }
+    }
+
+    private var groups: [SiliconGroup] {
+        snapshot.silicon.groups.filter { group in
+            if !grouped { return ["cpu", "gpu", "ane"].contains(group.id) }
+            return group.id != "cpu"
+        }
+    }
+
+    var body: some View {
+        let system = snapshot.system
+        VStack(alignment: .leading, spacing: 13) {
+            HStack {
+                Text(snapshot.silicon.processor ?? "Processor").font(.headline)
+                Spacer()
+                Picker("Grouping", selection: $grouped) {
+                    Text("Overall").tag(false)
+                    Text("Clusters").tag(true)
+                }.labelsHidden().pickerStyle(.segmented).frame(width: 177)
+            }
+            if snapshot.silicon.status != "Sampled" {
+                Text(snapshot.silicon.status).font(.callout).foregroundStyle(.secondary)
+            }
+            Grid(alignment: .trailing, horizontalSpacing: compact ? 8 : 24, verticalSpacing: 10) {
+                GridRow {
+                    Text("Engine").gridColumnAlignment(.leading)
+                    Text("Active")
+                    Text("Frequency")
+                    Text("Power")
+                }.font(.caption).foregroundStyle(.secondary)
+                ForEach(groups) { group in
+                    Divider()
+                    GridRow {
+                        HStack(spacing: 5) {
+                            Text(compact ? group.id.uppercased() : group.name).fontWeight(.medium)
+                            if !compact, let count = group.coreCount {
+                                Text("· \(count) cores").font(.caption).foregroundStyle(.secondary)
+                            }
+                            Spacer(minLength: 0)
+                            if !compact, let usage = group.utilizationPercent {
+                                ProgressView(value: usage, total: 100).tint(.teal).frame(width: 86)
+                            }
+                        }
+                        Text(Metric.Unit.percent.formatted(group.utilizationPercent))
+                        Text(Metric.Unit.frequency.formatted(group.frequencyMHz))
+                        Text(Metric.Unit.power.formatted(group.watts))
+                    }
+                    .font(compact ? .callout : .body).monospacedDigit()
+                    .help(group.source)
+                }
+            }
+            Text("Activity uses time in active states. Frequency is weighted by active time. Power comes from energy counters. A dash means no reading.")
+                .font(.caption).foregroundStyle(.secondary)
+            DisclosureGroup("Counter sources") {
+                VStack(alignment: .leading, spacing: 7) {
+                    ForEach(groups) { group in
+                        Text("**\(group.name)**  \(group.source)")
+                    }
+                }.font(.caption).frame(maxWidth: .infinity, alignment: .leading).padding(.top, 5)
+            }
+            Picker("Chart", selection: $selected) {
+                ForEach(Activity.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+            }.pickerStyle(.segmented).labelsHidden()
+            MetricTiles(monitor: monitor, ids: groups.map { $0.id + selected.suffix }, compact: compact,
+                        columns: min(4, groups.count))
+        }
+        Divider()
+        VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                Text("Memory").font(.headline)
+                Spacer()
+                Text("Pressure · " + (system.memoryPressure?.capitalized ?? "Unavailable"))
+                    .foregroundStyle(pressureColor).font(.callout.weight(.medium))
+            }
+            capacity(label: "Used", used: system.memoryUsedBytes, total: snapshot.physicalMemoryBytes)
+            HStack {
+                Text("Compressed")
+                Spacer()
+                Text(bytes(system.compressedBytes)).monospacedDigit()
+            }
+            capacity(label: "Swap", used: system.swapUsedBytes, total: system.swapTotalBytes)
+        }
+        Divider()
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Storage and network").font(.headline)
+            capacity(label: "Startup volume free", used: system.diskFreeBytes, total: system.diskTotalBytes)
+            MetricTiles(monitor: monitor, ids: ["disk.read", "disk.write", "network.in", "network.out"], compact: compact)
+            Text("Disk rates cover physical drives. Network rates cover Ethernet and Wi-Fi. Charts show the latest 90 samples.")
+                .font(.caption).foregroundStyle(.secondary)
+        }
+    }
+
+    private var pressureColor: Color {
+        switch snapshot.system.memoryPressure {
+        case "critical": .red
+        case "warning": .orange
+        case "normal": .teal
+        default: .secondary
+        }
+    }
+
+    private func bytes(_ n: UInt64?) -> String { Metric.Unit.bytes.formatted(n.map { Double($0) }) }
+
+    private func capacity(label: String, used: UInt64?, total: UInt64?) -> some View {
+        VStack(spacing: 5) {
+            HStack {
+                Text(label)
+                Spacer()
+                Text(bytes(used) + " / " + bytes(total)).monospacedDigit()
+            }
+            if let used, let total, total > 0, used <= total {
+                ProgressView(value: Double(used), total: Double(total)).tint(.teal)
+            }
+        }
+    }
+}
+
+struct SensorsView: View {
+    let monitor: Monitor
+    let compact: Bool
+    @State private var search = ""
+    @State private var kind: SensorReading.Kind?
+    @State private var ascending = true
+    @State private var byValue = false
+
+    private var sensors: [SensorReading] {
+        let filtered = (monitor.snapshot?.sensors ?? []).filter {
+            (kind == nil || kind == $0.kind) &&
+            (search.isEmpty || $0.key.localizedCaseInsensitiveContains(search) || $0.name.localizedCaseInsensitiveContains(search))
+        }
+        return filtered.sorted { left, right in
+            if byValue && kind != nil, left.value != right.value {
+                guard let l = left.value else { return false }
+                guard let r = right.value else { return true }
+                return ascending ? l < r : l > r
+            }
+            return ascending ? left.key < right.key : left.key > right.key
+        }
+    }
+
+    var body: some View {
+        let rows = sensors
+        let liveValues = monitor.metrics.filter { $0.id.hasPrefix("smc.") }
+        VStack(alignment: .leading, spacing: 11) {
+            HStack {
+                TextField("Search sensor or SMC key", text: $search)
+                    .textFieldStyle(.roundedBorder)
+                Button { ascending.toggle() } label: { Image(systemName: ascending ? "arrow.up" : "arrow.down") }
+                    .help("Reverse sort direction")
+                if kind != nil {
+                    Picker("Sort", selection: $byValue) {
+                        Text("Key").tag(false)
+                        Text("Value").tag(true)
+                    }.labelsHidden().fixedSize()
+                }
+            }
+            Picker("Sensor type", selection: $kind) {
+                Text("All").tag(SensorReading.Kind?.none)
+                ForEach(SensorReading.Kind.allCases, id: \.self) { type in
+                    Text(compact ? type.unit : type.rawValue.capitalized).tag(Optional(type))
+                }
+            }.labelsHidden().pickerStyle(.segmented)
+            Text("\(rows.count) channels · AppleSMC · Family labels marked ≈ are inferred from key names.")
+                .foregroundStyle(.secondary).font(.caption)
+            if monitor.snapshot?.sensors == nil {
+                ContentUnavailableView("Sensor data unavailable", systemImage: "thermometer")
+            } else if rows.isEmpty {
+                ContentUnavailableView("No matching sensors", systemImage: "magnifyingglass")
+            } else {
+                let metrics = Dictionary(uniqueKeysWithValues: liveValues.map { ($0.id, $0) })
+                ScrollView {
+                    LazyVStack(spacing: 0) {
+                        ForEach(rows) { reading in
+                            HStack(spacing: 12) {
+                                Image(systemName: symbol(reading.kind)).foregroundStyle(.teal).frame(width: 16)
+                                Text(reading.key).font(.system(.body, design: .monospaced)).frame(width: 47, alignment: .leading)
+                                Text((reading.inferred ? "≈ " : "") + reading.name).lineLimit(1).foregroundStyle(.secondary)
+                                Spacer(minLength: 0)
+                                Text(metrics[reading.id]?.text ?? "—").monospacedDigit()
+                                let pinned = (compact ? monitor.panelPins : monitor.windowPins).contains(reading.id)
+                                Button { toggle(reading.id) } label: {
+                                    Image(systemName: pinned ? "pin.fill" : "pin")
+                                }.buttonStyle(.borderless).help(pinned ? "Unpin" : "Pin to Overview")
+                            }.padding(.vertical, 4)
+                            Divider()
+                        }
+                    }
+                }
+                .id((kind?.rawValue ?? "all") + search)
+            }
+        }.padding(compact ? 14 : 20)
+    }
+
+    private func toggle(_ id: String) {
+        var ids = compact ? monitor.panelPins : monitor.windowPins
+        if ids.contains(id) { ids.removeAll { $0 == id } } else { ids.append(id) }
+        if compact { monitor.panelPins = ids } else { monitor.windowPins = ids }
+    }
+
+    private func symbol(_ kind: SensorReading.Kind) -> String {
+        switch kind {
+        case .fan: "fan"
+        case .temperature: "thermometer.medium"
+        case .power: "bolt"
+        case .voltage: "waveform.path.ecg"
+        }
+    }
+}

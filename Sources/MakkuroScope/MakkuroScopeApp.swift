@@ -6,7 +6,7 @@ import ScopeCore
 
 @main
 @MainActor
-final class MakkuroScopeApp: NSObject, NSApplicationDelegate {
+final class MakkuroScopeApp: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPopoverDelegate {
     private let monitor = Monitor()
     private lazy var events = HardwareEvents(monitor: monitor)
     private var window: NSWindow?
@@ -24,6 +24,8 @@ final class MakkuroScopeApp: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         installMainMenu()
         events.start()
+        panel.delegate = self
+        monitor.updateStatus = { [weak self] in self?.updateStatus() }
         if UserDefaults.standard.bool(forKey: preference) {
             enterMenuBar()
             monitor.refresh()
@@ -59,14 +61,16 @@ final class MakkuroScopeApp: NSObject, NSApplicationDelegate {
                 self?.enterMenuBar()
             }
             let window = NSWindow(contentViewController: NSHostingController(rootView: view))
+            window.delegate = self
             window.title = "MakkuroScope"
             window.styleMask = [.titled, .closable, .miniaturizable, .resizable]
             window.isReleasedWhenClosed = false
-            window.setContentSize(NSSize(width: 980, height: 740))
+            window.setContentSize(NSSize(width: 1070, height: 762))
             window.center()
             window.setFrameAutosaveName("Overview")
             self.window = window
         }
+        monitor.inspectorVisible = true
         window?.makeKeyAndOrderFront(nil)
         NSApp.activate()
         monitor.refresh()
@@ -79,22 +83,58 @@ final class MakkuroScopeApp: NSObject, NSApplicationDelegate {
         item.button?.target = self
         item.button?.action = #selector(togglePanel(_:))
         statusItem = item
+        updateStatus()
+        monitor.inspectorVisible = false
         panel.behavior = .transient
         panel.animates = true
-        panel.contentViewController = NSHostingController(
-            rootView: Dashboard(monitor: monitor, compact: true) { [weak self] in
-                self?.showWindow()
-            }
-        )
         window?.orderOut(nil)
+        window = nil
         NSApp.setActivationPolicy(.accessory)
         UserDefaults.standard.set(true, forKey: preference)
+    }
+
+    func windowWillClose(_ notification: Notification) {
+        monitor.inspectorVisible = false
+        window = nil
+    }
+
+    func windowDidMiniaturize(_ notification: Notification) { monitor.inspectorVisible = false }
+    func windowDidDeminiaturize(_ notification: Notification) {
+        monitor.inspectorVisible = true
+        monitor.refresh()
+    }
+
+    func popoverDidClose(_ notification: Notification) {
+        if statusItem != nil && !panel.isShown {
+            monitor.inspectorVisible = false
+            panel.contentViewController = nil
+        }
+    }
+
+    private func updateStatus() {
+        guard let item = statusItem, let button = item.button else { return }
+        let labels = monitor.statusPins.compactMap { key in
+            monitor.metrics.first { $0.id == key }?.compactText
+        }
+        let text = labels.joined(separator: "  ")
+        guard button.title != text else { return }
+        item.length = text.isEmpty ? NSStatusItem.squareLength : NSStatusItem.variableLength
+        button.imagePosition = text.isEmpty ? .imageOnly : .imageLeading
+        button.font = .monospacedDigitSystemFont(ofSize: 12, weight: .medium)
+        button.title = text
+        button.toolTip = text.isEmpty ? "MakkuroScope" : "MakkuroScope · " + text
     }
 
     @objc private func togglePanel(_ sender: NSStatusBarButton) {
         if panel.isShown {
             panel.performClose(nil)
         } else {
+            panel.contentViewController = NSHostingController(
+                rootView: Dashboard(monitor: monitor, compact: true) { [weak self] in
+                    self?.showWindow()
+                }
+            )
+            monitor.inspectorVisible = true
             monitor.refresh()
             panel.show(relativeTo: sender.bounds, of: sender, preferredEdge: .minY)
             panel.contentViewController?.view.window?.makeKey()

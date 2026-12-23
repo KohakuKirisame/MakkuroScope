@@ -6,16 +6,24 @@ import ScopeCore
 
 enum InspectorPage: String, CaseIterable, Identifiable {
     case overview = "Overview"
+    case performance = "Performance"
+    case processes = "Processes"
+    case sensors = "Sensors"
     case ports = "Ports"
     case cables = "Cables"
     case power = "Power"
     case displays = "Displays"
     case devices = "Devices"
+    case customize = "Customize"
 
     var id: String { rawValue }
     var symbol: String {
         switch self {
         case .overview: "rectangle.grid.2x2"
+        case .performance: "chart.xyaxis.line"
+        case .processes: "list.bullet.rectangle"
+        case .sensors: "thermometer.medium"
+        case .customize: "slider.horizontal.3"
         case .ports: "cable.connector"
         case .cables: "cable.connector.horizontal"
         case .power: "bolt"
