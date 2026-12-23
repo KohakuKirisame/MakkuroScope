@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 import AppKit
+import UserNotifications
 import SwiftUI
 import ScopeCore
 
@@ -12,6 +13,9 @@ final class MakkuroScopeApp: NSObject, NSApplicationDelegate, NSWindowDelegate, 
     private var window: NSWindow?
     private var statusItem: NSStatusItem?
     private let panel = NSPopover()
+    private let notifications = ForegroundNotifications()
+    private enum Termination { case idle, cleaning, ready }
+    private var termination = Termination.idle
     private let preference = "menuBarOnly"
 
     static func main() {
@@ -23,8 +27,12 @@ final class MakkuroScopeApp: NSObject, NSApplicationDelegate, NSWindowDelegate, 
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         installMainMenu()
+        if Bundle.main.bundleURL.pathExtension == "app" {
+            UNUserNotificationCenter.current().delegate = notifications
+        }
         events.start()
         panel.delegate = self
+        monitor.flight.didStart = { [weak self] in self?.monitor.refresh(inventory: false) }
         monitor.updateStatus = { [weak self] in self?.updateStatus() }
         if UserDefaults.standard.bool(forKey: preference) {
             enterMenuBar()
@@ -34,7 +42,27 @@ final class MakkuroScopeApp: NSObject, NSApplicationDelegate, NSWindowDelegate, 
         }
     }
 
-    func applicationWillTerminate(_ notification: Notification) { events.stop() }
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        switch termination {
+        case .ready: return .terminateNow
+        case .cleaning: return .terminateCancel
+        case .idle: break
+        }
+        events.stop()
+        guard monitor.flight.active != nil || monitor.flight.busy || DriveTestModel.shared.running else {
+            return .terminateNow
+        }
+        // The modal quit loop can block main-actor work. Complete the app's own tasks
+        // on the regular run loop before making the final termination request.
+        termination = .cleaning
+        Task {
+            await DriveTestModel.shared.stopForTermination()
+            await monitor.flight.shutdown()
+            termination = .ready
+            sender.terminate(nil)
+        }
+        return .terminateCancel
+    }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
         if let button = statusItem?.button {

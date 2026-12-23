@@ -26,6 +26,29 @@ struct CLIOptions {
     Usage: makkuro [options]
       With no options, print a full hardware and monitoring report.
 
+    Reports and recorded history:
+      makkuro report [--format text|json|csv]
+      makkuro sessions [--format text|json|csv]
+      makkuro session UUID [--from ISO8601] [--through ISO8601]
+              [--port ID] [--device ID] [--metric ID] [--format text|json|csv]
+      makkuro diagnoses UUID [--from ISO8601] [--through ISO8601]
+              [--format text|json|csv]
+
+      report                  Capture the current hardware report without processes.
+      sessions                List recordings saved by the app.
+      session                 Export recorded frames, events and findings.
+      diagnoses               Export the session's diagnostic findings.
+      --format FORMAT         text (default), json, or csv.
+      --from, --through       Inclusive times, e.g. 2026-12-23T12:00:00Z.
+                              Include a time zone; fractional seconds are accepted.
+      --port, --device        Filter by recorded port or device ID.
+      --metric               Filter by recorded metric ID.
+
+    History commands read the local database without starting a recording.
+    Quote IDs containing spaces. Use the app to start, stop and manage recordings.
+
+    Monitoring options:
+
       --json                  Full snapshot JSON; streaming modes use NDJSON.
       --topology [text|json|svg]
                               Export the USB tree (text by default).
@@ -55,6 +78,9 @@ struct CLIOptions {
       makkuro --live --json --interval 1 --count 10
       makkuro --watch --metrics cpu,gpu,network.in,network.out
       makkuro --json --processes --filter Safari --limit 5
+      makkuro sessions --format json
+      makkuro session UUID --port "USB-C 1" --format csv
+      makkuro report --format json
     """
 
     static func parse(_ arguments: [String]) throws -> Self {

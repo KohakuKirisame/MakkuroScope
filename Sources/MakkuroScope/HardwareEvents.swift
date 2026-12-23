@@ -86,7 +86,9 @@ final class HardwareEvents {
     }
 
     func stop() {
-        sleep()
+        sampling?.cancel()
+        debounce?.cancel()
+        monitor.pause(forSleep: false)
         NotificationCenter.default.removeObserver(self)
         NSWorkspace.shared.notificationCenter.removeObserver(self)
         for iterator in iterators { IOObjectRelease(iterator) }

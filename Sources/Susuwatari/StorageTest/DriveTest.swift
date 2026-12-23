@@ -1,0 +1,272 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
+import Foundation
+import Darwin
+
+public struct DriveTestResult: Codable, Identifiable, Sendable {
+    public let id: UUID
+    public let date: Date
+    public let volumeName: String
+    public let fileSystem: String
+    public let connection: String
+    public let bytes: UInt64
+    public let writeSeconds: Double
+    public let syncSeconds: Double
+    public let readSeconds: Double
+    public let cachePolicy: String
+    public let verified: Bool
+    public var writeMBps: Double { Double(bytes) / (writeSeconds + syncSeconds) / 1_000_000 }
+    public var readMBps: Double { Double(bytes) / readSeconds / 1_000_000 }
+
+    public init(id: UUID = UUID(), date: Date = Date(), volumeName: String, fileSystem: String, connection: String,
+                bytes: UInt64, writeSeconds: Double, syncSeconds: Double, readSeconds: Double,
+                cachePolicy: String = DriveTest.cachePolicy, verified: Bool = true) {
+        self.id = id; self.date = date; self.volumeName = volumeName; self.fileSystem = fileSystem
+        self.connection = connection; self.bytes = bytes; self.writeSeconds = writeSeconds
+        self.syncSeconds = syncSeconds; self.readSeconds = readSeconds; self.cachePolicy = cachePolicy
+        self.verified = verified
+    }
+}
+
+public struct DriveTestProgress: Sendable {
+    public enum Phase: String, Sendable { case preparing = "Preparing", writing = "Writing", syncing = "Synchronizing", reading = "Reading and verifying", cleaning = "Cleaning up" }
+    public let phase: Phase
+    public let completedBytes: UInt64
+    public let totalBytes: UInt64
+    public var fraction: Double {
+        switch phase {
+        case .preparing: 0
+        case .writing: 0.45 * Double(completedBytes) / Double(max(1, totalBytes))
+        case .syncing: 0.45
+        case .reading: 0.50 + 0.45 * Double(completedBytes) / Double(max(1, totalBytes))
+        case .cleaning: 0.95
+        }
+    }
+}
+
+public final class DriveTestCancellation: @unchecked Sendable {
+    private let lock = NSLock()
+    private var cancelled = false
+    public init() {}
+    public func cancel() { lock.withLock { cancelled = true } }
+    public var isCancelled: Bool { lock.withLock { cancelled } }
+    func check() throws {
+        if isCancelled { throw DriveTestError("Test cancelled. No result was recorded.") }
+    }
+}
+
+public enum DriveTest {
+    public static let allowedSizes: [UInt64] = [256 * 1_024 * 1_024, 1_024 * 1_024 * 1_024, 4 * 1_024 * 1_024 * 1_024]
+    public static let cachePolicy = "F_NOCACHE + F_FULLFSYNC; 8 MiB random blocks with block index; full read-back verification"
+
+    public static func reserveBytes(capacity: UInt64) -> UInt64 { max(1_024 * 1_024 * 1_024, capacity / 20) }
+
+    public static func hasSpace(available: UInt64, bytes: UInt64, reserve: UInt64) -> Bool {
+        available >= reserve && available - reserve >= bytes
+    }
+
+    /// Only call after an explicit user confirmation. A selection is revalidated
+    /// immediately before any mutation; all mutations are relative to its pinned FD.
+    public static func run(volume: DriveVolume, bytes: UInt64, cancellation: DriveTestCancellation,
+                           progress: @escaping @Sendable (DriveTestProgress) -> Void) throws -> DriveTestResult {
+        guard allowedSizes.contains(bytes) else { throw DriveTestError("Choose a supported test size: 256 MiB, 1 GiB or 4 GiB.") }
+        try cancellation.check()
+        progress(.init(phase: .preparing, completedBytes: 0, totalBytes: bytes))
+        let root = open(volume.mountPath, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC)
+        guard root >= 0 else { throw DriveTestError("The selected volume is no longer accessible. Refresh the volume list.") }
+        defer { close(root) }
+        try DriveVolumes.validate(volume, root: root)
+        let reserve = reserveBytes(capacity: volume.capacityBytes)
+        try requireSpace(root: root, bytes: bytes, reserve: reserve)
+        let identity = UUID()
+        let directory = try DriveTestDirectory(root: root, name: ".makkuroscope-test-" + identity.uuidString)
+        do {
+            let timings = try perform(directory: directory, bytes: bytes, cancellation: cancellation, progress: progress) {
+                try DriveVolumes.validatePinned(volume, root: root)
+                try requireSpace(root: root, bytes: min(bytes, 8 * 1_024 * 1_024), reserve: reserve)
+            }
+            progress(.init(phase: .cleaning, completedBytes: bytes, totalBytes: bytes))
+            try directory.cleanup()
+            return DriveTestResult(id: identity, volumeName: volume.name, fileSystem: volume.fileSystem,
+                connection: volume.connection, bytes: bytes, writeSeconds: timings.write,
+                syncSeconds: timings.sync, readSeconds: timings.read)
+        } catch {
+            progress(.init(phase: .cleaning, completedBytes: 0, totalBytes: bytes))
+            do { try directory.cleanup() }
+            catch let cleanupError {
+                throw DriveTestError(error.localizedDescription + " " + cleanupError.localizedDescription)
+            }
+            throw error
+        }
+    }
+
+    static func requireSpace(root: Int32, bytes: UInt64, reserve: UInt64) throws {
+        var information = statfs()
+        guard fstatfs(root, &information) == 0 else { throw drivePOSIX("Read free space") }
+        let available = UInt64(information.f_bavail) * UInt64(information.f_bsize)
+        guard hasSpace(available: available, bytes: bytes, reserve: reserve) else {
+            throw DriveTestError("Insufficient free space. The test reserves at least 1 GiB or 5% of the volume, whichever is larger.")
+        }
+    }
+
+    /// Internal seam for temporary-directory tests. Production always supplies the
+    /// strict physical-volume validator above, and cannot opt out of uncached I/O.
+    static func perform(directory: DriveTestDirectory, bytes: UInt64, cancellation: DriveTestCancellation,
+                        progress: @escaping @Sendable (DriveTestProgress) -> Void,
+                        validate: () throws -> Void) throws -> (write: Double, sync: Double, read: Double) {
+        let blockSize = 8 * 1_024 * 1_024
+        let block = UnsafeMutableRawPointer.allocate(byteCount: blockSize, alignment: 4_096)
+        let readBlock = UnsafeMutableRawPointer.allocate(byteCount: blockSize, alignment: 4_096)
+        defer { block.deallocate(); readBlock.deallocate() }
+        arc4random_buf(block, blockSize)
+        try cancellation.check()
+        try validate()
+        let writer = try directory.createFile()
+        var writerOpen = true
+        defer { if writerOpen { close(writer) } }
+        guard fcntl(writer, F_NOCACHE, 1) == 0 else { throw drivePOSIX("Enable uncached writes") }
+        var completed: UInt64 = 0
+        var previousReport = ContinuousClock.now
+        let writeStart = ContinuousClock.now
+        progress(.init(phase: .writing, completedBytes: 0, totalBytes: bytes))
+        while completed < bytes {
+            try cancellation.check()
+            try validate()
+            let count = Int(min(UInt64(blockSize), bytes - completed))
+            block.storeBytes(of: completed, as: UInt64.self)
+            var offset = 0
+            while offset < count {
+                try cancellation.check()
+                let written = Darwin.write(writer, block.advanced(by: offset), count - offset)
+                if written < 0 && errno == EINTR { continue }
+                guard written > 0 else { throw drivePOSIX("Write test data") }
+                offset += written
+            }
+            completed += UInt64(count)
+            if previousReport.duration(to: .now) >= .milliseconds(100) || completed == bytes {
+                progress(.init(phase: .writing, completedBytes: completed, totalBytes: bytes))
+                previousReport = .now
+            }
+        }
+        let writeSeconds = seconds(writeStart.duration(to: .now))
+        try cancellation.check()
+        try validate()
+        progress(.init(phase: .syncing, completedBytes: bytes, totalBytes: bytes))
+        let syncStart = ContinuousClock.now
+        guard fcntl(writer, F_FULLFSYNC) == 0 else { throw drivePOSIX("Synchronize test data to storage; this device must support F_FULLFSYNC") }
+        let syncSeconds = seconds(syncStart.duration(to: .now))
+        try cancellation.check()
+        writerOpen = false
+        guard close(writer) == 0 else { throw drivePOSIX("Close test writer") }
+        try validate()
+        let reader = try directory.openReader()
+        defer { close(reader) }
+        guard fcntl(reader, F_NOCACHE, 1) == 0 else { throw drivePOSIX("Enable uncached reads") }
+        completed = 0
+        progress(.init(phase: .reading, completedBytes: 0, totalBytes: bytes))
+        let readStart = ContinuousClock.now
+        while completed < bytes {
+            try cancellation.check()
+            try validate()
+            let count = Int(min(UInt64(blockSize), bytes - completed))
+            var offset = 0
+            while offset < count {
+                try cancellation.check()
+                let received = Darwin.read(reader, readBlock.advanced(by: offset), count - offset)
+                if received < 0 && errno == EINTR { continue }
+                guard received > 0 else { throw DriveTestError("Read-back failed or the test file ended early. " + (received < 0 ? String(cString: strerror(errno)) : "")) }
+                offset += received
+            }
+            block.storeBytes(of: completed, as: UInt64.self)
+            guard memcmp(block, readBlock, count) == 0 else { throw DriveTestError("Read-back verification failed. No performance result was recorded.") }
+            completed += UInt64(count)
+            if previousReport.duration(to: .now) >= .milliseconds(100) || completed == bytes {
+                progress(.init(phase: .reading, completedBytes: completed, totalBytes: bytes))
+                previousReport = .now
+            }
+        }
+        let readSeconds = seconds(readStart.duration(to: .now))
+        try cancellation.check()
+        try validate()
+        guard writeSeconds > 0, syncSeconds >= 0, readSeconds > 0 else { throw DriveTestError("The timing interval was invalid.") }
+        return (writeSeconds, syncSeconds, readSeconds)
+    }
+
+    private static func seconds(_ duration: Duration) -> Double {
+        let parts = duration.components
+        return Double(parts.seconds) + Double(parts.attoseconds) / 1e18
+    }
+}
+
+/// A private, exclusive test directory. Never resolves the original mount path for
+/// writes or cleanup, never follows symlinks, and never recursively removes content.
+final class DriveTestDirectory {
+    let root: Int32
+    let descriptor: Int32
+    let name: String
+    private let directoryIdentity: stat
+    private var fileIdentity: stat?
+    private var cleaned = false
+    private let filename = "test-data.bin"
+
+    init(root: Int32, name: String) throws {
+        guard name.hasPrefix(".makkuroscope-test-"), !name.contains("/"), !name.contains("..") else {
+            throw DriveTestError("Invalid temporary directory name.")
+        }
+        self.root = root; self.name = name
+        guard mkdirat(root, name, 0o700) == 0 else { throw drivePOSIX("Create private test directory") }
+        let descriptor = openat(root, name, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC)
+        guard descriptor >= 0 else {
+            // Do not remove a path whose identity could not be established.
+            throw DriveTestError("Could not open the new test folder. Inspect '\(name)' on the selected volume.")
+        }
+        var metadata = stat()
+        guard fstat(descriptor, &metadata) == 0 else { close(descriptor); throw drivePOSIX("Read test directory identity") }
+        self.descriptor = descriptor; directoryIdentity = metadata
+    }
+
+    deinit { close(descriptor) }
+
+    func createFile() throws -> Int32 {
+        guard fileIdentity == nil else { throw DriveTestError("A test file has already been created.") }
+        let fd = openat(descriptor, filename, O_RDWR | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0o600)
+        guard fd >= 0 else { throw drivePOSIX("Create exclusive test file") }
+        var metadata = stat()
+        guard fstat(fd, &metadata) == 0 else { close(fd); throw drivePOSIX("Read test file identity") }
+        fileIdentity = metadata
+        return fd
+    }
+
+    func openReader() throws -> Int32 {
+        let fd = openat(descriptor, filename, O_RDONLY | O_NOFOLLOW | O_CLOEXEC)
+        guard fd >= 0 else { throw drivePOSIX("Reopen test file") }
+        var metadata = stat()
+        guard let original = fileIdentity, fstat(fd, &metadata) == 0, same(original, metadata) else {
+            close(fd); throw DriveTestError("The temporary test file changed identity.")
+        }
+        return fd
+    }
+
+    func cleanup() throws {
+        if cleaned { return }
+        let message = "Automatic cleanup could not safely finish. The folder '\(name)' may remain on the selected volume; remove it manually after reconnecting."
+        if let original = fileIdentity {
+            var current = stat()
+            if fstatat(descriptor, filename, &current, AT_SYMLINK_NOFOLLOW) == 0 {
+                guard same(original, current), unlinkat(descriptor, filename, 0) == 0 else { throw DriveTestError(message) }
+            } else if errno != ENOENT { throw DriveTestError(message) }
+            fileIdentity = nil
+        }
+        var current = stat()
+        if fstatat(root, name, &current, AT_SYMLINK_NOFOLLOW) == 0 {
+            guard same(directoryIdentity, current), unlinkat(root, name, AT_REMOVEDIR) == 0 else { throw DriveTestError(message) }
+        } else if errno != ENOENT { throw DriveTestError(message) }
+        cleaned = true
+    }
+
+    private func same(_ a: stat, _ b: stat) -> Bool { a.st_dev == b.st_dev && a.st_ino == b.st_ino && a.st_mode == b.st_mode }
+}
+
+func drivePOSIX(_ operation: String) -> DriveTestError {
+    DriveTestError(operation + ": " + String(cString: strerror(errno)))
+}

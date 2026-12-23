@@ -2,7 +2,7 @@
 
 # MakkuroScope
 
-**A native macOS system monitor and USB-C inspector.** Track Apple Silicon performance, find resource-heavy processes and see what your ports and cables negotiated. MakkuroScope runs locally in a window, the menu bar and Terminal.
+**A native macOS system monitor and USB-C inspector.** Track Apple Silicon performance, find resource-heavy processes and see what your ports and cables negotiated. Record intermittent issues, review the events around a disconnect and export a report. MakkuroScope runs locally in a window, the menu bar and Terminal.
 
 ## Explore your hardware
 
@@ -27,7 +27,16 @@ open dist/MakkuroScope.app
 
 The app starts in a window. Choose **Use Menu Bar** for an icon-only app, then click the waveform to open its panel. **Use Window** brings back the window and Dock icon. MakkuroScope remembers your choice.
 
-In **Customize**, pin and reorder readings separately for the window and popover. Choose up to three values to appear beside the menu bar icon. Remove them to keep just the icon. The app samples every two seconds and updates the USB tree on hotplug. With the panel closed, background sensor sampling is limited to pinned sensors and power monitoring. Press **⌘R** for a full scan.
+In **Customize**, pin and reorder readings separately for the window and popover. Choose up to three values to appear beside the menu bar icon. Remove them to keep just the icon. The app samples every two seconds and updates the USB tree on hotplug. With the panel closed, the app reads pinned sensors and power data. Recording and temperature alerts keep temperature monitoring active. Press **⌘R** for a full scan.
+
+## Investigate a problem
+
+1. Open **History**, name a session and select **Start recording**. Add a marker when you notice a problem. The recorder continues in the menu bar until you stop or quit.
+2. Select a saved session, filter by time, port, device or metric, then scrub the chart or play it back. Select an event to compare the nearest samples on each side within 60 seconds. Playback compresses long gaps.
+3. Review **Diagnostics** for possible causes, confidence, evidence and suggested checks. Under **Alerts**, configure macOS notifications for repeated disconnects, protocol downgrades, power changes and temperature anomalies. Related events can coincide without one causing the other.
+4. Save a snapshot, a session or matching findings as CSV, JSON or text. Session exports include all matching pages.
+
+**Drive test** measures sequential file throughput on an eligible external physical volume. Choose 256 MiB, 1 GiB or 4 GiB, then review and confirm. The test writes a temporary file, synchronizes it, reads it back and verifies the contents. Write rates include synchronization and read rates include verification. Compare runs with matching sizes and cache policies. The results describe the tested storage path and workload. Cable ratings are shown separately in **Ports**.
 
 ## Terminal
 
@@ -45,6 +54,18 @@ dist/makkuro --topology json > devices.json
 
 `--live` prints each frame. `--watch` prints the initial state and changes at display precision. Both support newline-delimited JSON. `--count` counts observations, including unchanged ones. The first rate calculation needs two readings.
 
+### Reports and saved sessions
+
+```sh
+dist/makkuro report --format csv > snapshot.csv
+dist/makkuro sessions --format json
+dist/makkuro session "$SESSION_ID" --port "USB-C 1" --format json > history.json
+dist/makkuro session "$SESSION_ID" --metric cpu --format csv > cpu.csv
+dist/makkuro diagnoses "$SESSION_ID" --format text > findings.txt
+```
+
+Set `SESSION_ID` to an ID from `makkuro sessions`. Use `--from` and `--through` with ISO 8601 timestamps that include a time zone. The CLI reads saved sessions without starting a recording.
+
 ## Reading the numbers
 
 - CPU activity uses active core time. Frequency is weighted by time in active states. IOReport energy differences give average power over the interval. Each engine and cluster requires matching counters. Missing readings appear as a dash and are omitted from JSON.
@@ -55,6 +76,8 @@ dist/makkuro --topology json > devices.json
 ## Local data
 
 Routine monitoring requires no network connection. Process collection runs only while the process inspector is open or when you specify `--processes`. **Copy JSON** excludes process data. **Copy list** in Processes copies the filtered rows, including names and PIDs. Command arguments and environment variables are never collected.
+
+Flight Recorder and notifications are separate and off by default. Recordings stay in `~/Library/Application Support/MakkuroScope/FlightRecorder.sqlite3` until you delete a session. They include performance and power readings, pinned sensors, USB names and routes, port states, events, notes and findings. Recordings exclude process lists, raw logs, hardware UUIDs and serial number fields. The app keeps up to 100 completed drive tests. Deleting a result leaves the tested volume untouched.
 
 Cable profiles keep up to 200 observed sessions each in local Application Support. Automatic matching requires a unique cable identity. Unidentified cables can be assigned manually on each connection. Route aliases and display preferences stay on this Mac.
 

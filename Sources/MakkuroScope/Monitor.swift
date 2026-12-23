@@ -9,6 +9,7 @@ import ScopeCore
 
 @Observable @MainActor
 final class Monitor {
+    let flight = FlightCenter()
     private(set) var snapshot: Snapshot?
     private(set) var refreshing = false
     private(set) var copyLabel = "Copy JSON"
@@ -75,7 +76,7 @@ final class Monitor {
         let includeProcesses = wantsProcesses
         let source = sampler
         let pins = windowPins + panelPins + statusPins
-        let sensorKeys: Set<String>? = inspectorVisible ? nil : Set(pins.compactMap {
+        let sensorKeys: Set<String>? = inspectorVisible || flight.needsTemperatures ? nil : Set(pins.compactMap {
             $0.hasPrefix("smc.") ? String($0.dropFirst(4)) : nil
         })
         Task {
@@ -112,6 +113,7 @@ final class Monitor {
         }
         metrics = reading.metrics
         let selected = Set(windowPins + panelPins + statusPins)
+        flight.observe(reading, pins: selected)
         let tracked = metrics.filter { !$0.id.hasPrefix("smc.") || selected.contains($0.id) }
         let active = Set(tracked.map(\.id))
         for key in Array(tracks.keys) where !active.contains(key) { tracks[key] = nil }
@@ -127,7 +129,8 @@ final class Monitor {
         refresh()
     }
 
-    func pause() {
+    func pause(forSleep: Bool = true) {
+        if forSleep { flight.lifecycle(sleeping: true) }
         generation += 1
         paused = true
         sampler = SnapshotSampler(pollInventory: false)
@@ -139,6 +142,7 @@ final class Monitor {
     }
 
     func resume() {
+        flight.lifecycle(sleeping: false)
         paused = false
         refresh()
     }

@@ -15,11 +15,11 @@ let package = Package(
         .target(name: "Susuwatari"),
         .target(name: "Calcifer", dependencies: ["Susuwatari"]),
         .target(name: "Dango", dependencies: ["Susuwatari"]),
-        .target(name: "GriefSeed", dependencies: ["Calcifer"]),
-        .target(name: "Homura", dependencies: ["GriefSeed", "Susuwatari"]),
+        .target(name: "GriefSeed", dependencies: ["ScopeCore", "Susuwatari", "Calcifer", "Dango"]),
+        .target(name: "Homura", dependencies: ["GriefSeed", "Susuwatari", "ScopeCore", "Calcifer", "Dango"], linkerSettings: [.linkedLibrary("sqlite3")]),
         .target(name: "ScopeCore", dependencies: ["Susuwatari", "Calcifer", "Dango"]),
         .executableTarget(name: "MakkuroScope", dependencies: features + ["ScopeCore"]),
-        .executableTarget(name: "ScopeCLI", dependencies: ["ScopeCore", "Susuwatari", "Dango", "Calcifer"]),
+        .executableTarget(name: "ScopeCLI", dependencies: features + ["ScopeCore"]),
         .testTarget(name: "ScopeCoreTests", dependencies: features + ["ScopeCore"]),
     ]
 )

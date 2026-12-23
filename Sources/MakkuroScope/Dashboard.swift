@@ -50,7 +50,7 @@ struct Dashboard: View {
     }
 
     private var sidebar: some View {
-        VStack(alignment: .leading, spacing: 5) {
+        VStack(alignment: .leading, spacing: 3) {
             HStack(spacing: 7) {
                 logo
                 VStack(alignment: .leading, spacing: 3) {
@@ -59,9 +59,10 @@ struct Dashboard: View {
                         Text("macOS " + s.macOS).font(.caption).foregroundStyle(.secondary)
                     }
                 }
-            }.padding(.bottom, 20)
+            }.padding(.bottom, 4)
             navigation("Monitor", [.overview, .performance, .processes, .sensors, .power])
             navigation("Connections", [.ports, .cables, .displays, .devices])
+            navigation("Tools", [.history, .diagnostics, .speedTest])
             Spacer()
             Divider()
             navigation(nil, [.customize])
@@ -83,6 +84,9 @@ struct Dashboard: View {
                         .foregroundStyle(active ? Color.teal : Color.secondary)
                     Text(page.rawValue).fontWeight(active ? .semibold : .regular)
                     Spacer()
+                    if page == .history && monitor.flight.active != nil {
+                        Circle().fill(.red).frame(width: 7, height: 7)
+                    }
                 }
                 .padding(.horizontal, 9).padding(.vertical, 7)
                 .background(active ? Color.teal.opacity(0.16) : .clear, in: RoundedRectangle(cornerRadius: 8))
@@ -97,6 +101,12 @@ struct Dashboard: View {
         switch monitor.page {
         case .devices where !compact && s.topology != nil:
             if let topology = s.topology { TopologyView(topology: topology) }
+        case .history:
+            HistoryView(center: monitor.flight, compact: compact)
+        case .diagnostics:
+            DiagnosticsView(center: monitor.flight, compact: compact)
+        case .speedTest:
+            DriveTestView(compact: compact)
         case .processes:
             ProcessesView(processes: s.processes, compact: compact)
         case .sensors:
@@ -131,7 +141,7 @@ struct Dashboard: View {
                             Button("Open device tree in window", action: switchMode)
                         }
                         usb(s)
-                    case .processes, .sensors, .customize: EmptyView()
+                    case .processes, .sensors, .customize, .history, .diagnostics, .speedTest: EmptyView()
                     }
                 }
                 .padding(compact ? 16 : 22)
@@ -156,7 +166,9 @@ struct Dashboard: View {
             Spacer()
             if let snapshot = monitor.snapshot {
                 HStack(spacing: 6) {
-                    Circle().fill(Color.teal).frame(width: 6, height: 6)
+                    if monitor.flight.active != nil {
+                        Label("REC", systemImage: "record.circle").foregroundStyle(.red)
+                    } else { Circle().fill(Color.teal).frame(width: 6, height: 6) }
                     Text(snapshot.capturedAt.formatted(date: .omitted, time: .standard))
                 }.monospacedDigit().foregroundStyle(.secondary).font(.caption)
             }
@@ -304,6 +316,9 @@ struct Dashboard: View {
                 Label(compact ? "Use Window" : "Use Menu Bar", systemImage: compact ? "macwindow" : "menubar.rectangle")
             }
             Spacer()
+            if !compact, let snapshot = monitor.snapshot {
+                ReportMenu(report: .snapshot(snapshot))
+            }
             Button(monitor.copyLabel, action: monitor.copyJSON)
                 .help("Copy hardware readings without process names or PIDs")
                 .disabled(monitor.snapshot == nil || monitor.refreshing)

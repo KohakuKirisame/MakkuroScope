@@ -5,7 +5,11 @@ import Foundation
 import ScopeCore
 
 func writeOutput(_ text: String) throws {
-    do { try FileHandle.standardOutput.write(contentsOf: Data(text.utf8)) }
+    try writeOutput(Data(text.utf8))
+}
+
+func writeOutput(_ data: Data) throws {
+    do { try FileHandle.standardOutput.write(contentsOf: data) }
     catch let error as NSError where error.domain == NSPOSIXErrorDomain && error.code == Int(EPIPE) {
         exit(EXIT_SUCCESS)
     }
@@ -70,17 +74,21 @@ if arguments.contains("--help") || arguments.contains("-h") {
     try? writeOutput(CLIOptions.help + "\n")
 } else {
     do {
-        let options: CLIOptions
-        do { options = try CLIOptions.parse(arguments) }
+        let command: CLICommand
+        do { command = try CLICommand.parse(arguments) }
         catch {
             FileHandle.standardError.write(Data("makkuro: \(CLITerminal.clean(String(describing: error)))\nUse --help for usage.\n".utf8))
             exit(64)
         }
-        try await run(options)
+        switch command {
+        case .monitoring(let options): try await run(options)
+        case .reporting(let options): try await run(options)
+        }
     } catch is CancellationError {
         exit(EXIT_SUCCESS)
     } catch {
-        FileHandle.standardError.write(Data("makkuro: \(CLITerminal.clean(String(describing: error)))\n".utf8))
+        let description = (error as? LocalizedError)?.errorDescription ?? String(describing: error)
+        FileHandle.standardError.write(Data("makkuro: \(CLITerminal.clean(description))\n".utf8))
         exit(EXIT_FAILURE)
     }
 }

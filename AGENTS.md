@@ -16,7 +16,7 @@ This rule governs official collaboration. The software license is AGPL-3.0-only.
 
 - Swift 6, macOS 14+, SwiftPM. Run `make app` for the local app bundle and CLI in `dist/`. Use `swift test` for the focused core tests.
 - Every feature module must use its assigned codename in SwiftPM, source directories, and implementation. When responsibilities change, adjust names or module count and update the local development plan and code together. Never omit codenames or add empty targets.
-- Susuwatari collects ports, displays, memory, storage, network and process readings. Calcifer handles Apple Silicon performance, energy, battery, thermal, voltage and fan readings. Dango builds device topology. Homura records history. GriefSeed analyzes faults. Reserve Hikaridama for community reports, Sibyl for interface inference, and Rebellion for version comparisons.
+- Susuwatari collects ports, displays, memory, storage, network and process readings and performs explicit external-drive tests. Calcifer handles Apple Silicon performance, energy, battery, thermal, voltage and fan readings. Dango builds device topology. Homura owns recording, replay, drive comparisons and report export. GriefSeed correlates events, diagnoses faults and deduplicates alerts. Reserve Hikaridama for community reports, Sibyl for interface inference, and Rebellion for version comparisons.
 - `Sources/ScopeCore/` assembles typed snapshots and JSON. Keep registry handles scoped to collection. Read named properties only.
 - `Sources/MakkuroScope/` hosts SwiftUI in a window or a menu bar popover. Keep mode selection persistent and share the snapshot. Collect off the main thread.
 - `Sources/ScopeCLI/` reads the same snapshot. Keep JSON on stdout and diagnostics on stderr.
@@ -24,6 +24,7 @@ This rule governs official collaboration. The software license is AGPL-3.0-only.
 ## Data and repository boundaries
 
 - Preserve actual zeroes and distinguish them from unavailable readings. Label reported, measured, and estimated data accurately. Keep power ratings, contracts, and measured draw separate.
+- Flight Recorder and notifications are separate opt-ins. Never persist process lists in history. External storage tests require explicit confirmation on a verified external volume.
 - Keep routine monitoring offline. Never upload serial numbers, hardware UUIDs, user paths, network identifiers, or unapproved logs. No fan control.
 - Keep `ref/`, feature briefs, development documents, local captures, and build output out of Git and GitHub. Never force-add ignored files. Use reference projects to understand hardware interfaces and implement independently.
 - Track only public project materials. Keep the README in English and describe shipped behavior accurately.

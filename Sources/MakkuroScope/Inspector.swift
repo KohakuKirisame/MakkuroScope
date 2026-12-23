@@ -14,6 +14,9 @@ enum InspectorPage: String, CaseIterable, Identifiable {
     case power = "Power"
     case displays = "Displays"
     case devices = "Devices"
+    case history = "History"
+    case diagnostics = "Diagnostics"
+    case speedTest = "Drive test"
     case customize = "Customize"
 
     var id: String { rawValue }
@@ -23,6 +26,9 @@ enum InspectorPage: String, CaseIterable, Identifiable {
         case .performance: "chart.xyaxis.line"
         case .processes: "list.bullet.rectangle"
         case .sensors: "thermometer.medium"
+        case .history: "clock.arrow.circlepath"
+        case .diagnostics: "stethoscope"
+        case .speedTest: "externaldrive"
         case .customize: "slider.horizontal.3"
         case .ports: "cable.connector"
         case .cables: "cable.connector.horizontal"
