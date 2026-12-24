@@ -47,7 +47,10 @@ function cutoff(now: Date) {
 		.slice(0, 7);
 }
 export function earliestUsageDay(now: Date) {
-	return new Date(now.getTime() - 35 * 86_400_000).toISOString().slice(0, 10);
+	return windowStart(now, 36);
+}
+export function windowStart(now: Date, days: number) {
+	return new Date(now.getTime() - (days - 1) * 86_400_000).toISOString().slice(0, 10);
 }
 export function usageRows(data: Pick<Usage, "model" | "osVersion" | "appVersion" | "bins">) {
 	const rows: Array<[string, string, number]> = [["installs", "all", 1]];
@@ -94,9 +97,9 @@ type Total = ({ period: string } | { month: string }) & {
 	dimension: string;
 	bucket: string;
 	samples: number;
-	contributors: number;
+	contributors?: number;
 };
-function periods(rows: Array<Total>, threshold: number) {
+export function periods(rows: Array<Total>, threshold: number) {
 	const grouped = Map.groupBy(rows, (row) => ("period" in row ? row.period : row.month));
 	return Array.from(grouped.keys())
 		.sort()
@@ -109,7 +112,9 @@ function periods(rows: Array<Total>, threshold: number) {
 			}
 			const groups = dimensions.map((id) => {
 				const all = current.filter((r) => r.dimension === id);
-				const visible = all.filter((r) => r.contributors >= threshold);
+				const visible = all.filter((r) =>
+					threshold === 1 ? r.samples > 0 : (r.contributors ?? 0) >= threshold,
+				);
 				const sampleBased = isHistogram(id);
 				const valid = visible.length ? all.reduce((n, r) => n + r.samples, 0) : 0;
 				const items = visible
@@ -151,6 +156,8 @@ export async function publish(db: D1Database) {
 		db.prepare("UPDATE reports SET link_digest=NULL,link_until=NULL WHERE link_until<=?").bind(t),
 		db.prepare("DELETE FROM usage_receipts WHERE month<?").bind(cutoff(now)),
 		db.prepare("DELETE FROM usage_v2_receipts WHERE valid_through<?").bind(earliestUsageDay(now)),
+		db.prepare("DELETE FROM usage_activity WHERE last_day<?").bind(windowStart(now, 30)),
+		db.prepare("DELETE FROM usage_daily_bins WHERE day<?").bind(windowStart(now, 30)),
 	]);
 	// Legacy summaries only contribute to months. Never infer weekly data from them.
 	const totals = await db

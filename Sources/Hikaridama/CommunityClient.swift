@@ -40,7 +40,7 @@ public struct CommunityClient: Sendable {
     public func request(_ method: String, path: String, body: Data? = nil, bearer: String? = nil) async throws -> Data {
         guard let endpoint else { throw CommunityError.unconfigured }
         let allowed = path.hasPrefix("/v1/") || (method == "GET" && path == "/v2/statistics")
-            || (method == "POST" && ["/v2/usage", "/v2/interfaces"].contains(path))
+            || (method == "POST" && ["/v2/usage", "/v2/interfaces", "/v3/usage", "/v3/usage/status"].contains(path))
         guard allowed, !path.contains(".."), !path.contains("#"),
               let url = URL(string: path, relativeTo: endpoint)?.absoluteURL, url.host == endpoint.host,
               url.scheme == endpoint.scheme, url.port == nil, (body?.count ?? 0) <= 32_768,

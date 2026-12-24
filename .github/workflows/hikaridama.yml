@@ -90,7 +90,8 @@ jobs:
           for (let i = 0; i < 10; i++) {
             const response = await fetch(service + "/v1/health", {redirect: "error"}).catch(() => undefined);
             const health = response?.ok ? await response.json() : null;
-            if (health?.service === "Hikaridama" && health.dailyUsage === 2 && health.statistics === 2 && health.interfaceSurvey === 1) { ready = true; break; }
+            if (health?.service === "Hikaridama" && health.dailyUsage === 2 && health.statistics === 2 &&
+                health.rollingUsage === 3 && health.interfaceSurvey === 1) { ready = true; break; }
             await sleep(5000);
           }
           if (!ready) throw new Error("Worker not ready");
@@ -102,7 +103,7 @@ jobs:
           if (data.threshold !== 1 || !Array.isArray(data.months) || !Array.isArray(data.weeks) ||
               data.interfaces?.threshold !== 5 || !Array.isArray(data.interfaces.items)) throw new Error("Invalid publication");
           await writeFile("statistics.json",JSON.stringify(data,null,2));
-          let text = "## [MakkuroScope community data]("+service+"/#usage)\n\n[Public JSON]("+service+"/v2/statistics) · Includes groups with one participating installation.\n\n";
+          let text = "## [MakkuroScope community data]("+service+"/#usage)\n\n[Last 7 and 30 days]("+service+"/v3/statistics) · [Calendar history]("+service+"/v2/statistics)\n\n";
           text += "[Interface changes]("+service+"/diagnostics#interfaces) · "+data.interfaces.items.length+" published signals\n\n";
           for (const period of [...data.weeks.slice(0,1), ...data.months.slice(0,1)]) {
             text += "### "+(period.week ? "Week of "+period.week : period.month)+" · "+period.installations+(period.installations === 1 ? " installation" : " installations")+"\n\n";

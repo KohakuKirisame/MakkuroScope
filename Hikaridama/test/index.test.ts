@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import rollingDDL from "../migrations/0004_rolling_usage.sql?raw";
 import { env, exports } from "cloudflare:workers";
 import { expect, it } from "vite-plus/test";
 import ddl from "../migrations/0001_hikaridama.sql?raw";
@@ -56,7 +57,7 @@ function call(method: string, route: string, body?: unknown, token?: string) {
 }
 async function initialize() {
 	await env.DB.exec(
-		[ddl, dailyDDL, interfaceDDL]
+		[ddl, dailyDDL, interfaceDDL, rollingDDL]
 			.join("\n")
 			.split("\n")
 			.filter((l) => l.startsWith("CREATE "))
@@ -68,7 +69,7 @@ async function initialize() {
 			.join("\n"),
 	);
 	await env.DB.exec(
-		"DELETE FROM reports; DELETE FROM usage_totals; DELETE FROM usage_receipts; DELETE FROM published; DELETE FROM usage_v2_receipts; DELETE FROM usage_period_totals; DELETE FROM interface_receipts; DELETE FROM interface_totals;",
+		"DELETE FROM reports; DELETE FROM usage_totals; DELETE FROM usage_receipts; DELETE FROM published; DELETE FROM usage_v2_receipts; DELETE FROM usage_period_totals; DELETE FROM usage_activity; DELETE FROM usage_daily_bins; DELETE FROM interface_receipts; DELETE FROM interface_totals;",
 	);
 }
 it("rejects extra attributes, units and arbitrary identifiers", async () => {
@@ -189,7 +190,7 @@ it("serves crawlable localized product pages, keeping data and report pages out 
 		expect(html).toContain('href="https://github.com/KohakuKirisame/MakkuroScope/issues/new"');
 		expect(html.indexOf('id="usage"')).toBeGreaterThan(0);
 		expect(html.indexOf('id="usage"')).toBeLessThan(html.indexOf('id="inspect"'));
-		expect(html).toContain('href="/v2/statistics"');
+		expect(html).toContain('href="/v3/statistics"');
 		const csp = response.headers.get("Content-Security-Policy");
 		expect(csp).toContain("img-src 'self'");
 		for (const match of html.matchAll(/<script nonce="([^"]+)"/g)) {

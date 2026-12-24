@@ -57,7 +57,7 @@ struct UsageSettingsView: View {
                 Divider()
                 DisclosureGroup(tr("Fields and sampling"), isExpanded: $showFields) {
                     VStack(alignment: .leading, spacing: 9) {
-                        Text(tr("Each UTC day has a random request ID. Two independent random IDs group contributions by week and month. They change on Mondays and on the first of each month at 00:00 UTC."))
+                        Text(tr("Each submission has a random request ID. Separate weekly and monthly IDs rotate on Mondays and the first of each month. The website uses a random installation ID for rolling 7-day and 30-day totals."))
                         ForEach(UsageMetric.allCases) { metric in
                             VStack(alignment: .leading, spacing: 3) {
                                 Text(translated(metric.title) + " · " + metric.unit).fontWeight(.medium)
@@ -96,7 +96,7 @@ struct UsageSettingsView: View {
                             .disabled(!model.canRetry)
                     }
                 }
-                Text(tr("After each UTC day, the app sends its summary when active. Retries reuse the exact summary for up to 35 days. Turning this off stops uploads and clears pending data. Accepted counts cannot be withdrawn."))
+                Text(tr("The first summary is sent immediately. New samples follow after the UTC day ends. Retries last up to 35 days. Turning sharing off clears the installation ID and pending data. Accepted counts remain public."))
                     .font(.caption).foregroundStyle(.secondary)
             }
             .padding(compact ? 14 : 20)
@@ -106,7 +106,7 @@ struct UsageSettingsView: View {
             Button(tr("Enable usage statistics")) { model.setEnabled(true) }
             Button(tr("Cancel"), role: .cancel) {}
         } message: {
-            Text(tr("Send one summary per active UTC day using only new observations. It includes counts, available model and version details, and random IDs for the day, week and month.")
+            Text(tr("The first summary goes out immediately, followed by daily updates. A random installation ID counts this installation once in the last 7 and 30 days. Summaries include counts, model and versions when available.")
                 + "\n\n" + tr("Public statistics include groups with just one contributing installation.")
                 + "\n\n" + tr("Cloudflare keeps request logs that may include your IP address. Accepted aggregate counts cannot be withdrawn."))
         }
@@ -141,7 +141,7 @@ private struct UsagePreviewSheet: View {
             }
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
-                    Text(tr("This preview includes every field sent for this UTC day."))
+                    Text(tr("This preview shows all fields in this submission."))
                         .font(.callout).foregroundStyle(.secondary)
                     LabeledContent(tr("Schema"), value: String(summary.schema))
                     LabeledContent(tr("UTC day"), value: summary.day)
@@ -151,6 +151,10 @@ private struct UsagePreviewSheet: View {
                     identifier(tr("Daily request ID"), summary.requestID)
                     identifier(tr("Weekly ID"), summary.weekID)
                     identifier(tr("Monthly ID"), summary.monthID)
+                    if let id = summary.installationID {
+                        identifier(tr("Usage installation ID"), id)
+                        LabeledContent(tr("First snapshot"), value: summary.initial == true ? tr("Yes") : tr("No"))
+                    }
                     ForEach(UsageMetric.allCases) { metric in
                         VStack(alignment: .leading, spacing: 5) {
                             Text(translated(metric.title) + " · " + metric.unit).font(.headline)

@@ -18,18 +18,18 @@ function usage(t: Translate) {
 	<div class="block-head"><h2 id="usage-title">${t("Community usage", "社区使用统计")}</h2>
 	<div class="controls">
 	<div class="toggle" role="radiogroup" aria-label="${t("Reporting period", "统计周期")}">
-	<label><input id="weekly" type="radio" name="period" checked><span>${t("Weekly", "按周")}</span></label>
-	<label><input id="monthly" type="radio" name="period"><span>${t("Monthly", "按月")}</span></label>
+	<label><input id="weekly" type="radio" name="period" checked><span>${t("Last 7 days", "近一周")}</span></label>
+	<label><input id="monthly" type="radio" name="period"><span>${t("Last 30 days", "近一月")}</span></label>
 	</div>
-	<select id="period" aria-label="${t("Period (UTC)", "统计周期（UTC）")}" hidden></select>
+	<span id="period" class="meta"></span>
 	</div></div>
 	<div id="highlights"><div id="status" role="status">${t("Loading statistics…", "正在加载统计…")}</div>
 	<div id="model"></div><div id="osVersion"></div></div>
 	<details id="more"><summary>${t("Full statistics and methodology", "完整分布与统计口径")}</summary>
-	<p>${t("Each participating installation counts once per week or calendar month. Weeks start on Monday at 00:00 UTC. Model and version shares use the first value each installation reported in the period.", "每个自愿参与的安装实例每周或每个自然月计一次，按周从 UTC 周一零点起算。机型和版本按该周期内首次上报的值统计。")}</p>
+	<p>${t("The last 7 and 30 days include today in UTC. Each opt-in installation counts once per window. Model and version shares use its latest reported values. Older clients rotate IDs each month and can count twice across a month boundary.", "近一周和近一月分别覆盖含今天在内的 7 天和 30 天，按 UTC 日期计算。每个自愿参与的安装实例在窗口内计一次，机型和版本取最近上报的值。旧版客户端每月轮换标识，跨月时可能重复计数。")}</p>
 	<p>${t("A single participating installation is enough to publish a period or group. Power, speed and throughput use valid observations. Missing readings and private reports are excluded.", "每个周期和分组从首个自愿参与的安装实例起展示。功率、速率和吞吐量按有效观测样本计算。缺失读数和私有诊断报告不参与统计。")}</p>
 	<div id="groups"></div>
-	<div class="meta"><span id="updated"></span><a href="/v2/statistics">${t("Aggregate JSON", "汇总 JSON")}</a></div>
+	<div class="meta"><span id="updated"></span><a href="/v3/statistics">${t("Aggregate JSON", "汇总 JSON")}</a></div>
 	</details></div></section>`;
 }
 

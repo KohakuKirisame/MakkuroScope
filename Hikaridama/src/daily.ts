@@ -1,23 +1,44 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { z } from "zod";
-import { digest, earliestUsageDay, isHistogram, randomToken, usageRows } from "./publication.ts";
+import {
+	digest,
+	earliestUsageDay,
+	isHistogram,
+	randomToken,
+	usageRows,
+	windowStart,
+} from "./publication.ts";
 import { HttpError, usageSchema } from "./schema.ts";
+import { rollingWrites } from "./rolling.ts";
 
-export const dailyUsageSchema = usageSchema
-	.omit({ month: true })
-	.extend({
-		schema: z.literal(2),
-		day: z.iso.date(),
-		weekID: usageSchema.shape.requestID,
-		monthID: usageSchema.shape.requestID,
-	})
+const dayFields = usageSchema.omit({ month: true }).extend({
+	day: z.iso.date(),
+	weekID: usageSchema.shape.requestID,
+	monthID: usageSchema.shape.requestID,
+});
+export const dailyUsageSchema = dayFields
+	.extend({ schema: z.literal(2) })
 	.refine(({ requestID, weekID, monthID }) => new Set([requestID, weekID, monthID]).size === 3);
+const installUsageSchema = dayFields
+	.extend({
+		schema: z.literal(3),
+		installationID: usageSchema.shape.requestID,
+		initial: z.boolean(),
+	})
+	.refine(
+		({ requestID, weekID, monthID, installationID }) =>
+			new Set([requestID, weekID, monthID, installationID]).size === 4,
+	);
 
 function isoDay(timestamp: number) {
 	return new Date(timestamp).toISOString().slice(0, 10);
 }
 
-function periods({ day, weekID, monthID }: z.infer<typeof dailyUsageSchema>) {
+function periods({
+	day,
+	weekID,
+	monthID,
+}: Pick<z.infer<typeof dailyUsageSchema>, "day" | "weekID" | "monthID">) {
 	const utc = new Date(day + "T00:00:00Z");
 	const monday = utc.getTime() - ((utc.getUTCDay() + 6) % 7) * 86_400_000;
 	const monthEnd = Date.UTC(utc.getUTCFullYear(), utc.getUTCMonth() + 1, 0);
@@ -27,8 +48,8 @@ function periods({ day, weekID, monthID }: z.infer<typeof dailyUsageSchema>) {
 	];
 }
 
-export async function recordDailyUsage(db: D1Database, raw: unknown) {
-	const parsed = dailyUsageSchema.safeParse(raw);
+export async function recordDailyUsage(db: D1Database, raw: unknown, version: 2 | 3 = 2) {
+	const parsed = (version === 3 ? installUsageSchema : dailyUsageSchema).safeParse(raw);
 	if (!parsed.success) {
 		throw new HttpError(400);
 	}
@@ -39,13 +60,17 @@ export async function recordDailyUsage(db: D1Database, raw: unknown) {
 		throw new HttpError(422);
 	}
 
-	// Any one previously used ID makes the entire day a retry. Each domain has
-	// an independent digest so receipts cannot join days, periods or attributes.
+	// A first snapshot and the day's remaining observations are disjoint.
+	// A request ID can never be reused across phases. Final reports share v2 receipts.
+	const scope = data.schema === 3 && data.initial ? "initial/" : "";
 	const daily = await Promise.all(
 		(["requestID", "weekID", "monthID"] as const).map((field) =>
-			digest(`usage/v2/day/${day}/${field}/${data[field]}`),
+			digest(`usage/v2/day/${day}/${field === "requestID" ? "" : scope}${field}/${data[field]}`),
 		),
 	);
+	if (data.schema === 3) {
+		daily.push(await digest(`usage/v3/day/${day}/${scope}install/${data.installationID}`));
+	}
 	const rows = usageRows(data);
 	const contributions = await Promise.all(
 		periods(data).flatMap(({ period, through, id }) =>
@@ -72,9 +97,18 @@ export async function recordDailyUsage(db: D1Database, raw: unknown) {
 		db
 			.prepare(`INSERT INTO usage_v2_receipts(valid_through,digest)
       SELECT ?1,?2 WHERE NOT EXISTS (
-        SELECT 1 FROM usage_v2_receipts WHERE valid_through=?1 AND digest IN (?3,?4,?5)
+        SELECT 1 FROM usage_v2_receipts WHERE valid_through=?1 AND digest IN (SELECT value FROM json_each(?3))
       )`)
-			.bind(day, marker, ...daily),
+			.bind(day, marker, JSON.stringify(daily)),
+		...(day >= windowStart(now, 30)
+			? await rollingWrites(
+					db,
+					day,
+					marker,
+					rows,
+					data.schema === 3 ? data.installationID : data.monthID,
+				)
+			: []),
 		db
 			.prepare(`WITH incoming AS (
         SELECT json_extract(value,'$.period') AS period, json_extract(value,'$.dimension') AS dimension,

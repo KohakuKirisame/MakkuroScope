@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import rollingDDL from "../migrations/0004_rolling_usage.sql?raw";
 import { env, exports } from "cloudflare:workers";
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 import legacy from "../migrations/0001_hikaridama.sql?raw";
 import daily from "../migrations/0002_daily.sql?raw";
+import type { rollingStatistics } from "../src/rolling.ts";
 import { recordDailyUsage } from "../src/daily.ts";
 import { publish, recordUsage } from "../src/publication.ts";
 
@@ -32,7 +34,7 @@ function usage(day: string, install = 1) {
 
 beforeEach(async () => {
 	await env.DB.exec(
-		[legacy, daily]
+		[legacy, daily, rollingDDL]
 			.join("\n")
 			.split("\n")
 			.filter((line) => line.startsWith("CREATE "))
@@ -43,7 +45,9 @@ beforeEach(async () => {
 			)
 			.join("\n"),
 	);
-	await env.DB.exec("DELETE FROM usage_period_totals; DELETE FROM usage_v2_receipts;");
+	await env.DB.exec(
+		"DELETE FROM usage_period_totals; DELETE FROM usage_activity; DELETE FROM usage_daily_bins; DELETE FROM usage_v2_receipts;",
+	);
 });
 
 afterEach(() => {
@@ -216,4 +220,117 @@ it("rotates weekly and monthly counts independently and preserves legacy months"
 	expect(await oldest()).toBeNull();
 	expect(retained.months).toEqual(published.months);
 	expect(retained.weeks).toEqual(published.weeks);
+});
+
+const installationID = token(123_456);
+function snapshot(day: string, initial = false) {
+	return { ...usage(day), schema: 3, installationID, initial };
+}
+async function send(path: string, body: unknown) {
+	return exports.default.fetch("https://example.com/v3/usage" + path, {
+		method: "POST",
+		headers: { "Content-Type": "application/json" },
+		body: JSON.stringify(body),
+	});
+}
+async function windows() {
+	const r = await exports.default.fetch("https://example.com/v3/statistics");
+	expect(r.status).toBe(200);
+	const data = await r.json<Awaited<ReturnType<typeof rollingStatistics>>>();
+	const text = JSON.stringify(data);
+	expect(text).not.toContain(installationID);
+	expect(text).not.toContain("requestID");
+	expect(text).not.toContain("member");
+	return data.windows;
+}
+
+it("makes the first snapshot visible before midnight and adds the remainder exactly once", async () => {
+	vi.setSystemTime(new Date("2026-03-01T04:00:00Z"));
+	const start = snapshot("2026-03-01", true);
+	expect(await (await send("/status", { installationID })).json()).toEqual({ reported: false });
+	expect((await send("/status", { installationID, serial: "blocked" })).status).toBe(400);
+	expect((await send("", { ...start, hardwareUUID: "blocked" })).status).toBe(400);
+	expect((await send("", { ...start, installationID: start.monthID })).status).toBe(400);
+	expect(await post(start)).toBe(400);
+	for (const r of await Promise.all([send("", start), send("", start)])) {
+		expect(r.status).toBe(200);
+	}
+	expect(await (await send("/status", { installationID })).json()).toEqual({ reported: true });
+	for (const period of await windows()) {
+		expect(period.installations).toBe(1);
+		expect(period.groups.find((g) => g.id === "charging")?.valid).toBe(1);
+	}
+	const end = {
+		...start,
+		requestID: token(987),
+		initial: false,
+		bins: { ...start.bins, charging: [0, 2, 0, 0, 0, 0, 0] },
+	};
+	await send("", end);
+	await send("", end);
+	await send("", { ...end, requestID: token(899), weekID: token(990), monthID: token(900) });
+	for (const period of await windows()) {
+		expect(period.installations).toBe(1);
+		expect(period.groups.find((g) => g.id === "charging")?.valid).toBe(3);
+	}
+	const calendar = await publish(env.DB);
+	expect(calendar.months[0].installations).toBe(1);
+	expect(calendar.months[0].groups[3].valid).toBe(3);
+	const members = (await env.DB.prepare("SELECT * FROM usage_activity").all()).results;
+	expect(new Set(members.map((m) => m.member)).size).toBe(4);
+	expect(JSON.stringify(members)).not.toContain(installationID);
+	expect(
+		JSON.stringify((await env.DB.prepare("SELECT * FROM usage_daily_bins").all()).results),
+	).not.toContain("member");
+});
+
+it("deduplicates across calendar boundaries and ages out days 8 and 31 without waiting for publication", async () => {
+	vi.setSystemTime(new Date("2026-03-02T00:01:00Z"));
+	const recent = {
+		...snapshot("2026-03-02"),
+		weekID: token(709),
+		monthID: token(710),
+		osVersion: "26.2",
+	};
+	for (const item of [
+		recent,
+		snapshot("2026-02-24"),
+		snapshot("2026-02-23"),
+		snapshot("2026-02-01"),
+		snapshot("2026-01-31"),
+	]) {
+		expect((await send("", item)).status).toBe(200);
+	}
+	const [week, month] = await windows();
+	expect(week).toMatchObject({
+		days: 7,
+		from: "2026-02-24",
+		through: "2026-03-02",
+		installations: 1,
+	});
+	expect(month).toMatchObject({
+		days: 30,
+		from: "2026-02-01",
+		through: "2026-03-02",
+		installations: 1,
+	});
+	expect(week.groups[3].valid).toBe(2);
+	expect(month.groups[3].valid).toBe(4);
+	expect(month.groups[1].items).toMatchObject([{ label: "26.2", count: 1 }]);
+	vi.setSystemTime(new Date("2026-03-09T00:00:00Z"));
+	expect((await windows()).map((p) => p.installations)).toEqual([0, 1]);
+	vi.setSystemTime(new Date("2026-04-01T00:00:00Z"));
+	expect((await windows()).map((p) => p.installations)).toEqual([0, 0]);
+	expect(await (await send("/status", { installationID })).json()).toEqual({ reported: false });
+	await publish(env.DB);
+	expect(await env.DB.prepare("SELECT COUNT(*) AS n FROM usage_activity").first("n")).toBe(0);
+	expect(await env.DB.prepare("SELECT COUNT(*) AS n FROM usage_daily_bins").first("n")).toBe(0);
+});
+
+it("includes old clients in rolling windows and counts only active installations", async () => {
+	vi.setSystemTime(new Date("2026-03-17T00:01:00Z"));
+	await post(usage("2026-03-10"));
+	await post(usage("2026-03-15"));
+	await post(usage("2026-03-09", 2));
+	expect((await windows()).map((p) => p.installations)).toEqual([1, 2]);
 });

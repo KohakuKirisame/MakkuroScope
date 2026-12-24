@@ -83,80 +83,45 @@ function distribution(parent, group, limit) {
 	}
 }
 async function usage() {
-	const weekly = byID("weekly"),
-		monthly = byID("monthly"),
-		picker = byID("period");
-	let changed = false;
-	weekly.onchange = monthly.onchange = () => {
-		changed = true;
-	};
-	const data = await get("/v2/statistics");
+	const data = await get("/v3/statistics");
 	if (data.threshold !== 1) {
 		throw Error();
 	}
-	const published = (p) =>
-		p.installations >= data.threshold &&
-		p.groups.every((g) => g.items.every((item) => item.count >= data.threshold));
-	const weeks = (data.weeks ?? []).filter(published),
-		months = data.months.filter(published);
-	const choices = { week: "", month: "" };
-	if (!weeks.length && months.length && !changed) {
-		monthly.checked = true;
-	}
-	function selectPeriod() {
-		const unit = weekly.checked ? "week" : "month";
-		const periods = weekly.checked ? weeks : months;
-		picker.replaceChildren();
-		picker.hidden = !periods.length;
-		function draw() {
-			for (const id of ["groups", "model", "osVersion", "status"]) {
-				byID(id).replaceChildren();
-			}
-			const period = periods[picker.selectedIndex];
-			const status = byID("status");
-			if (!period) {
-				status.textContent = weekly.checked
-					? t("No weekly summaries published yet.", "暂无已发布的周统计。")
-					: t("No monthly summaries published yet.", "暂无已发布的月统计。");
-				return;
-			}
-			choices[unit] = period[unit];
-			el("strong", status, period.installations.toLocaleString());
-			el(
-				"span",
-				status,
-				t(
-					period.installations === 1 ? "Opt-in installation" : "Opt-in installations",
-					"自愿参与的安装实例",
-				),
-			);
-			for (const group of period.groups) {
-				if (group.id === "model" || group.id === "osVersion") {
-					distribution(byID(group.id), group, 3);
-					if (group.items.length <= 3) {
-						continue;
-					}
-				}
-				distribution(byID("groups"), group);
-			}
+	const weekly = byID("weekly"),
+		monthly = byID("monthly");
+	function draw() {
+		const period = data.windows.find((entry) => entry.days === (weekly.checked ? 7 : 30));
+		for (const id of ["groups", "model", "osVersion", "status"]) {
+			byID(id).replaceChildren();
 		}
-		periods.forEach((period, index) => {
-			const name = period[unit];
-			const option = el(
-				"option",
-				picker,
-				(weekly.checked ? t("Week of ", "起始周一 ") : "") + name + " UTC",
-			);
-			option.selected = choices[unit] ? choices[unit] === name : index === 0;
-		});
-		picker.onchange = draw;
-		draw();
+		byID("period").textContent = period.from + " – " + period.through + " UTC";
+		const status = byID("status");
+		if (!period.installations) {
+			status.textContent = t("No usage summaries for these dates yet.", "这个时段暂无使用汇总。");
+			return;
+		}
+		el("strong", status, period.installations.toLocaleString());
+		el(
+			"span",
+			status,
+			t(
+				period.installations === 1 ? "Opt-in installation" : "Opt-in installations",
+				"自愿参与的安装实例",
+			),
+		);
+		for (const group of period.groups) {
+			if (group.id === "model" || group.id === "osVersion") {
+				distribution(byID(group.id), group, 3);
+				if (group.items.length <= 3) {
+					continue;
+				}
+			}
+			distribution(byID("groups"), group);
+		}
 	}
-	weekly.onchange = monthly.onchange = selectPeriod;
-	selectPeriod();
-	byID("updated").textContent = data.generatedAt
-		? t("Updated ", "更新时间 ") + new Date(data.generatedAt).toLocaleString()
-		: t("No publication yet", "暂无公开数据");
+	weekly.onchange = monthly.onchange = draw;
+	draw();
+	byID("updated").textContent = t("As of ", "截至 ") + new Date(data.generatedAt).toLocaleString();
 }
 
 function table(id, labels, rows) {

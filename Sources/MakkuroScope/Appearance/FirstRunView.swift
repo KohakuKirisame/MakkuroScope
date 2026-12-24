@@ -150,7 +150,7 @@ struct FirstRunView: View {
             Image(systemName: "hand.raised.fill").foregroundStyle(Palette.accent)
             VStack(alignment: .leading, spacing: 6) {
                 Text(tr("Only your selections are sent after setup. Private diagnostic reports always require a separate action."))
-                Text(tr("Interface reports use a random receipt. Usage summaries use rotating daily, weekly and monthly IDs."))
+                Text(tr("Usage statistics use a random installation ID and send the first summary immediately."))
                 Text(tr("Cloudflare keeps request logs that may include your IP address. Accepted aggregate counts cannot be withdrawn."))
                 Text(tr("Change either choice later in Data sharing."))
             }.font(.callout).foregroundStyle(.secondary)

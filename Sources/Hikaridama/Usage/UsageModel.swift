@@ -14,7 +14,11 @@ public final class UsageModel {
     public private(set) var hasLegacyData = false
     public let endpoint: URL?
     @ObservationIgnored private let storage: any UsageStorage
-    @ObservationIgnored private let transport: @Sendable (Data) async throws -> Void
+    @ObservationIgnored private let transport: @Sendable (Int, Data) async throws -> Void
+    @ObservationIgnored private let hasActivity: @Sendable (String) async throws -> Bool
+    @ObservationIgnored private var checkedDay: String?
+    @ObservationIgnored private var retryCheckAt = Date.distantPast
+    private var checking = false
     @ObservationIgnored private let dimensions: @MainActor () -> UsageDimensions
     @ObservationIgnored private let now: @MainActor () -> Date
     @ObservationIgnored private let launchedAt: Date
@@ -25,10 +29,14 @@ public final class UsageModel {
 
     public convenience init(sendOnLaunch: Bool = true) {
         let client = CommunityClient()
-        self.init(storage: UsageFileStorage(), endpoint: client.endpoint, transport: { body in
-            let data = try await client.request("POST", path: "/v2/usage", body: body)
+        self.init(storage: UsageFileStorage(), endpoint: client.endpoint, transport: { schema, body in
+            let data = try await client.request("POST", path: schema == 3 ? "/v3/usage" : "/v2/usage", body: body)
             let response = try JSONDecoder().decode(UsageAcceptance.self, from: data)
             guard response.accepted else { throw UsageError.invalidResponse }
+        }, hasActivity: { id in
+            let body = try JSONEncoder().encode(["installationID": id])
+            let data = try await client.request("POST", path: "/v3/usage/status", body: body)
+            return try JSONDecoder().decode(UsageStatus.self, from: data).reported
         }, dimensions: {
             let machine = MachineContext.current
             return UsageDimensions(model: machine.model, osVersion: machine.osVersion,
@@ -36,10 +44,12 @@ public final class UsageModel {
         }, now: { .now }, sendOnLaunch: sendOnLaunch)
     }
 
-    init(storage: any UsageStorage, endpoint: URL?, transport: @escaping @Sendable (Data) async throws -> Void,
+    init(storage: any UsageStorage, endpoint: URL?, transport: @escaping @Sendable (Int, Data) async throws -> Void,
+         hasActivity: @escaping @Sendable (String) async throws -> Bool,
          dimensions: @escaping @MainActor () -> UsageDimensions, now: @escaping @MainActor () -> Date,
          sendOnLaunch: Bool = true) {
         self.storage = storage; self.endpoint = endpoint; self.transport = transport
+        self.hasActivity = hasActivity
         self.dimensions = dimensions; self.now = now; launchedAt = now()
         hasLegacyData = storage.hasLegacyData
         do {
@@ -62,17 +72,19 @@ public final class UsageModel {
     public var pendingCount: Int { ledger.pending.count }
     public var currentDaySent: Bool { ledger.lastSentDay == currentDay }
     public var currentDayClosed: Bool {
-        ledger.lastAttemptedDay == currentDay || ledger.pending.contains { $0.summary.day == currentDay }
+        ledger.lastAttemptedDay == currentDay || ledger.pending.contains { $0.summary.day == currentDay && $0.summary.initial != true }
     }
     public var canRetry: Bool { enabled && configured && !sending && storageIssue == nil && pendingCount > 0 }
     public var status: String {
         if !enabled { return "Off · no usage collection or sending" }
         if storageIssue != nil { return "Paused · local storage needs attention" }
+        if checking { return "Checking for a previous usage summary…" }
         if sending { return "Sending a daily summary…" }
         if !configured { return "Local only · community service is not configured" }
         if currentDaySent { return "Today’s summary was accepted · collection resumes at 00:00 UTC" }
         if currentDayClosed { return "Today’s summary is closed · collection resumes at 00:00 UTC" }
         if pendingCount > 0 { return "Daily summaries waiting to send · \(pendingCount)" }
+        if ledger.initialDay == currentDay { return "First summary accepted · collecting new observations" }
         if currentSummary != nil { return "Collecting locally · sends after the UTC day ends" }
         return "Waiting for a new live observation"
     }
@@ -82,6 +94,7 @@ public final class UsageModel {
         if !enabled {
             generation += 1
             task?.cancel(); task = nil; sending = false
+            checking = false; checkedDay = nil; retryCheckAt = .distantPast
             seenTests.removeAll()
             ledger.setEnabled(false, at: now())
             issue = nil
@@ -104,10 +117,53 @@ public final class UsageModel {
 
     public func observe(_ snapshot: Snapshot) {
         guard enabled, !stopped, storageIssue == nil else { return }
+        observe(UsageObservation(snapshot: snapshot))
+    }
+
+    func observe(_ observation: UsageObservation) {
+        guard enabled, !stopped, storageIssue == nil else { return }
         let date = now()
         var next = ledger
-        if next.observe(UsageObservation(snapshot: snapshot), dimensions: dimensions(), now: date), !commit(next) { return }
+        if next.observe(observation, dimensions: dimensions(), now: date), !commit(next) { return }
         sendPending(force: false)
+        checkFirstUpload(at: date)
+    }
+
+    // A check sends only the consent-scoped random ID. Never check during setup,
+    // while a frozen retry is pending, or before the first eligible observation.
+    private func checkFirstUpload(at date: Date) {
+        guard enabled, configured, !stopped, storageIssue == nil, !sending, pendingCount == 0,
+              date >= retryCheckAt, let draft = currentSummary, let id = draft.installationID,
+              ledger.initialDay != draft.day, checkedDay != draft.day else { return }
+        let expected = generation
+        sending = true
+        checking = true
+        task = Task { [weak self, hasActivity] in
+            let result: Result<Bool, Error>
+            do {
+                try Task.checkCancellation()
+                result = .success(try await hasActivity(id))
+            } catch { result = .failure(error) }
+            guard let self, expected == self.generation, self.enabled, !self.stopped else { return }
+            self.task = nil
+            self.checking = false
+            self.sending = false
+            guard self.currentSummary?.requestID == draft.requestID, self.storageIssue == nil else { return }
+            switch result {
+            case .success(let reported):
+                self.issue = nil
+                self.checkedDay = draft.day
+                if !reported {
+                    var next = self.ledger
+                    if next.queueFirstSnapshot(at: self.now(), dimensions: self.dimensions()), self.commit(next) {
+                        self.sendPending(force: false)
+                    }
+                }
+            case .failure(let error):
+                self.retryCheckAt = self.now().addingTimeInterval(900)
+                self.issue = error.localizedDescription
+            }
+        }
     }
 
     /// Call only from the successful completion of an explicitly confirmed
@@ -141,6 +197,7 @@ public final class UsageModel {
         stopped = true
         generation += 1
         task?.cancel(); task = nil; sending = false
+        checking = false
     }
 
     private func commit(_ value: UsageLedger) -> Bool {
@@ -167,7 +224,7 @@ public final class UsageModel {
                 let result: Result<Void, Error>
                 do {
                     try Task.checkCancellation()
-                    try await transport(body)
+                    try await transport(summary.schema, body)
                     result = .success(())
                 }
                 catch { result = .failure(error) }
@@ -190,3 +247,4 @@ public final class UsageModel {
 }
 
 private struct UsageAcceptance: Decodable { let accepted: Bool }
+private struct UsageStatus: Decodable { let reported: Bool }

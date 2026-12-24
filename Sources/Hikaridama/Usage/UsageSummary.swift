@@ -105,7 +105,9 @@ public struct UsageDimensions: Sendable, Equatable {
 }
 
 public struct UsageSummary: Codable, Equatable, Identifiable, Sendable {
-    public let schema: Int
+    public private(set) var schema: Int
+    public private(set) var installationID: String?
+    public private(set) var initial: Bool?
     public let day: String
     public let requestID: String
     public let weekID: String
@@ -116,14 +118,30 @@ public struct UsageSummary: Codable, Equatable, Identifiable, Sendable {
     public internal(set) var bins: UsageBins
     public var id: String { requestID }
 
-    init(day: String, dimensions: UsageDimensions, weekID: String, monthID: String) {
-        schema = 2
+    init(day: String, dimensions: UsageDimensions, weekID: String, monthID: String,
+         installationID: String? = nil) {
+        schema = installationID == nil ? 2 : 3
+        self.installationID = installationID
+        initial = installationID == nil ? nil : false
         self.day = day
         requestID = Self.randomID()
         self.weekID = weekID
         self.monthID = monthID
         model = dimensions.model; osVersion = dimensions.osVersion; appVersion = dimensions.appVersion
         bins = UsageBins()
+    }
+
+    // Only migrate an open draft. A queued retry preserves its exact wire format.
+    mutating func attachInstallation(_ token: String) {
+        schema = 3
+        installationID = token
+        initial = false
+    }
+
+    func firstSnapshot() -> Self {
+        var copy = self
+        copy.initial = true
+        return copy
     }
 
     static func randomID() -> String {
@@ -147,8 +165,10 @@ public struct UsageSummary: Codable, Equatable, Identifiable, Sendable {
 
     var valid: Bool {
         let dimensions = UsageDimensions(model: model, osVersion: osVersion, appVersion: appVersion)
-        let ids = [requestID, weekID, monthID]
-        return schema == 2 && UsageDay.valid(day) && Set(ids).count == 3 && ids.allSatisfy(Self.validID)
+        let ids = [requestID, weekID, monthID] + [installationID].compactMap { $0 }
+        let format = (schema == 2 && installationID == nil && initial == nil)
+            || (schema == 3 && installationID != nil && initial != nil)
+        return format && UsageDay.valid(day) && Set(ids).count == ids.count && ids.allSatisfy(Self.validID)
             && dimensions.model == model && dimensions.osVersion == osVersion && dimensions.appVersion == appVersion && bins.valid
     }
 }

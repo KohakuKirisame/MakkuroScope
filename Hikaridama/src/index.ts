@@ -21,6 +21,7 @@ import {
 import { page } from "./page.ts";
 import { z } from "zod";
 import { recordDailyUsage } from "./daily.ts";
+import { hasActivity, rollingStatistics, statusSchema } from "./rolling.ts";
 import { interfaceSchema, publishInterfaces, recordInterfaces } from "./interfaces.ts";
 
 const common = {
@@ -127,6 +128,7 @@ async function route(req: Request): Promise<Response> {
 			schema: 1,
 			dailyUsage: 2,
 			statistics: 2,
+			rollingUsage: 3,
 			interfaceSurvey: 1,
 		});
 	}
@@ -152,8 +154,19 @@ async function route(req: Request): Promise<Response> {
 		const interfaces = await publishInterfaces(env.DB);
 		return json({ ...(await publish(env.DB)), interfaces });
 	}
-	if (path === "/v2/usage" && req.method === "POST") {
-		await recordDailyUsage(env.DB, await receive(req, z.unknown(), 2048));
+	if (path === "/v3/statistics" && req.method === "GET") {
+		return json(await rollingStatistics(env.DB));
+	}
+	if (path === "/v3/usage/status" && req.method === "POST") {
+		const { installationID } = await receive(req, statusSchema, 128);
+		return json({ reported: await hasActivity(env.DB, installationID) });
+	}
+	if ((path === "/v2/usage" || path === "/v3/usage") && req.method === "POST") {
+		await recordDailyUsage(
+			env.DB,
+			await receive(req, z.unknown(), 2048),
+			path === "/v3/usage" ? 3 : 2,
+		);
 		return json({ accepted: true });
 	}
 	if (path === "/v2/interfaces" && req.method === "POST") {

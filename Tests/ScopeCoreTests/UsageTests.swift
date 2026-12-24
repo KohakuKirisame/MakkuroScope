@@ -175,9 +175,9 @@ private func usageDate(_ text: String) -> Date { ISO8601DateFormatter().date(fro
 @Test @MainActor func usageNewTestsOnlyAndUnconfiguredServiceStayLocal() async throws {
     let date = usageDate("2026-12-01T00:00:00Z")
     let storage = UsageMemoryStorage()
-    let model = UsageModel(storage: storage, endpoint: nil, transport: { _ in
+    let model = UsageModel(storage: storage, endpoint: nil, transport: { _, _ in
         Issue.record("An unconfigured service must never send")
-    }, dimensions: { usageDimensions }, now: { date })
+    }, hasActivity: { _ in true }, dimensions: { usageDimensions }, now: { date })
     model.observeTest(usageResult(at: date))
     #expect(model.previews.isEmpty)
     model.setEnabled(true)
@@ -229,7 +229,7 @@ private actor UsageTransportProbe {
     let storage = UsageMemoryStorage()
     let probe = UsageTransportProbe()
     let model = UsageModel(storage: storage, endpoint: URL(string: "https://example.invalid"),
-        transport: { await probe.send($0) }, dimensions: { usageDimensions }, now: { date })
+        transport: { _, data in await probe.send(data) }, hasActivity: { _ in true }, dimensions: { usageDimensions }, now: { date })
     model.setEnabled(true)
     model.observeTest(usageResult(at: date))
     let preview = try #require(model.currentSummary)
@@ -321,8 +321,8 @@ private actor UsageTransportProbe {
     storage.value.setEnabled(true, at: yesterday)
     storage.value.observe(.init(at: yesterday, charging: 22), dimensions: usageDimensions, now: yesterday)
     let model = UsageModel(storage: storage, endpoint: URL(string: "https://example.invalid"),
-        transport: { _ in Issue.record("Setup must not send a queued summary") },
-        dimensions: { usageDimensions }, now: { today }, sendOnLaunch: false)
+        transport: { _, _ in Issue.record("Setup must not send a queued summary") },
+        hasActivity: { _ in true }, dimensions: { usageDimensions }, now: { today }, sendOnLaunch: false)
     #expect(model.enabled && !model.sending && model.pendingCount == 1)
     #expect(storage.value.pending.first?.attempts == 0)
     model.setEnabled(false)
@@ -339,7 +339,7 @@ private actor UsageTransportProbe {
     let prior = try #require(storage.value.draft?.summary)
     let probe = UsageTransportProbe()
     let model = UsageModel(storage: storage, endpoint: URL(string: "https://example.invalid"),
-        transport: { await probe.send($0) }, dimensions: { usageDimensions }, now: { today })
+        transport: { _, data in await probe.send(data) }, hasActivity: { _ in true }, dimensions: { usageDimensions }, now: { today })
     try #require(model.sending)
     let body = await probe.firstRequest()
     #expect(try body == prior.encoded())
@@ -366,8 +366,8 @@ private actor UsageTransportProbe {
     let store = UsageFileStorage(url: directory.appendingPathComponent("daily-v2.json"))
     let now = usageDate("2026-12-01T00:00:00Z")
     let model = UsageModel(storage: store, endpoint: URL(string: "https://example.invalid"),
-        transport: { _ in Issue.record("Legacy data must stay local") },
-        dimensions: { usageDimensions }, now: { now })
+        transport: { _, _ in Issue.record("Legacy data must stay local") },
+        hasActivity: { _ in true }, dimensions: { usageDimensions }, now: { now })
     #expect(model.hasLegacyData && !model.enabled && model.storageIssue == nil)
     #expect(model.previews.isEmpty && !model.sending)
     #expect(try Data(contentsOf: legacy) == data)
@@ -375,4 +375,123 @@ private actor UsageTransportProbe {
     #expect(!model.hasLegacyData && !FileManager.default.fileExists(atPath: legacy.path))
     #expect(try !store.load().enabled)
     model.shutdown()
+}
+
+private actor RegistrationProbe {
+    var checks: [String] = []
+    var sent: [UsageSummary] = []
+
+    func check(_ id: String, known: Bool) -> Bool {
+        checks.append(id)
+        return known
+    }
+
+    func send(_ version: Int, _ body: Data) throws {
+        let value = try JSONDecoder().decode(UsageSummary.self, from: body)
+        #expect(version == 3 && value.schema == version)
+        #expect(value.valid && body.count <= 2048)
+        sent.append(value)
+    }
+}
+
+@MainActor private func settleUsage(_ model: UsageModel) async throws {
+    for _ in 0..<100 where model.sending { try await Task.sleep(for: .milliseconds(5)) }
+    try #require(!model.sending && model.storageIssue == nil && model.issue == nil)
+}
+
+@Test @MainActor func usageUnknownInstallationSendsImmediatelyThenOnlyNewSamples() async throws {
+    let store = UsageMemoryStorage()
+    let probe = RegistrationProbe()
+    let start = usageDate("2026-12-31T23:58:00Z")
+    var now = start
+    let model = UsageModel(storage: store, endpoint: URL(string: "https://example.invalid"),
+        transport: { try await probe.send($0, $1) }, hasActivity: { await probe.check($0, known: false) },
+        dimensions: { usageDimensions }, now: { now })
+    model.observe(UsageObservation(at: start))
+    #expect(await probe.checks.isEmpty)
+    model.setEnabled(true)
+    model.observe(UsageObservation(at: start, charging: 0))
+    try await settleUsage(model)
+    let first = try #require(await probe.sent.first)
+    let token = try #require(first.installationID)
+    #expect(first.initial == true && first.bins.charging == [1,0,0,0,0,0,0])
+    #expect(!model.currentDayClosed && !model.currentDaySent)
+    #expect(model.currentSummary?.requestID != first.requestID)
+    now = start.addingTimeInterval(60)
+    model.observe(UsageObservation(at: now, charging: 8))
+    #expect(model.currentSummary?.bins.charging == [0,1,0,0,0,0,0])
+    #expect(await probe.checks == [token])
+    now = start.addingTimeInterval(120)
+    model.observe(UsageObservation(at: now, charging: 30))
+    try await settleUsage(model)
+    let sent = await probe.sent
+    try #require(sent.count == 2)
+    #expect(sent[1].initial == false && sent[1].bins.charging == [0,1,0,0,0,0,0])
+    #expect(sent[1].installationID == token && model.currentSummary?.installationID == token)
+    #expect(model.currentSummary?.monthID != first.monthID)
+    model.setEnabled(false)
+    #expect(store.value.installationID == nil)
+    #expect(try !String(decoding: JSONEncoder().encode(store.value), as: UTF8.self).contains(token))
+    model.shutdown()
+}
+
+@Test @MainActor func usageKnownInstallationSkipsFirstUploadAndKeepsSampling() async throws {
+    let store = UsageMemoryStorage()
+    let probe = RegistrationProbe()
+    let now = usageDate("2026-12-01T10:00:00Z")
+    let model = UsageModel(storage: store, endpoint: URL(string: "https://example.invalid"),
+        transport: { try await probe.send($0, $1) }, hasActivity: { await probe.check($0, known: true) },
+        dimensions: { usageDimensions }, now: { now })
+    model.setEnabled(true)
+    for _ in 0..<3 {
+        model.observe(UsageObservation(at: now, links: [10]))
+        try await settleUsage(model)
+    }
+    #expect(await probe.checks.count == 1)
+    #expect(await probe.sent.isEmpty)
+    #expect(model.currentSummary?.bins.link.reduce(0,+) == 1)
+    model.shutdown()
+}
+
+@Test func usageFirstSnapshotSurvivesRestartAlongsideOpenDraftAndRetriesExactlyOnce() throws {
+    var ledger = UsageLedger()
+    let now = usageDate("2026-12-17T10:00:00Z")
+    ledger.setEnabled(true, at: now)
+    ledger.observe(.init(at: now, adapter: 90), dimensions: usageDimensions, now: now)
+    let enqueued = ledger.queueFirstSnapshot(at: now, dimensions: usageDimensions)
+    #expect(enqueued)
+    let snapshot = try #require(ledger.next(at: now, force: false))
+    try ledger.beginAttempt(snapshot.requestID, at: now)
+    ledger = try JSONDecoder().decode(UsageLedger.self, from: JSONEncoder().encode(ledger))
+    #expect(ledger.valid)
+    #expect(ledger.next(at: now, force: false) == nil)
+    #expect(ledger.next(at: now, force: true) == snapshot)
+    ledger.accepted(snapshot.requestID)
+    let duplicate = ledger.queueFirstSnapshot(at: now, dimensions: usageDimensions)
+    #expect(!duplicate)
+    #expect(ledger.draft?.summary.bins.adapter.reduce(0,+) == 0)
+    #expect(ledger.draft?.summary.installationID == snapshot.installationID)
+}
+
+@Test func usageUpgradesAnExistingOpenV2DraftWithoutLosingItsMeasurements() throws {
+    let now = usageDate("2026-12-17T10:00:00Z")
+    var ledger = UsageLedger()
+    ledger.setEnabled(true, at: now)
+    ledger.observe(.init(at: now, adapter: 90), dimensions: usageDimensions, now: now)
+    var old = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(ledger)) as? [String:Any])
+    old["installationID"] = nil
+    var draft = try #require(old["draft"] as? [String:Any])
+    var summary = try #require(draft["summary"] as? [String:Any])
+    summary["schema"] = 2
+    summary["installationID"] = nil
+    summary["initial"] = nil
+    draft["summary"] = summary
+    old["draft"] = draft
+    ledger = try JSONDecoder().decode(UsageLedger.self, from: JSONSerialization.data(withJSONObject: old))
+    #expect(ledger.valid)
+    ledger.advance(at: now)
+    #expect(ledger.valid && ledger.draft?.summary.schema == 3)
+    let enqueued = ledger.queueFirstSnapshot(at: now, dimensions: usageDimensions)
+    #expect(enqueued)
+    #expect(ledger.pending.first?.summary.bins.adapter.reduce(0,+) == 1)
 }
