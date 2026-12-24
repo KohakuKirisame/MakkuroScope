@@ -51,7 +51,7 @@ struct Dashboard: View {
                     .contentShape(Rectangle())
                     .onTapGesture { self.lineID = nil }
                     .padding(.top, 60)
-                CompanionStatus(monitor: monitor, compact: compact) { mood in
+                CompanionStatus(monitor: monitor) { mood in
                     MascotView(mood: mood, lineID: lineID, again: drawLine, close: { self.lineID = nil })
                 }.padding(.top, 64).padding(.leading, compact ? 20 : 12)
             }
@@ -64,13 +64,14 @@ struct Dashboard: View {
     }
 
     private var logo: some View {
-        CompanionStatus(monitor: monitor, compact: compact) { mood in
+        CompanionStatus(monitor: monitor) { mood in
+            let label = tr("Meet {0}", PetPreferences.shared.displayName) + " · " + tr(mood.caption)
             Button(action: drawLine) {
                 CompanionPortrait(mood: mood, small: true)
             }
             .buttonStyle(.plain)
-            .help(tr("Meet Makkuro") + " · " + tr(mood.caption))
-            .accessibilityLabel(tr("Meet Makkuro") + " · " + tr(mood.caption))
+            .help(label)
+            .accessibilityLabel(label)
         }
     }
 

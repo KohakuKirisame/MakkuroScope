@@ -45,40 +45,36 @@ struct CompanionBadge: View {
     }
 }
 
-/// The same mascot poses and status badge appear in the sidebar and the menu bar panel.
+/// The sidebar, popover and line card share the selected atlas with the floating
+/// pet. Hiding the floating window does not change the in-app character.
 struct CompanionPortrait: View {
     let mood: CompanionMood
     let small: Bool
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    private static let artwork: [String: NSImage] = {
-        var images: [String: NSImage] = [:]
-        for name in Set(CompanionMood.allCases.map(\.illustration)) {
-            if let url = Bundle.main.url(forResource: name, withExtension: "svg") {
-                images[name] = NSImage(contentsOf: url)
-            }
-        }
-        return images
-    }()
+    private let preferences = PetPreferences.shared
 
     var body: some View {
-        let scale: CGFloat = small ? 44 : 152
+        let size: CGFloat = small ? 44 : 152
         ZStack {
             Circle().fill(mood.tint.opacity(0.13))
-            if let image = Self.artwork[mood.illustration] {
-                Image(nsImage: image).resizable().scaledToFit()
-                    .frame(width: scale * 1.36)
-                    .rotationEffect(.degrees(mood == .busy ? -9 : mood == .charging ? 5 : 0))
+            if let sprite = preferences.sprite {
+                PetArtwork(sprite: sprite, mood: mood)
+                    .frame(width: size * 192 / 208, height: size)
+                    .allowsHitTesting(false)
+            } else if case .unavailable = preferences.failure {
+                Image(systemName: "exclamationmark.triangle").foregroundStyle(.orange)
+            } else {
+                ProgressView().controlSize(.small)
             }
         }
-        .frame(width: scale, height: scale)
+        .frame(width: size, height: size)
+        .contentShape(Rectangle())
         .overlay(alignment: .bottomTrailing) {
             CompanionBadge(mood: mood, small: small)
                 .offset(x: small ? 3 : -1, y: small ? 1 : -2)
         }
-        .animation(reduceMotion ? nil : .easeInOut(duration: 0.22), value: mood)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Makkuro · " + tr(mood.caption))
+        .accessibilityLabel(preferences.displayName + " · " + tr(mood.caption))
+        .onAppear { preferences.loadIfNeeded() }
     }
 }
 
@@ -92,7 +88,8 @@ struct MascotView: View {
         let lines = Presentation.shared.labels.catalog.lines
         VStack(spacing: 14) {
             HStack {
-                Text("Makkuro").font(.headline)
+                Text(verbatim: PetPreferences.shared.displayName)
+                    .font(.headline).lineLimit(1).truncationMode(.tail)
                 Spacer()
                 Button(action: close) { Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary) }
                     .buttonStyle(.plain)

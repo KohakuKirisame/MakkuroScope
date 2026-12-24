@@ -28,7 +28,9 @@ make app
 open dist/MakkuroScope.app
 ```
 
-The app starts in a window. Choose **Use Menu Bar** for an icon-only app, then click the waveform to open its panel. **Use Window** brings back the window and Dock icon. MakkuroScope remembers your choice.
+For a development-signed build, use `make app CODE_SIGN_IDENTITY="Apple Development"` with a valid signing identity in your keychain. Use the same identity and app location across rebuilds. The default local build uses an ad hoc signature.
+
+The app starts in a window. Choose **Use Menu Bar** for an icon-only app, then click the waveform to open its panel. **Use Window** brings back the window and Dock icon. MakkuroScope remembers your choice. Enable **Settings → General → Open at login** to start in that mode when you log in to your Mac. If macOS requests approval, use **Open Login Items…** to review it in System Settings.
 
 In **Customize**, pin and reorder readings separately for the window and popover. Choose up to three values to appear beside the menu bar icon. Remove them to keep just the icon. With the panel closed, the app reads pinned sensors and power data. Recording and temperature alerts keep temperature monitoring active. Press **⌘R** for a full scan.
 
@@ -42,7 +44,7 @@ Open **Settings** in the sidebar or menu bar panel, or press **⌘,** in the win
 
 Choose **Follow System**, **Light** or **Dark** for appearance. Pick one of five palettes or set background and highlight colors separately for light and dark mode. Drop a JPEG, PNG, TIFF, HEIC, AVIF, AV1 still picture or WebP image into the background area and adjust its opacity. The app keeps a local copy up to 4,096 pixels on the long side.
 
-Makkuro’s pose and badge reflect charging, recording, drive tests, inspection and other activity. Click the mascot in the top left for an original pop-culture riff. Click again or choose **Another line** to draw a new one. The 75 lines play in shuffled order without repeats until the deck is exhausted. Press **Esc** to dismiss the card.
+The top-left mascot and its line card follow the pet you select, even if the floating pet is hidden. Its animation and badge respond to charging, recording, inspection, controlled experiments, drive tests and other activity. Click the mascot in the top left for an original pop-culture riff. Click again or choose **Another line** to draw a new one. The 75 lines play in shuffled order without repeats until the deck is exhausted. Press **Esc** to dismiss the card.
 
 In **Settings → Desktop pet**, pick a thumbnail to switch between Makkuro, Marisa Kirisame, Mizutsune, Faputa and your imported pets. All four built-ins have nine animated states, sixteen gaze directions and a live status badge. The app remembers your selection. Turn on **Desktop pet** to show the companion above your windows.
 

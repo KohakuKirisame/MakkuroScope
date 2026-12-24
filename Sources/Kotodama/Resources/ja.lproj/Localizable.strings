@@ -6,7 +6,7 @@
 "Light" = "ライト";
 "Dark" = "ダーク";
 "System" = "システム";
-"Meet Makkuro" = "Makkuroの紹介";
+"Meet {0}" = "{0}の紹介";
 "Another line" = "別のひとこと";
 "Exploring" = "探索中";
 "Inspecting" = "調査中";
@@ -16,7 +16,6 @@
 "Testing a drive" = "ドライブをテスト中";
 "High thermal pressure" = "熱負荷が高い状態";
 "Diagnostics active" = "診断中";
-"Makkuro changes pose with your Mac." = "MakkuroのポーズはMacの状態に合わせて変わります。";
 "New quote" = "新しいひとこと";
 "Language and appearance" = "言語と外観";
 "Settings" = "設定";
@@ -1753,3 +1752,10 @@
 "This imported pet is missing or damaged. Import it again or choose another pet." = "読み込んだペットが見つからないか、破損しています。もう一度読み込むか、別のペットを選んでください。";
 "This built-in pet could not be loaded. Choose another pet." = "この内蔵ペットを読み込めませんでした。別のペットを選んでください。";
 "Makkuro" = "マックロ";
+"Open at login" = "ログイン時に開く";
+"When you log in, MakkuroScope opens in the last mode you used, window or menu bar." = "ログインすると、MakkuroScope は前回と同じモード（ウインドウまたはメニューバー）で起動します。";
+"Allow MakkuroScope in Login Items to open it at login." = "自動起動するには、「ログイン項目」で MakkuroScope を許可してください。";
+"Open Login Items…" = "「ログイン項目」を開く…";
+"Open MakkuroScope.app to change this setting." = "この設定を変更するには、MakkuroScope.app を開いてください。";
+"macOS could not find the MakkuroScope login item." = "macOS で MakkuroScope のログイン項目が見つかりませんでした。";
+"macOS could not update the login item." = "macOS でログイン項目を更新できませんでした。";

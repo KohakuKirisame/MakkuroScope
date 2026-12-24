@@ -6,7 +6,7 @@
 "Light" = "Claro";
 "Dark" = "Oscuro";
 "System" = "Sistema";
-"Meet Makkuro" = "Conoce a Makkuro";
+"Meet {0}" = "Conoce a {0}";
 "Another line" = "Otra frase";
 "Exploring" = "Explorando";
 "Inspecting" = "Inspeccionando";
@@ -16,7 +16,6 @@
 "Testing a drive" = "Probando una unidad";
 "High thermal pressure" = "Presión térmica alta";
 "Diagnostics active" = "Diagnósticos activos";
-"Makkuro changes pose with your Mac." = "Makkuro cambia de postura con tu Mac.";
 "New quote" = "Nueva cita";
 "Language and appearance" = "Idioma y apariencia";
 "Settings" = "Ajustes";
@@ -1753,3 +1752,10 @@
 "This imported pet is missing or damaged. Import it again or choose another pet." = "La mascota importada no se encuentra o está dañada. Vuelve a importarla o elige otra.";
 "This built-in pet could not be loaded. Choose another pet." = "No se pudo cargar esta mascota integrada. Elige otra.";
 "Makkuro" = "Makkuro";
+"Open at login" = "Abrir al iniciar sesión";
+"When you log in, MakkuroScope opens in the last mode you used, window or menu bar." = "Al iniciar sesión, MakkuroScope se abre como la última vez, en una ventana o en la barra de menús.";
+"Allow MakkuroScope in Login Items to open it at login." = "Permite que MakkuroScope se abra al iniciar sesión en «Ítems de inicio».";
+"Open Login Items…" = "Abrir ítems de inicio…";
+"Open MakkuroScope.app to change this setting." = "Abre MakkuroScope.app para cambiar este ajuste.";
+"macOS could not find the MakkuroScope login item." = "macOS no ha encontrado el ítem de inicio de MakkuroScope.";
+"macOS could not update the login item." = "macOS no ha podido actualizar el ítem de inicio.";

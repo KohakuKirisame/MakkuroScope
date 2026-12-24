@@ -187,3 +187,26 @@ private func writeSheet(to url: URL, rows: Int) throws {
     #expect(PetMotion.gaze(dx: 0, dy: -1) == 80)
     #expect(PetMotion.gaze(dx: -1, dy: 0) == 84)
 }
+
+@Test func selectedPetUsesStatusMotionsWithoutDesktopGestures() {
+    let expected: [CompanionMood: PetMotion] = [
+        .scout: .idle, .charging: .idle, .rest: .waiting, .lowBattery: .waiting,
+        .hot: .failed, .inspect: .review, .diagnostic: .review,
+        .driveTest: .running, .recording: .running, .busy: .running
+    ]
+    for mood in CompanionMood.allCases {
+        #expect(PetMotion(mood: mood) == expected[mood])
+    }
+    func experiment(_ thermal: String?) -> CompanionMood {
+        .resolve(thermal: thermal, testing: false, recording: false, charging: nil,
+                 battery: nil, cpu: 8, inspecting: true, diagnostic: false, active: true,
+                 dark: false, experimenting: true)
+    }
+    #expect(experiment(nil) == .busy)
+    #expect(experiment("Serious") == .hot)
+    for language in AppLanguage.allCases {
+        let catalog = Catalog(language: language)
+        #expect(catalog.text("Meet {0}", ["Local {pet}"]).contains("Local {pet}"))
+        #expect(catalog.strings["Open at login"] != nil)
+    }
+}

@@ -38,6 +38,13 @@ final class PetPreferences {
         didSet { store.set(selected.storedValue, forKey: "pet.selected") }
     }
     private(set) var sprite: PetPackage?
+    var displayName: String {
+        switch selected {
+        case .builtIn(let pet): tr(pet.title)
+        case .imported: sprite?.name ?? tr("Imported")
+        }
+    }
+
     private(set) var installed: [(id: UUID, name: String)] = []
     private(set) var sources: [(origin: String, url: URL, name: String)] = []
     private(set) var loading = false
@@ -105,7 +112,7 @@ final class PetPreferences {
                 onChange?()
             }
             failure = .unavailable(selected)
-        } else if enabled {
+        } else {
             loadIfNeeded()
         }
     }
@@ -177,7 +184,7 @@ final class PetPreferences {
                 selected = .makkuro
                 sprite = nil
                 onChange?()
-                if enabled { loadIfNeeded() }
+                loadIfNeeded()
             }
         } catch { failure = .file(.storage) }
     }

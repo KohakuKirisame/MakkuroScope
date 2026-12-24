@@ -23,10 +23,10 @@ public enum PetMotion: Int, CaseIterable, Sendable {
 
     public init(mood: CompanionMood) {
         switch mood {
-        case .scout, .rest, .charging: self = .idle
+        case .scout, .charging: self = .idle
         case .inspect, .diagnostic: self = .review
         case .hot: self = .failed
-        case .lowBattery: self = .waiting
+        case .rest, .lowBattery: self = .waiting
         case .busy, .driveTest, .recording: self = .running
         }
     }

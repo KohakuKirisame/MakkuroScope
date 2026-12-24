@@ -6,7 +6,7 @@
 "Light" = "淺色";
 "Dark" = "深色";
 "System" = "系統";
-"Meet Makkuro" = "認識 Makkuro";
+"Meet {0}" = "認識 {0}";
 "Another line" = "換一句";
 "Exploring" = "探索中";
 "Inspecting" = "檢查中";
@@ -16,7 +16,6 @@
 "Testing a drive" = "正在測試硬碟";
 "High thermal pressure" = "散熱壓力高";
 "Diagnostics active" = "診斷進行中";
-"Makkuro changes pose with your Mac." = "Makkuro 會隨 Mac 的狀態變換姿勢。";
 "New quote" = "換句台詞";
 "Language and appearance" = "語言與外觀";
 "Settings" = "設定";
@@ -1753,3 +1752,10 @@
 "This imported pet is missing or damaged. Import it again or choose another pet." = "匯入的桌面寵物已遺失或損毀。請重新匯入，或選擇其他寵物。";
 "This built-in pet could not be loaded. Choose another pet." = "無法載入此內建寵物。請選擇其他寵物。";
 "Makkuro" = "小煤球";
+"Open at login" = "登入時自動啟動";
+"When you log in, MakkuroScope opens in the last mode you used, window or menu bar." = "登入 Mac 後，MakkuroScope 會依上次使用的視窗或選單列模式啟動。";
+"Allow MakkuroScope in Login Items to open it at login." = "請在「登入項目」中允許 MakkuroScope 登入時自動開啟。";
+"Open Login Items…" = "打開「登入項目」設定⋯";
+"Open MakkuroScope.app to change this setting." = "請打開 MakkuroScope.app 以更改此設定。";
+"macOS could not find the MakkuroScope login item." = "macOS 找不到 MakkuroScope 的登入項目。";
+"macOS could not update the login item." = "macOS 無法更新登入項目。";

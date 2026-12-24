@@ -43,12 +43,12 @@ struct SampleTimestamp: View {
 
 struct CompanionStatus<Content: View>: View {
     let monitor: Monitor
-    let compact: Bool
     @ViewBuilder let content: (CompanionMood) -> Content
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
         let sample = monitor.snapshot
+        let visible = monitor.inspectorVisible
         let mood = CompanionMood.resolve(
             thermal: sample?.thermalState,
             testing: DriveTestModel.shared.running,
@@ -56,10 +56,11 @@ struct CompanionStatus<Content: View>: View {
             charging: sample?.power?.isCharging,
             battery: sample?.power?.batteryPercent,
             cpu: sample?.silicon.groups.first { $0.id == "cpu" }?.utilizationPercent,
-            inspecting: [.explorer, .devices, .ports, .cables, .cards, .sensors, .displays].contains(monitor.page),
-            diagnostic: [.diagnostics, .share].contains(monitor.page),
-            active: monitor.inspectorVisible && (compact || monitor.appActive),
-            dark: scheme == .dark
+            inspecting: visible && [.explorer, .devices, .ports, .cables, .cards, .sensors, .displays].contains(monitor.page),
+            diagnostic: visible && [.diagnostics, .share].contains(monitor.page),
+            active: visible && (monitor.appActive || NSApp.activationPolicy() == .accessory),
+            dark: scheme == .dark,
+            experimenting: ExplorerModel.shared.experimentRunning
         )
         content(mood)
     }

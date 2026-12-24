@@ -24,8 +24,16 @@ struct PetView: View {
     var body: some View {
         VStack(spacing: 0) {
             if let sprite = preferences.sprite {
-                PetAnimation(monitor: monitor, interaction: interaction, sprite: sprite, choice: preferences.selected)
-                    .frame(height: 110)
+                CompanionStatus(monitor: monitor) { mood in
+                    PetArtwork(sprite: sprite, mood: mood, interaction: interaction)
+                        .frame(width: 96, height: 104)
+                        .overlay(alignment: .bottomTrailing) {
+                            CompanionBadge(mood: mood, small: true).offset(x: 8)
+                        }
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel(preferences.displayName + " · " + tr(mood.caption))
+                }
+                .frame(height: 110)
             }
             if !preferences.pins.isEmpty {
                 VStack(spacing: 0) {
@@ -63,42 +71,19 @@ struct PetView: View {
     }
 }
 
-/// Sample changes update the pet's mood independently of the pinned readings.
-private struct PetAnimation: View {
-    let monitor: Monitor
-    let interaction: PetInteraction
+/// Only the floating panel provides pointer gestures. The underlying action
+/// always follows the same status, even when the desktop panel is disabled.
+struct PetArtwork: View {
     let sprite: PetPackage
-    let choice: PetSelection
-    @Environment(\.colorScheme) private var scheme
+    let mood: CompanionMood
+    var interaction: PetInteraction? = nil
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    private var mood: CompanionMood {
-        let sample = monitor.snapshot
-        return .resolve(thermal: sample?.thermalState, testing: DriveTestModel.shared.running,
-                        recording: monitor.flight.active != nil, charging: sample?.power?.isCharging,
-                        battery: sample?.power?.batteryPercent,
-                        cpu: sample?.silicon.groups.first { $0.id == "cpu" }?.utilizationPercent,
-                        inspecting: monitor.inspectorVisible && [.explorer, .devices, .ports, .cables, .cards, .sensors, .displays].contains(monitor.page),
-                        diagnostic: monitor.inspectorVisible && [.diagnostics, .share].contains(monitor.page),
-                        active: monitor.appActive, dark: scheme == .dark)
-    }
-
     var body: some View {
-        let state = mood
-        let motion = interaction.drag ?? interaction.reaction
-        let title = switch choice {
-        case .builtIn(let pet): tr(pet.title)
-        case .imported: sprite.name
-        }
-        PetSpriteView(sprite: sprite, motion: motion ?? PetMotion(mood: state),
-                      gaze: motion == nil && sprite.hasDirections && !reduceMotion ? interaction.gaze : nil,
+        let reaction = interaction?.drag ?? interaction?.reaction
+        PetSpriteView(sprite: sprite, motion: reaction ?? PetMotion(mood: mood),
+                      gaze: reaction == nil && sprite.hasDirections && !reduceMotion ? interaction?.gaze : nil,
                       still: reduceMotion)
-            .frame(width: 96, height: 104)
-            .overlay(alignment: .bottomTrailing) {
-                CompanionBadge(mood: state, small: true).offset(x: 8)
-            }
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(title + " · " + tr(state.caption))
     }
 }
 

@@ -31,6 +31,7 @@ struct PreferencesView: View {
                     switch monitor.settingsPane {
                     case .general:
                         languageSettings
+                        LoginItemSettings().settingsSurface()
                         SamplingSettings(monitor: monitor).settingsSurface()
                     case .appearance: appearanceSettings
                     case .pet: PetSettingsView(monitor: monitor, compact: compact)

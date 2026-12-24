@@ -2,6 +2,7 @@
 APP := dist/MakkuroScope.app
 CONTENTS := $(APP)/Contents
 CLI_RESOURCES := dist/MakkuroScope_Kotodama.bundle/Contents
+CODE_SIGN_IDENTITY ?= -
 
 .PHONY: app build
 app: build .build/AppIcon.icns
@@ -14,7 +15,7 @@ app: build .build/AppIcon.icns
 	cp LICENSE Resources/Mascot*.svg .build/AppIcon.icns $(CONTENTS)/Resources/
 	cp -R Sources/Kotodama/Pets $(CONTENTS)/Resources/
 	cp -R Sources/Kotodama/Resources/*.lproj $(CONTENTS)/Resources/
-	codesign --force --sign - $(APP)
+	codesign --force --sign "$(CODE_SIGN_IDENTITY)" $(APP)
 
 build:
 	swift build -c release

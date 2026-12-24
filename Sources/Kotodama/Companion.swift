@@ -20,24 +20,16 @@ public enum CompanionMood: String, CaseIterable, Sendable {
         }
     }
 
-    public var illustration: String {
-        switch self {
-        case .rest, .lowBattery, .hot: "MascotRest"
-        case .inspect, .driveTest, .diagnostic, .busy: "MascotInspect"
-        case .charging, .recording, .scout: "Mascot"
-        }
-    }
-
     /// The badge describes observed state only, never a diagnosis inferred from the quote.
     public static func resolve(thermal: String?, testing: Bool, recording: Bool,
                                charging: Bool?, battery: Int?, cpu: Double?, inspecting: Bool,
-                               diagnostic: Bool, active: Bool, dark: Bool) -> Self {
+                               diagnostic: Bool, active: Bool, dark: Bool, experimenting: Bool = false) -> Self {
         if thermal == "Critical" || thermal == "Serious" { return .hot }
         if testing { return .driveTest }
         if recording { return .recording }
         if let battery, battery <= 15, charging == false { return .lowBattery }
         if diagnostic { return .diagnostic }
-        if let cpu, cpu >= 80 { return .busy }
+        if experimenting || cpu.map({ $0 >= 80 }) == true { return .busy }
         if inspecting { return .inspect }
         if charging == true { return .charging }
         if !active || (dark && (cpu.map { $0 < 10 } == true)) { return .rest }

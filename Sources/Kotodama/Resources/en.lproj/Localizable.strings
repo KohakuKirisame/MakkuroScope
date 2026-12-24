@@ -6,7 +6,7 @@
 "Light" = "Light";
 "Dark" = "Dark";
 "System" = "System";
-"Meet Makkuro" = "Meet Makkuro";
+"Meet {0}" = "Meet {0}";
 "Another line" = "Another line";
 "Exploring" = "Exploring";
 "Inspecting" = "Inspecting";
@@ -16,7 +16,6 @@
 "Testing a drive" = "Testing a drive";
 "High thermal pressure" = "High thermal pressure";
 "Diagnostics active" = "Diagnostics active";
-"Makkuro changes pose with your Mac." = "Makkuro changes pose with your Mac.";
 "New quote" = "New quote";
 "Language and appearance" = "Language and appearance";
 "Settings" = "Settings";
@@ -1753,3 +1752,10 @@
 "This imported pet is missing or damaged. Import it again or choose another pet." = "This imported pet is missing or damaged. Import it again or choose another pet.";
 "This built-in pet could not be loaded. Choose another pet." = "This built-in pet could not be loaded. Choose another pet.";
 "Makkuro" = "Makkuro";
+"Open at login" = "Open at login";
+"When you log in, MakkuroScope opens in the last mode you used, window or menu bar." = "When you log in, MakkuroScope opens in the last mode you used, window or menu bar.";
+"Allow MakkuroScope in Login Items to open it at login." = "Allow MakkuroScope in Login Items to open it at login.";
+"Open Login Items…" = "Open Login Items…";
+"Open MakkuroScope.app to change this setting." = "Open MakkuroScope.app to change this setting.";
+"macOS could not find the MakkuroScope login item." = "macOS could not find the MakkuroScope login item.";
+"macOS could not update the login item." = "macOS could not update the login item.";
