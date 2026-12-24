@@ -108,6 +108,9 @@ public struct HistoryFrame: Codable, Sendable {
             return Device(id: node.id, name: node.name, portID: port, vendorID: device.vendorID, productID: device.productID)
         }
         var channelPorts: [String: String] = [:]
+        for port in snapshot.ports ?? [] {
+            for metric in port.trafficMetrics { channelPorts[metric.id] = port.id }
+        }
         for supply in snapshot.power?.portPower ?? [] {
             let code = supply.portID.replacingOccurrences(of: " ", with: "-")
             for direction in ["input", "output"] { channelPorts["power.port-\(code)-\(direction)"] = supply.portID }

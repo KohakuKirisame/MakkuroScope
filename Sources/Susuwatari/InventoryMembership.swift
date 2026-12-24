@@ -16,7 +16,7 @@ package struct InventoryMembership: Equatable {
 
     package static func current() -> Self? {
         var devices: [UInt64] = []
-        for name in ["IOUSBHostDevice", "IOBlockStorageDriver", "IOThunderboltSwitch"] {
+        for name in ["IOUSBHostDevice", "IOBlockStorageDriver", "IOThunderboltSwitch", "IOMedia", "IOEthernetInterface"] {
             guard let handles: [UInt64] = RegistryEntry.collect(name, { entry -> UInt64? in
                 var id: UInt64 = 0
                 return IORegistryEntryGetRegistryEntryID(entry.handle, &id) == KERN_SUCCESS ? id : nil

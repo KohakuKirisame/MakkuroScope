@@ -99,7 +99,7 @@ struct CLIFrame {
         add("state.power-source", "Power source", snapshot.power?.source?.rawValue)
         add("state.charging", "Charging", snapshot.power?.isCharging.map { $0 ? "Yes" : "No" })
         if let ports = snapshot.ports {
-            add("state.ports", "Built-in ports", ports.isEmpty ? "None reported" : "Available")
+            add("state.ports", "Ports and slots", ports.isEmpty ? "None reported" : "Available")
             for port in ports {
                 add("port.\(port.id).connection", port.id + " connection", port.statusLabel)
                 add("port.\(port.id).transport", port.id + " transport", port.transportLabel)
@@ -113,7 +113,7 @@ struct CLIFrame {
                 }
             }
         } else {
-            add("state.ports", "Built-in ports", nil)
+            add("state.ports", "Ports and slots", nil)
         }
         if options.processes {
             add("state.processes", "Process sampling", processes == nil ? nil : "Available")
@@ -273,6 +273,55 @@ struct CLIFrame {
         }
     }
 
+    private func portLines(_ ports: [Susuwatari.Port]?) -> [String] {
+        guard let ports else { return [cliText("Port data unavailable")] }
+        return ports.flatMap { port in
+            ["", "\(port.id) · \(shown(port.statusLabel)) · \(shown(port.transportLabel))"] +
+                port.detailSections.flatMap { hardwareLines($0) }
+        }
+    }
+
+    private var displayLines: [String] {
+        var lines = ["", cliText("Displays")]
+        for screen in snapshot.displays.screens ?? [] {
+            let title = screen.builtIn && screen.title == "Built-in display" ? cliText("Built-in display") : screen.title
+            lines += hardwareLines(screen.section, title: title + (screen.main ? cliText(" · Main") : ""))
+        }
+        for route in snapshot.displays.unassignedRoutes ?? [] {
+            lines += hardwareLines(HardwareSection(route.unmatchedTitle, route.fields))
+        }
+        if snapshot.displays.screens == nil { lines.append("  " + cliText("Display modes unavailable")) }
+        return lines
+    }
+
+    func inspect(_ group: CLIOptions.Inspection) throws -> String {
+        let ports = snapshot.ports?.filter { port in
+            switch group {
+            case .ports: true
+            case .cables: port.kind.acceptsCable && port.connected == true
+            case .cards: port.kind == .sdxc
+            case .displays: port.kind == .hdmi
+            }
+        }
+        let displayLinks = group == .cables ? snapshot.displays.hdmiCableSections : []
+        if options.json {
+            struct Result: Encodable {
+                let capturedAt: Date
+                let ports: [Susuwatari.Port]?
+                let displays: DisplayInventory?
+                let hdmiConnections: [HardwareSection]?
+            }
+            return try CLIJSON.encode(Result(capturedAt: snapshot.capturedAt, ports: ports,
+                displays: group == .displays ? snapshot.displays : nil,
+                hdmiConnections: group == .cables ? displayLinks : nil), pretty: true)
+        }
+        var lines = [header] + portLines(ports)
+        if group == .displays { lines += displayLines }
+        lines += displayLinks.flatMap { hardwareLines($0) }
+        if lines.count == 1 { lines.append(cliText(group == .cards ? "No SDXC reader reported" : "None reported")) }
+        return lines.map(CLITerminal.clean).joined(separator: "\n")
+    }
+
     var fullReport: String {
         func field(_ label: String, _ value: String?, indent: String = "") -> String {
             indent + shown(label) + ": " + shown(value ?? "Unavailable")
@@ -300,23 +349,10 @@ struct CLIFrame {
         }
         lines.append("  " + cliText("Use --list-metrics and --metrics ID,ID to inspect individual sensors; --json includes every reading."))
         lines += processLines(width: nil)
-        if let ports = snapshot.ports {
-            for port in ports {
-                lines += ["", "\(port.id) · \(shown(port.statusLabel)) · \(shown(port.transportLabel))"]
-                lines += port.detailSections.flatMap { hardwareLines($0) }
-            }
-        } else { lines.append(cliText("Built-in port data unavailable")) }
+        lines += portLines(snapshot.ports)
         lines += ["", cliText("Power")]
         lines += snapshot.power.map { $0.detailSections.flatMap { hardwareLines($0) } } ?? ["  " + cliText("Unavailable")]
-        lines += ["", cliText("Displays")]
-        for screen in snapshot.displays.screens ?? [] {
-            let title = screen.builtIn && screen.title == "Built-in display" ? cliText("Built-in display") : screen.title
-            lines += hardwareLines(screen.section, title: title + (screen.main ? cliText(" · Main") : ""))
-        }
-        for route in snapshot.displays.unassignedRoutes ?? [] {
-            lines += hardwareLines(HardwareSection("Unmatched DisplayPort link", route.fields))
-        }
-        if snapshot.displays.screens == nil { lines.append("  " + cliText("Display modes unavailable")) }
+        lines += displayLines
         for device in snapshot.usbDevices ?? [] {
             lines.append("USB · VID \(device.vendorHex ?? "—") · PID \(device.productHex ?? "—") · \(cliText("Class")) \(device.classHex ?? "—")")
         }

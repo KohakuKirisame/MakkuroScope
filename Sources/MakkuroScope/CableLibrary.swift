@@ -4,6 +4,7 @@ import SwiftUI
 import Homura
 import GriefSeed
 import Susuwatari
+import ScopeCore
 
 struct ProfileAssignment: View {
     let monitor: Monitor
@@ -43,6 +44,7 @@ struct ProfileAssignment: View {
 
 struct CableLibrary: View {
     let monitor: Monitor
+    let snapshot: Snapshot
     let compact: Bool
     @State private var selected: UUID?
     @State private var editName = ""
@@ -50,6 +52,27 @@ struct CableLibrary: View {
 
     var body: some View {
         let profiles = monitor.cables.profiles
+        let live = (snapshot.ports ?? []).filter { $0.connected == true && $0.kind.acceptsCable }
+        let hdmi = snapshot.displays.hdmiCableSections
+        if !live.isEmpty || !hdmi.isEmpty {
+            Text(tr("Live connections")).font(.headline)
+            ForEach(live) { port in
+                VStack(alignment: .leading, spacing: 8) {
+                    PortShortcut(monitor: monitor, port: port, displays: snapshot.displays)
+                    if let ethernet = port.ethernet {
+                        ReadingSections(items: ethernet.cableSections, compact: compact)
+                        if let uplink = port.usbUplink { Readings(section: uplink.section, compact: compact) }
+                    }
+                    if port.kind.usesAccessoryManager, let declaration = port.detailSections.first(where: { $0.title == "Cable declaration / E-marker" }) {
+                        DisclosureGroup(tr("Cable declaration / E-marker")) {
+                            Readings(section: declaration, compact: compact)
+                        }
+                    }
+                }
+            }
+            ReadingSections(items: hdmi, compact: compact)
+            Divider()
+        }
         if let issue = monitor.archiveIssue { Text(translated(issue)).foregroundStyle(.orange) }
         if profiles.isEmpty {
             ContentUnavailableView(tr("No saved cables"), systemImage: "bookmark",
@@ -72,7 +95,8 @@ struct CableLibrary: View {
                             Image(systemName: "chevron.right").font(.caption)
                         }
                         let best = bestRates(profile)
-                        Text(best.isEmpty ? tr("No negotiated rates recorded") : best)
+                        let mode = profile.latest?.capabilities.first { $0.label == "Observed display mode" }?.value
+                        Text(best.isEmpty ? mode ?? tr("No negotiated rates recorded") : best)
                             .font(.callout).foregroundStyle(.secondary)
                     }
                     .padding(12)

@@ -54,6 +54,30 @@ public struct Metric: Identifiable, Encodable, Sendable {
     ]
 }
 
+extension Susuwatari.Port {
+    /// Keep metric selectors available while the slot is empty or the link is down.
+    public var trafficMetrics: [Metric] {
+        let prefix = "\(kind.rawValue.lowercased()).\(number)."
+        switch kind {
+        case .sdxc:
+            var read, write: Double?
+            if case .storage(let input, let output) = traffic { read = input; write = output }
+            return [.init(id: prefix + "read", name: id + " · Card read", shortName: "SD\(number) R",
+                          unit: .throughput, value: read, section: "Storage"),
+                    .init(id: prefix + "write", name: id + " · Card write", shortName: "SD\(number) W",
+                          unit: .throughput, value: write, section: "Storage")]
+        case .ethernet:
+            var received, sent: Double?
+            if case .network(let input, let output) = traffic { received = input; sent = output }
+            return [.init(id: prefix + "in", name: id + " · Received", shortName: "Eth\(number) ↓",
+                          unit: .throughput, value: received, section: "Network"),
+                    .init(id: prefix + "out", name: id + " · Sent", shortName: "Eth\(number) ↑",
+                          unit: .throughput, value: sent, section: "Network")]
+        default: return []
+        }
+    }
+}
+
 extension Snapshot {
     public var metrics: [Metric] {
         var items: [Metric] = []
@@ -80,6 +104,7 @@ extension Snapshot {
         add("Storage", "disk.write", "Disk write", "Write", .throughput, system.diskWriteBps)
         add("Network", "network.in", "Network received", "↓", .throughput, system.receivedBps)
         add("Network", "network.out", "Network sent", "↑", .throughput, system.sentBps)
+        items += (ports ?? []).flatMap(\.trafficMetrics)
         add("Power", "battery", "Battery level", "Bat", .percent, power?.batteryPercent.map { Double($0) })
         for channel in power?.channels ?? [] {
             add("Power", "power." + channel.id.replacingOccurrences(of: " ", with: "-"), channel.title,

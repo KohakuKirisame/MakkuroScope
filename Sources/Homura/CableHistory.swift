@@ -30,15 +30,15 @@ public struct ConnectionRecord: Identifiable, Codable, Sendable {
         }.joined(separator: " · ")
     }
 
-    init(port: Susuwatari.Port, time: Date) {
+    init(port: Susuwatari.Port, time: Date, displays: DisplayInventory?) {
         id = UUID()
         portID = port.id
         started = time
         lastSeen = time
-        update(port: port, previous: nil, time: time)
+        update(port: port, previous: nil, time: time, displays: displays)
     }
 
-    mutating func update(port: Susuwatari.Port, previous: Susuwatari.Port?, time: Date) {
+    mutating func update(port: Susuwatari.Port, previous: Susuwatari.Port?, time: Date, displays: DisplayInventory?) {
         lastSeen = time
         if let previous {
             func add(_ name: String, _ old: UInt64?, _ new: UInt64?) {
@@ -56,6 +56,17 @@ public struct ConnectionRecord: Identifiable, Codable, Sendable {
         }
         guard port.connected == true else { return }
         if let cable = port.cable { capabilities = cable.fields.filter { $0.value != nil } }
+        // Keep only observed operating modes. No monitor, adapter or network identifiers.
+        if let wired = port.ethernet, let medium = wired.activeMedia {
+            capabilities = [HardwareField("Active Ethernet mode", medium)]
+        }
+        if port.kind == .hdmi, let panels = displays?.screens?.filter({ $0.route?.port == port.id }),
+           panels.count == 1, let panel = panels.first, let mode = panel.mode {
+            capabilities = [HardwareField("Observed display mode", mode.label)]
+            if let hdr = panel.hdrEnabled {
+                capabilities.append(HardwareField("HDR output mode", hdr ? "Enabled" : "Disabled"))
+            }
+        }
         for link in port.links where link.active == true {
             guard let rate = link.negotiatedGbps, rate.isFinite, rate > 0 else { continue }
             maxima[link.protocolName] = max(rate, maxima[link.protocolName] ?? rate)
@@ -94,7 +105,8 @@ public struct CableHistory: Sendable {
         return Stability(failureCounts: records.compactMap(\.failures))
     }
 
-    public mutating func observe(_ ports: [Susuwatari.Port], at time: Date) {
+    public mutating func observe(_ inventory: [Susuwatari.Port], at time: Date, displays: DisplayInventory? = nil) {
+        let ports = inventory.filter { $0.kind.acceptsCable }
         let identifiers = Dictionary(grouping: ports.filter { $0.connected == true }
             .compactMap { $0.cable?.profileKey }, by: { $0 })
         let visible = Set(ports.map(\.id))
@@ -112,7 +124,7 @@ public struct CableHistory: Sendable {
                     prior.cable?.profileKey != key
                 )
                 if continuous && !replaced {
-                    record.update(port: port, previous: prior, time: time)
+                    record.update(port: port, previous: prior, time: time, displays: displays)
                     current[id] = record
                     saveCurrent(id)
                 }
@@ -125,7 +137,7 @@ public struct CableHistory: Sendable {
                    (0...5).contains(time.timeIntervalSince(disconnected)) {
                     quickReconnects[id, default: 0] += 1
                 }
-                current[id] = ConnectionRecord(port: port, time: time)
+                current[id] = ConnectionRecord(port: port, time: time, displays: displays)
             }
             last[id] = port
             if unique, let key, assignments[id] == nil {
@@ -157,8 +169,10 @@ public struct CableHistory: Sendable {
     }
 
     public func availableProfiles(for portID: String) -> [CableProfile] {
-        profiles.filter { profile in
-            profile.identity == nil && !assignments.values.contains(profile.id)
+        guard let kind = last[portID]?.kind else { return [] }
+        return profiles.filter { profile in
+            profile.identity == nil && !assignments.values.contains(profile.id) &&
+                profile.latest?.portID.hasPrefix(kind.rawValue + " ") == true
         }
     }
 
@@ -183,6 +197,7 @@ public struct CableHistory: Sendable {
     }
 
     public mutating func setResistance(_ value: Double?, for id: String) {
+        guard last[id]?.kind.usesAccessoryManager == true else { return }
         current[id]?.resistanceMilliohms = value
         saveCurrent(id)
     }

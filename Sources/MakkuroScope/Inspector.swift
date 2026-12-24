@@ -11,6 +11,7 @@ enum InspectorPage: String, CaseIterable, Identifiable {
     case sensors = "Sensors"
     case ports = "Ports"
     case cables = "Cables"
+    case cards = "SD cards"
     case power = "Power"
     case displays = "Displays"
     case devices = "Devices"
@@ -50,6 +51,7 @@ enum InspectorPage: String, CaseIterable, Identifiable {
         case .settings: "gearshape"
         case .ports: "cable.connector"
         case .cables: "cable.connector.horizontal"
+        case .cards: "sdcard"
         case .power: "bolt"
         case .displays: "display"
         case .devices: "point.3.connected.trianglepath.dotted"
@@ -104,21 +106,34 @@ struct ReadingSections: View {
 
 struct PortInspector: View {
     let monitor: Monitor
-    let ports: [Susuwatari.Port]
+    let snapshot: Snapshot
     let compact: Bool
     @State private var testPresented = false
     @State private var measuredConnection: UUID?
 
     var body: some View {
+        let ports = snapshot.ports ?? []
         if let port = ports.first(where: { $0.id == monitor.portID }) ?? ports.first {
-            Picker(tr("Connector"), selection: Binding(get: { port.id }, set: { monitor.portID = $0 })) {
-                ForEach(ports) { Text($0.id).tag($0.id) }
+            HStack {
+                Picker(tr("Connector"), selection: Binding(get: { port.id }, set: { monitor.portID = $0 })) {
+                    ForEach(ports) { item in
+                        Label(item.id, systemImage: item.kind.inspectorSymbol).tag(item.id)
+                    }
+                }
+                .labelsHidden()
+                .pickerStyle(.menu)
+                .fixedSize()
+                Spacer()
+                if port.kind == .sdxc {
+                    Button(tr("SD cards")) { monitor.portID = port.id; monitor.page = .cards }
+                } else if port.kind == .hdmi || snapshot.displays.screens?.contains(where: { $0.route?.port == port.id }) == true {
+                    Button(tr("Displays")) { monitor.page = .displays }
+                } else if let id = port.usbUplink?.connector, ports.contains(where: { $0.id == id }) {
+                    Button(id) { monitor.portID = id }
+                }
             }
-            .labelsHidden()
-            .pickerStyle(.menu)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            if let issue = monitor.archiveIssue { Text(translated(issue)).foregroundStyle(.orange) }
-            if port.connected == true {
+            if port.kind.acceptsCable, let issue = monitor.archiveIssue { Text(translated(issue)).foregroundStyle(.orange) }
+            if port.connected == true && port.kind.acceptsCable {
                 ProfileAssignment(monitor: monitor, portID: port.id)
                     .id(monitor.cables.current[port.id]?.id)
             }
@@ -126,15 +141,15 @@ struct PortInspector: View {
                 Label(translated(message), systemImage: "exclamationmark.triangle")
                     .foregroundStyle(.orange)
             }
-            if port.connected == true {
+            if port.connected == true && port.kind.usesAccessoryManager {
                 let info = [port.cable?.productType.map { translated($0) },
                             port.cable?.ratedPowerWatts.map { String(format: tr("%g W declared"), $0) },
                             port.connection?.powerRole.map { translated($0) },
                             port.connection?.orientation.map { translated($0) }].compactMap { $0 }
                 Text(info.joined(separator: " · ")).font(.headline)
             }
-            stability(port)
-            if port.connected == true {
+            if port.kind.usesAccessoryManager { stability(port) }
+            if port.connected == true && port.kind.usesAccessoryManager {
                 if port.cable == nil {
                     Text(tr("No cable declaration reported. Active links show demonstrated signaling rates."))
                         .font(.callout).foregroundStyle(.secondary)
@@ -150,7 +165,18 @@ struct PortInspector: View {
                         }
                 }
             }
-            ReadingSections(items: port.detailSections.filter { $0.title != "Diagnostics" }, compact: compact)
+            if port.connected == true && !port.trafficMetrics.isEmpty {
+                MetricTiles(monitor: monitor, ids: port.trafficMetrics.map(\.id), compact: compact)
+            }
+            ReadingSections(items: port.detailSections.filter { !["Diagnostics", "Measured traffic"].contains($0.title) }, compact: compact)
+            ForEach((snapshot.displays.screens ?? []).indices, id: \.self) { index in
+                if let display = snapshot.displays.screens?[index], display.route?.port == port.id {
+                    Readings(section: display.section, compact: compact)
+                }
+            }
+            ForEach((snapshot.ports ?? []).filter { $0.usbUplink?.connector == port.id }) { adapter in
+                PortShortcut(monitor: monitor, port: adapter, displays: snapshot.displays)
+            }
         } else {
             ContentUnavailableView(tr("Port data unavailable"), systemImage: "cable.connector")
         }

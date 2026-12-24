@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import Foundation
+import Susuwatari
 
 public struct USBTopologyNode: Encodable, Sendable, Identifiable {
     public enum Kind: String, Encodable, Sendable { case controller, port, hub, dock, adapter, device }
@@ -53,6 +54,8 @@ public struct USBTopologyFinding: Encodable, Sendable, Identifiable {
 
 public struct USBTopology: Encodable, Sendable {
     var driverRoutes: [UInt64: String] = [:]
+    // Ephemeral join keys, excluded from every exported tree.
+    var deviceRoutes: [UInt64: String] = [:]
     var baseline: [UInt64: DiskCounters] = [:]
     public internal(set) var storageTraffic: [String: [StorageTraffic]] = [:]
     public let nodes: [USBTopologyNode]
@@ -70,6 +73,14 @@ public struct USBTopology: Encodable, Sendable {
         try values.encode(storageTraffic, forKey: .storageTraffic)
     }
     public var flattenedNodes: [USBTopologyNode] { nodes.flatMap(\.allNodes) }
+    package func uplink(for deviceEntryID: UInt64, ethernetGbps: Double?) -> USBUplink? {
+        guard let route = deviceRoutes[deviceEntryID] else { return nil }
+        let path = flattenedNodes.filter { $0.device != nil && ($0.id == route || route.hasPrefix($0.id + "/")) }
+        guard let adapter = path.first(where: { $0.id == route }) else { return nil }
+        return USBUplink(connector: adapter.physicalPort.map { "USB-C \($0)" },
+                         adapterMbps: adapter.speedMbps, lowestReportedMbps: path.compactMap(\.speedMbps).min(),
+                         ethernetGbps: ethernetGbps)
+    }
     public var idlePortCount: Int { flattenedNodes.filter { $0.kind == .port && $0.children.isEmpty }.count }
     public var findings: [USBTopologyFinding] {
         var result: [USBTopologyFinding] = []

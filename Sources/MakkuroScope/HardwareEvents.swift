@@ -36,7 +36,8 @@ final class HardwareEvents {
             service = source
             IONotificationPortSetDispatchQueue(source, .main)
             for name in ["IOUSBHostDevice", "IOBlockStorageDriver", "AppleUSBHostController", "IOThunderboltSwitch",
-                         "IOPortTransportStateDisplayPort", "IOPortTransportComponentCCUSBPDSOPp"] {
+                         "IOPortTransportStateDisplayPort", "IOPortTransportComponentCCUSBPDSOPp",
+                         "AppleHDMIPortController", "AppleSDXCSlot", "IOMedia", "IOEthernetInterface"] {
                 for event in [kIOFirstMatchNotification, kIOTerminatedNotification] {
                     guard let match = IOServiceMatching(name) else { continue }
                     var iterator: io_iterator_t = IO_OBJECT_NULL

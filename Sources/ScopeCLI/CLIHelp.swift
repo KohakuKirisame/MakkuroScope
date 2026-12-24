@@ -42,6 +42,7 @@ enum CLIHelp {
         lines.append("")
         note("Monitoring options:")
         option("--json", "Full snapshot JSON; streaming modes use NDJSON.")
+        option("--inspect GROUP", "Inspect ports, cables, cards, or displays. Add --json for structured output.")
         option("--topology [text|json|svg]", "Export the USB tree (text by default).")
         option("--dashboard", "Redraw to fit a terminal; pipe output is plain text.")
         option("--live", "Print every sampled frame.")

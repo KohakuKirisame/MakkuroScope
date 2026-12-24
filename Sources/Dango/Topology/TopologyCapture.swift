@@ -7,6 +7,7 @@ extension USBTopology {
     public static func capture() -> USBTopology? {
         var failed = false
         var drivers: [UInt64: String] = [:]
+        var devices: [UInt64: String] = [:]
         guard let roots = RegistryEntry.collect("AppleUSBHostController", { entry -> USBTopologyNode? in
             var buffer = [CChar](repeating: 0, count: 512)
             let location: UInt32? = entry.integer("locationID")
@@ -16,7 +17,8 @@ extension USBTopology {
             let identity = location.map { "locationID-" + String($0, radix: 16) }
                 ?? (!address.isEmpty ? "service-address-" + address : topologyEntryIdentity(entry.handle))
             let route = className + "/" + identity
-            let children = topologyChildren(entry.handle, route: route, inheritedPort: nil, depth: 0, failed: &failed, drivers: &drivers)
+            let children = topologyChildren(entry.handle, route: route, inheritedPort: nil, depth: 0, failed: &failed,
+                                            drivers: &drivers, devices: &devices)
             return USBTopologyNode(id: route, name: className, kind: .controller, registryClass: className, children: children)
         }), !failed else { return nil }
         // Group the two companion bus paths of each physical connector ahead of internal buses.
@@ -27,6 +29,7 @@ extension USBTopology {
         }
         var topology = USBTopology(nodes: sorted)
         topology.driverRoutes = drivers
+        topology.deviceRoutes = devices
         let ids = topology.flattenedNodes.map(\.id)
         guard Set(ids).count == ids.count else { return nil }
         return topology.samplingTraffic()
@@ -57,7 +60,8 @@ private func topologyPhysicalPort(_ entry: io_registry_entry_t) -> Int? {
     guard pair.count == 2, pair[0] == "Port-USB-C", let port = Int(pair[1], radix: 16), port > 0 else { return nil }
     return port
 }
-private func topologyChildren(_ entry: io_registry_entry_t, route: String, inheritedPort: Int?, depth: Int, failed: inout Bool, drivers: inout [UInt64: String]) -> [USBTopologyNode] {
+private func topologyChildren(_ entry: io_registry_entry_t, route: String, inheritedPort: Int?, depth: Int,
+                              failed: inout Bool, drivers: inout [UInt64: String], devices: inout [UInt64: String]) -> [USBTopologyNode] {
     guard depth < 64 else { failed = true; return [] }
     var iterator: io_iterator_t = 0
     guard IORegistryEntryGetChildIterator(entry, kIOServicePlane, &iterator) == KERN_SUCCESS else { failed = true; return [] }
@@ -81,7 +85,12 @@ private func topologyChildren(_ entry: io_registry_entry_t, route: String, inher
         let deviceIdentity = location.map { "locationID-" + String(UInt32(truncatingIfNeeded: $0), radix: 16) } ?? topologyEntryIdentity(child)
         let component = registryClass + "-" + (isPort ? portIdentity : deviceIdentity)
         let childRoute = (isDevice || isPort) ? route + "/" + component : route
-        let descendants = topologyChildren(child, route: childRoute, inheritedPort: physicalPort, depth: depth + 1, failed: &failed, drivers: &drivers)
+        if isDevice {
+            var id: UInt64 = 0
+            if IORegistryEntryGetRegistryEntryID(child, &id) == KERN_SUCCESS { devices[id] = childRoute }
+        }
+        let descendants = topologyChildren(child, route: childRoute, inheritedPort: physicalPort, depth: depth + 1,
+                                           failed: &failed, drivers: &drivers, devices: &devices)
         guard isDevice || isPort else { results += descendants; continue }
         let device = isDevice ? USBDevice(vendorID: topologyInteger(child, "idVendor").flatMap(UInt16.init(exactly:)), productID: topologyInteger(child, "idProduct").flatMap(UInt16.init(exactly:)), deviceClass: topologyInteger(child, "bDeviceClass").flatMap(UInt8.init(exactly:))) : nil
         let product = topologyString(child, "USB Product Name")

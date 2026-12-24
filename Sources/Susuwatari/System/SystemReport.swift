@@ -37,6 +37,29 @@ public final class SystemSampler {
         networkBaseline.reset()
     }
 
+    /// Require continuity across both inventories. A reader can keep the same
+    /// block driver when the card changes, and an enN unit can be reassigned.
+    package func matchingTraffic(_ ports: [Port], previous: [Port]) -> [Port] {
+        ports.map { current in
+            guard current.kind == .sdxc || current.kind == .ethernet,
+                  current.connected == true,
+                  let prior = previous.first(where: { $0.id == current.id }), prior.connected == true,
+                  prior.sessionKey == current.sessionKey, prior.connectionCount == current.connectionCount else { return current }
+            var port = current
+            if let id = port.sdCard?.storageDriverID, prior.sdCard?.storageDriverID == id,
+               port.sessionKey != nil, let rate = diskBaseline.deviceRates[id] {
+                port.traffic = .storage(readBytesPerSecond: rate.first, writtenBytesPerSecond: rate.second)
+            }
+            if let name = port.ethernet?.interfaceName, prior.ethernet?.interfaceName == name {
+                let matches = networkBaseline.deviceRates.filter { $0.key.name == name }
+                if matches.count == 1, let rate = matches.first?.value {
+                    port.traffic = .network(receivedBytesPerSecond: rate.first, sentBytesPerSecond: rate.second)
+                }
+            }
+            return port
+        }
+    }
+
     public func sample() -> SystemReport {
         let memory = SystemMemoryReader.read()
         let swap = SystemMemoryReader.swap()

@@ -40,6 +40,10 @@ func run(_ options: CLIOptions) async throws {
         let started = ContinuousClock.now
         let snapshot = await sampler.capture(includeProcesses: options.processes)
         let frame = try CLIFrame(snapshot: snapshot, options: options, knownMetrics: knownMetrics)
+        if let inspection = options.inspection {
+            try writeOutput(frame.inspect(inspection) + "\n")
+            return
+        }
         if options.metricIDs != nil {
             for metric in frame.metrics { knownMetrics[metric.id] = metric.unavailable }
         }

@@ -48,7 +48,7 @@ public struct DiagnosticObservation: Sendable {
             return DiagnosticPortReading(id: port.id, connected: port.connected,
                 sessionID: port.sessionKey, protocols: port.activeTransports,
                 links: port.links.map { .init(name: $0.protocolName, active: $0.active,
-                    transmitGbps: $0.negotiatedGbps, receiveGbps: $0.receiveGbps) }, counters: counters)
+                    transmitGbps: $0.negotiatedGbps, receiveGbps: $0.receiveGbps) }, counters: counters, kind: port.kind)
         }, devices: snapshot.topology?.flattenedNodes.filter { $0.device != nil }.map { node in
             DiagnosticDeviceReading(id: node.id, name: node.name,
                 portID: node.physicalPort.map { "USB-C \($0)" },
@@ -88,6 +88,7 @@ public struct DiagnosticObservation: Sendable {
 
 public struct DiagnosticPortReading: Sendable {
     public let id: String
+    public let kind: Susuwatari.Port.Kind?
     public let connected: Bool?
     /// Local continuity token, deliberately absent from event output.
     public let sessionID: String?
@@ -97,7 +98,8 @@ public struct DiagnosticPortReading: Sendable {
     public let counters: [String: UInt64]
 
     public init(id: String, connected: Bool?, sessionID: String? = nil, protocols: [String]? = nil,
-                links: [DiagnosticLinkReading] = [], counters: [String: UInt64] = [:]) {
+                links: [DiagnosticLinkReading] = [], counters: [String: UInt64] = [:], kind: Susuwatari.Port.Kind? = nil) {
+        self.kind = kind
         self.id = id; self.connected = connected; self.sessionID = sessionID
         self.protocols = protocols; self.links = links; self.counters = counters
     }

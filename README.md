@@ -2,7 +2,7 @@
 
 # MakkuroScope
 
-**A native macOS system monitor and USB-C inspector.** Track Apple Silicon performance, find resource-heavy processes and see what your ports and cables negotiated. Record intermittent issues, review the events around a disconnect and export a report. MakkuroScope runs locally in a window, the menu bar and Terminal.
+**A native macOS system monitor and hardware inspector.** Track Apple Silicon performance, find resource-heavy processes and see what your ports and cables negotiated. Record intermittent issues, review the events around a disconnect and export a report. MakkuroScope runs locally in a window, the menu bar and Terminal.
 
 ## Explore your hardware
 
@@ -10,8 +10,10 @@
 - **Processes** — filter by name or PID, then sort by CPU load, memory footprint, GPU time, CPU power or cumulative CPU energy.
 - **Sensors** — browse AppleSMC temperature, voltage, power and fan speed readings. Search by key or filter by sensor type. Fan monitoring is read-only.
 - **Ports and cables** — inspect USB-C and MagSafe, USB4, Thunderbolt and DisplayPort links, lane counts, E-marker declarations, and controller faults. Name cables, compare observed sessions and inspect the counters behind each stability score.
+- **Wired Ethernet** — compare supported modes up to 10GbE and beyond with the active link speed, duplex, MTU and measured traffic. For a USB network adapter, check the upstream USB path for a slower link. The negotiated mode can identify the medium but cannot certify a cable category.
+- **SD cards** — inspect the built-in SDXC reader even when empty. With a card inserted, check its type, speed class, UHS-II capability and active mode, capacity, file systems, write protection and live read/write rates.
 - **Power** — view advertised USB-PD options, the selected contract, battery health, charging limits and available live meters. Charts show peaks, time-weighted averages and accumulated energy across observed intervals.
-- **Displays** — check pixel and logical resolutions, refresh rates, available modes, HDR, compression and display paths.
+- **Displays** — follow built-in HDMI and adapter paths to the screen. Check hot-plug state, resolution, refresh rate, HDR and compression. Where available, the display's EDID supplies TMDS and FRL limits. Internal DisplayPort bridge rates describe the Mac's side of the connection. HDMI cable ratings stay unknown.
 - **Devices** — explore the USB tree, search by name or ID, label routes, inspect descriptors and export SVG or JSON. USB storage read/write rates and latency are shown separately from predicted bandwidth and power budget constraints.
 - **Interfaces** — inspect named hardware properties and counters, compare captures across Mac models and macOS builds, and maintain a local compatibility matrix with evidence and verification status.
 
@@ -68,6 +70,10 @@ The app excludes serial numbers, hardware UUIDs, paths, network identifiers, pro
 ```sh
 dist/makkuro
 dist/makkuro --json > snapshot.json
+dist/makkuro --inspect ports
+dist/makkuro --inspect cables
+dist/makkuro --inspect cards --json
+dist/makkuro --inspect displays
 dist/makkuro --dashboard --processes --sort memory --limit 8
 dist/makkuro --language zh-Hans --live --metrics cpu,memory --count 3
 dist/makkuro --list-metrics
@@ -83,6 +89,8 @@ dist/makkuro compatibility --format csv > compatibility.csv
 ```
 
 The CLI defaults to English independently of the app. Use `--language` with `en`, `zh-Hans`, `zh-Hant`, `fr`, `de`, `ja` or `es` for terminal messages. Keep `MakkuroScope_Kotodama.bundle` beside the standalone executable. Metric IDs, structured output and exported reports retain their original format.
+
+`--inspect cables` selects active connections. Use `--inspect ports` to include empty slots and inactive links. Ethernet numbers use the macOS interface unit plus one and can change when adapters are replaced. Look up per-port metrics such as `sdxc.1.read` and `ethernet.1.in` with `--list-metrics`. Pin them in **Customize** or pass them to `--live --metrics`.
 
 `--live` prints each frame. `--watch` prints the initial state and changes at display precision. Both support newline-delimited JSON. `--count` counts observations, including unchanged ones. The first rate calculation needs two readings.
 

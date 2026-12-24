@@ -27,7 +27,7 @@ struct Dashboard: View {
             charging: sample?.power?.isCharging,
             battery: sample?.power?.batteryPercent,
             cpu: sample?.silicon.groups.first { $0.id == "cpu" }?.utilizationPercent,
-            inspecting: [.explorer, .devices, .ports, .cables, .sensors, .displays].contains(monitor.page),
+            inspecting: [.explorer, .devices, .ports, .cables, .cards, .sensors, .displays].contains(monitor.page),
             diagnostic: [.diagnostics, .share].contains(monitor.page),
             active: monitor.inspectorVisible && (compact || monitor.appActive),
             dark: scheme == .dark
@@ -37,6 +37,10 @@ struct Dashboard: View {
     private func drawLine() {
         let settings = Presentation.shared
         lineID = settings.lineDeck.draw(from: settings.labels.catalog.lines)
+    }
+
+    private var hasCardReader: Bool {
+        monitor.page == .cards || monitor.snapshot?.ports?.contains { $0.kind == .sdxc } == true
     }
 
     var body: some View {
@@ -98,7 +102,8 @@ struct Dashboard: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 2) {
                     navigation(tr("Monitor"), [.overview, .performance, .processes, .sensors, .power])
-                    navigation(tr("Connections"), [.ports, .cables, .displays, .devices])
+                    navigation(tr("Connections"), hasCardReader ? [.ports, .cables, .cards, .displays, .devices]
+                                                               : [.ports, .cables, .displays, .devices])
                     navigation(tr("Tools"), [.history, .diagnostics, .speedTest, .explorer])
                     navigation(tr("Sharing"), [.share, .statistics, .community])
                 }
@@ -174,16 +179,17 @@ struct Dashboard: View {
                     case .performance:
                         PerformanceInspector(monitor: monitor, snapshot: s, compact: compact)
                     case .ports:
-                        PortInspector(monitor: monitor, ports: s.ports ?? [], compact: compact)
+                        PortInspector(monitor: monitor, snapshot: s, compact: compact)
                     case .cables:
-                        CableLibrary(monitor: monitor, compact: compact)
+                        CableLibrary(monitor: monitor, snapshot: s, compact: compact)
+                    case .cards:
+                        CardInspector(monitor: monitor, ports: s.ports ?? [], compact: compact)
                     case .power:
                         if let power = s.power {
                             PowerInspector(monitor: monitor, power: power, compact: compact)
                         } else { Text(tr("Power data unavailable")) }
                     case .displays:
-                        if s.displays.screens == nil { Text(tr("Display modes unavailable")) }
-                        ReadingSections(items: s.displays.sections, compact: compact)
+                        DisplayInspector(monitor: monitor, snapshot: s, compact: compact)
                     case .devices:
                         if let topology = s.topology {
                             Text(tr("{0} idle bus ports · {1} theoretical risks", topology.idlePortCount, topology.findings.count))
@@ -204,7 +210,7 @@ struct Dashboard: View {
             if compact {
                 logo
                 Menu {
-                    ForEach(InspectorPage.allCases) { page in
+                    ForEach(InspectorPage.allCases.filter { $0 != .cards || hasCardReader }) { page in
                         Button { monitor.page = page } label: { Label(page.sidebarTitle, systemImage: page.symbol) }
                     }
                 } label: { Text(monitor.page.sidebarTitle).lineLimit(1) }
@@ -276,13 +282,13 @@ struct Dashboard: View {
 
     private func ports(_ snapshot: Snapshot) -> some View {
         VStack(alignment: .leading, spacing: 10) {
-            heading(tr("Built-in ports"), source: "IOAccessoryManager")
+            heading(tr("Ports and slots"), source: "IOKit")
             if let ports = snapshot.ports {
                 if !compact {
                     HStack {
                         Text(tr("Port")).frame(width: 115, alignment: .leading)
                         Text(tr("Status")).frame(width: 125, alignment: .leading)
-                        Text(tr("Active transports"))
+                        Text(tr("Connection details"))
                         Spacer()
                         counters(tr("Connections"), tr("Overcurrent"))
                     }
@@ -291,13 +297,16 @@ struct Dashboard: View {
                 ForEach(ports) { port in
                     Divider()
                     HStack {
-                        Button(port.id) {
+                        Button {
                             monitor.portID = port.id
                             monitor.page = .ports
+                        } label: {
+                            Label(port.id, systemImage: port.kind.inspectorSymbol)
+                                .lineLimit(1).minimumScaleFactor(0.8)
                         }
                         .buttonStyle(.link)
                         .fontWeight(.medium)
-                            .frame(width: compact ? 88 : 115, alignment: .leading)
+                            .frame(width: compact ? 93 : 115, alignment: .leading)
                         HStack(spacing: 5) {
                             Circle().fill(port.connected == true ? Palette.accent : Color.secondary.opacity(0.5))
                                 .frame(width: 7, height: 7)
@@ -305,7 +314,8 @@ struct Dashboard: View {
                         }
                         .frame(width: compact ? nil : 125, alignment: .leading)
                         if compact { Spacer() }
-                        Text(translated(port.transportLabel)).foregroundStyle(.secondary)
+                        Text(port.summary(in: snapshot.displays)).foregroundStyle(.secondary)
+                            .multilineTextAlignment(compact ? .trailing : .leading)
                         if !compact {
                             Spacer()
                             counters(port.connectionCount.map(String.init) ?? "—",
@@ -316,7 +326,7 @@ struct Dashboard: View {
                     .accessibilityElement(children: .combine)
                 }
             } else {
-                Text(tr("Built-in port data unavailable on this Mac.")).foregroundStyle(.secondary)
+                Text(tr("Port data unavailable")).foregroundStyle(.secondary)
             }
         }
     }

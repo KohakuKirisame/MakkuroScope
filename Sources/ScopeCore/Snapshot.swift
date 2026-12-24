@@ -26,12 +26,7 @@ public struct Snapshot: Encodable, Sendable {
     /// Power sampling does not repeatedly walk the USB tree or enumerate display modes.
     fileprivate static func assemble(at captured: Date, system: SystemReport, silicon: SiliconReport,
                                      sensors: [SensorReading]?, processes: [ProcessReading]?,
-                                     power: Power?, previous: Snapshot?) -> Self {
-        var roles: [String: String] = [:]
-        for supply in power?.portPower ?? [] where supply.connected == true {
-            roles[supply.portID] = supply.role
-        }
-        let ports = Susuwatari.Port.capture(powerRoles: roles)
+                                     power: Power?, ports: [Susuwatari.Port]?, previous: Snapshot?) -> Self {
         let topology: USBTopology?
         let displays: DisplayInventory
         if let previous, previous.ports?.map(PortSignature.init) == ports?.map(PortSignature.init) {
@@ -40,6 +35,12 @@ public struct Snapshot: Encodable, Sendable {
         } else {
             topology = USBTopology.capture()
             displays = DisplayInventory.capture()
+        }
+        let inspected = ports?.map { port in
+            guard let entry = port.ethernet?.usbDeviceEntryID else { return port }
+            var linked = port
+            linked.usbUplink = topology?.uplink(for: entry, ethernetGbps: port.ethernet?.negotiatedGbps)
+            return linked
         }
         let process = ProcessInfo.processInfo
         let version = process.operatingSystemVersion
@@ -59,7 +60,7 @@ public struct Snapshot: Encodable, Sendable {
             thermalState: thermal,
             system: system, silicon: silicon, sensors: sensors, processes: processes,
             power: power,
-            ports: ports,
+            ports: inspected,
             usbDevices: topology?.devices,
             displays: displays,
             topology: topology
@@ -92,6 +93,9 @@ private struct PortSignature: Equatable {
     let transports: [String]?
     let session: String?
     let rates: [Double?]
+    let displayRate: String?
+    let displayLanes: Int?
+    let sinks: Int?
     init(_ port: Susuwatari.Port) {
         id = port.id
         connected = port.connected
@@ -99,6 +103,9 @@ private struct PortSignature: Equatable {
         transports = port.activeTransports
         session = port.sessionKey
         rates = port.links.map(\.negotiatedGbps)
+        displayRate = port.hdmi?.bridge?.rate
+        displayLanes = port.hdmi?.bridge?.lanes
+        sinks = port.hdmi?.bridge?.sinks
     }
 }
 
@@ -136,9 +143,16 @@ public actor SnapshotSampler {
         let members = pollInventory ? InventoryMembership.current() : nil
         let needsInventory = inventory || (pollInventory && (members == nil || members != membership))
         membership = members
+        var roles: [String: String] = [:]
+        for supply in env.power?.portPower ?? [] where supply.connected == true {
+            roles[supply.portID] = supply.role
+        }
+        let ports = Susuwatari.Port.capture(powerRoles: roles, previous: needsInventory ? nil : previous?.ports).map {
+            system.matchingTraffic($0, previous: previous?.ports ?? [])
+        }
         let next = Snapshot.assemble(at: date, system: resources, silicon: chip, sensors: env.sensors,
                                      processes: processes?.sample(), power: env.power,
-                                     previous: needsInventory ? nil : previous)
+                                     ports: ports, previous: needsInventory ? nil : previous)
         previous = next
         return next
     }

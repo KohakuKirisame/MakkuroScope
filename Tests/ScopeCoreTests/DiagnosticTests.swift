@@ -233,3 +233,22 @@ private func diagnosticDevice(_ id: String = "controller/port/device", port: Str
     let decodedRules = try JSONDecoder().decode(AlertRules.self, from: JSONEncoder().encode(rules))
     #expect(decodedRules == rules)
 }
+
+@Test func diagnosticCardRemovalAndEthernetLinkLossGiveSpecificAdvice() throws {
+    var engine = DiagnosticEngine()
+    var rules = AlertRules()
+    rules.disconnectThreshold = 1
+    func sample(_ active: Bool, _ time: Double) -> DiagnosticObservation {
+        .init(time: diagnosticTime(time), ports: [
+            .init(id: "SDXC 1", connected: active, kind: .sdxc),
+            .init(id: "Ethernet 1", connected: active, kind: .ethernet)
+        ])
+    }
+    _ = engine.observe(sample(true, 0), rules: rules)
+    let change = engine.observe(sample(false, 2), rules: rules)
+    let sd = try #require(change.diagnoses.first { $0.portID == "SDXC 1" })
+    #expect(sd.advice.contains("Finder") && !sd.advice.contains("cable"))
+    let link = try #require(change.diagnoses.first { $0.portID == "Ethernet 1" })
+    #expect(link.advice.contains("switch port"))
+    #expect(change.events.contains { $0.title == "Ethernet 1 · Link down" })
+}

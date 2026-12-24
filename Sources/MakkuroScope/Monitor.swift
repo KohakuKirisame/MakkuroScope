@@ -98,7 +98,7 @@ final class Monitor {
     private func observe(_ reading: Snapshot) {
         let time = reading.capturedAt
         let prior = cables.current.mapValues(\.id)
-        cables.observe(reading.ports ?? [], at: time)
+        cables.observe(reading.ports ?? [], at: time, displays: reading.displays)
         if let id = resistance.portID, prior[id] != cables.current[id]?.id { resistance = ChargingPath() }
         resistance.observe(power: reading.power)
         if time.timeIntervalSince(lastSave) >= 30 || prior != cables.current.mapValues(\.id) {

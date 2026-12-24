@@ -17,6 +17,7 @@ public enum InterfaceExplorer {
     /// Only these hardware classes may be queried; arbitrary registry dumps are never taken.
     public static let allowedServices = ["IOAccessoryManager", "IOPortTransportStateCC", "IOPortTransportStateUSB2",
         "IOPortTransportStateUSB3", "IOPortTransportStateCIO", "IOPortTransportStateDisplayPort",
+        "AppleHDMIPortController", "AppleSDXCSlot", "IOPortTransportStateSD",
         "AppleSmartBattery", "IOBlockStorageDriver", "IOAccelerator", "IOUSBHostDevice"]
     public static let defaultProbes: [InterfaceProbe] = {
         let groups: [(String, [String])] = [
@@ -28,6 +29,11 @@ public enum InterfaceExplorer {
             ("IOPortTransportStateUSB3", ["Active", "LaneCount", "MaxLaneCount"]),
             ("IOPortTransportStateCIO", ["Active", "LaneCount", "MaxLaneCount", "Tunneled"]),
             ("IOPortTransportStateDisplayPort", ["Active", "LaneCount", "MaxLaneCount", "SinkCount"]),
+            ("AppleHDMIPortController", ["BuiltIn", "PortNumber", "ConnectionActive", "ConnectionCount",
+                "HDMI_HPD", "HDMI_HPD-Debounced", "ConnectionActiveDurationS"]),
+            ("AppleSDXCSlot", ["BuiltIn", "PortNumber", "ConnectionCount", "Card Present",
+                "Host Supports UHS-II", "Bus Voltage", "AuthorizationPending"]),
+            ("IOPortTransportStateSD", ["Active", "Speed Class", "Card Type", "TRM_TransportRestricted"]),
             ("AppleSmartBattery", ["Voltage", "Amperage", "InstantAmperage", "Temperature", "CycleCount",
                 "CurrentCapacity", "MaxCapacity", "DesignCapacity", "ExternalConnected", "IsCharging",
                 "FullyCharged", "PortControllerInfo"]),
@@ -91,6 +97,23 @@ public enum InterfaceExplorer {
                                     detail: inferredSensor ? "Sensor family and unit follow the SMC key convention. The physical location remains unverified." :
                                         "Unit and interpretation from the existing typed collector; availability is preserved.",
                                     source: source, observedAt: snapshot.capturedAt)]))
+        }
+        // The IOEthernetInterface class also backs Wi-Fi and virtual interfaces.
+        // Use the physical adapter selection from Susuwatari, without BSD names.
+        for port in snapshot.ports ?? [] {
+            guard let wired = port.ethernet else { continue }
+            let id = "ethernet.\(port.number)"
+            nodes.append(.init(id: id, service: "Ethernet", registryClass: "IOEthernetInterface",
+                               scope: "Physical Ethernet adapter"))
+            for (key, value, unit, meaning) in [
+                ("maximumGbps", wired.hostMaximumGbps, "Gb/s", "Highest supported rate"),
+                ("negotiatedGbps", wired.negotiatedGbps, "Gb/s", "Negotiated link speed"),
+                ("mtuBytes", wired.mtuBytes.map(Double.init), "B", "MTU (bytes)"),
+                ("usbAdapterMbps", port.usbUplink?.adapterMbps, "Mb/s", "Adapter USB link")
+            ] {
+                fields.append(.init(id: id + "." + key, nodeID: id, key: key, value: .numeric(value), unit: unit,
+                                    source: "Susuwatari · Ethernet", meaning: meaning))
+            }
         }
         if let topology = snapshot.topology {
             func visit(_ node: USBTopologyNode, position: String, parents: [String]) {
@@ -176,6 +199,12 @@ public enum InterfaceExplorer {
             "CycleCount": ("Battery cycle count", "count", "AppleSmartBattery cycle count."),
             "LaneCount": ("Active lane count", "count", "Transport driver lane count."),
             "MaxLaneCount": ("Maximum lane count", "count", "Transport driver reported maximum lane count."),
+            "HDMI_HPD": ("Hot-plug detect (HPD)", nil, "AppleHDMIPortController · HDMI_HPD"),
+            "HDMI_HPD-Debounced": ("Debounced HPD", nil, "AppleHDMIPortController · HDMI_HPD-Debounced"),
+            "ConnectionActiveDurationS": ("Connection duration", "s", "AppleHDMIPortController · ConnectionActiveDurationS"),
+            "Card Present": ("Card present", nil, "AppleSDXCSlot · Card Present"),
+            "Host Supports UHS-II": ("Reader supports UHS-II", nil, "AppleSDXCSlot · Host Supports UHS-II"),
+            "Bus Voltage": ("Bus voltage (reported)", "mV", "AppleSDXCSlot · Bus Voltage"),
             "ConnectionActive": ("Connection active", nil, "Driver-reported boolean connection state.")
         ]
         if service == "AppleSmartBattery", key == "Voltage" { return ("Battery voltage", "mV", "AppleSmartBattery Voltage is reported in millivolts.") }

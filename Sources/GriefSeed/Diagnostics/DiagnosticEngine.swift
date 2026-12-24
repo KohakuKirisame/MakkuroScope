@@ -62,7 +62,7 @@ public struct DiagnosticEngine: Sendable {
         recent += events
         // Bound memory even with malformed or unusually large input inventories.
         if recent.count > 4_096 { recent.removeFirst(recent.count - 4_096) }
-        let candidates = analyze(events, thermalState: observation.thermalState, limits: limits)
+        let candidates = analyze(events, observation: observation, limits: limits)
         return finish(events, candidates: candidates, rules: rules, limits: limits)
     }
 
@@ -105,8 +105,18 @@ public struct DiagnosticEngine: Sendable {
                 events.append(.init(time: current.time, kind: kind, title: title, detail: detail, portID: id, metricID: metric))
             }
             if let was = before.connected, let now = port.connected, was != now {
-                add(now ? "port.connected" : "port.disconnected", "\(id) \(now ? "connected" : "disconnected")",
-                    "The connector explicitly reported a \(now ? "connected" : "disconnected") state.")
+                let event = now ? "port.connected" : "port.disconnected"
+                switch port.kind {
+                case .sdxc:
+                    add(event, id + " · " + (now ? "Card inserted" : "Card removed"),
+                        "Card present: " + (now ? "Yes" : "No"))
+                case .ethernet:
+                    add(event, id + " · " + (now ? "Link up" : "Link down"),
+                        now ? "Ethernet link established." : "A cable can be plugged in without an active link.")
+                default:
+                    add(event, "\(id) \(now ? "connected" : "disconnected")",
+                        "The connector explicitly reported a \(now ? "connected" : "disconnected") state.")
+                }
             }
             // Inventory omission or unknown connection state never means disconnect.
             if before.connected == true, port.connected == true, before.sessionID == port.sessionID {
@@ -305,7 +315,8 @@ public struct DiagnosticEngine: Sendable {
         }
     }
 
-    private func analyze(_ events: [DiagnosticEvent], thermalState: String?, limits: Limits) -> [Candidate] {
+    private func analyze(_ events: [DiagnosticEvent], observation: DiagnosticObservation, limits: Limits) -> [Candidate] {
+        let thermalState = observation.thermalState
         var candidates: [String: Candidate] = [:]
         for event in events {
             let context = recent.filter { related($0, to: event) }
@@ -323,7 +334,16 @@ public struct DiagnosticEngine: Sendable {
             case "port.disconnected", "device.disconnected":
                 guard frequent || power || fault || heat else { continue }
                 category = "disconnect"; title = frequent ? "Repeated connection interruptions" : "Connection interruption with nearby changes"
-                if power {
+                let kind = observation.ports?.first { $0.id == event.portID }?.kind
+                if kind == .sdxc {
+                    cause = "Card removal or intermittent contact can interrupt the reader."
+                    confidence = "Low"
+                    advice = "Eject the card in Finder before removing it. Compare another card in the same slot."
+                } else if kind == .ethernet {
+                    cause = "The Ethernet link dropped. The adapter, cable or switch port may have changed state."
+                    confidence = "Low"
+                    advice = "Compare the negotiated mode on both ends and try another switch port or cable."
+                } else if power {
                     cause = supply ? "A supply-path change is a candidate explanation for the interruption." :
                         "Measured power changed near the interruption. The disconnect itself could have changed the load."
                     confidence = supply ? "Medium" : "Low"; advice = "Check the charger and dock supply, then repeat with a known-good cable on this port."

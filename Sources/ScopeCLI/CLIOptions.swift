@@ -10,7 +10,9 @@ struct CLIError: Error, CustomStringConvertible {
 
 struct CLIOptions {
     enum Mode: String { case report, dashboard, live, watch }
+    enum Inspection: String { case ports, cables, cards, displays }
     var mode: Mode = .report
+    var inspection: Inspection?
     var json = false
     var topology: String?
     var listMetrics = false
@@ -41,6 +43,11 @@ struct CLIOptions {
             guard seen.insert(option).inserted else { throw CLIError(cliText("Repeated option: {0}.", option)) }
             switch option {
             case "--json": result.json = true
+            case "--inspect":
+                guard let inspection = Inspection(rawValue: try next(option)) else {
+                    throw CLIError(cliText("--inspect expects ports, cables, cards, or displays."))
+                }
+                result.inspection = inspection
             case "--dashboard", "--live", "--watch":
                 guard !selectedMode else { throw CLIError(cliText("Choose one of --dashboard, --live, or --watch.")) }
                 selectedMode = true
@@ -86,6 +93,9 @@ struct CLIOptions {
         }
         if result.topology != nil, seen != ["--topology"] {
             throw CLIError(cliText("--topology is a standalone export command."))
+        }
+        if result.inspection != nil, !seen.isSubset(of: ["--inspect", "--json"]) {
+            throw CLIError(cliText("--inspect only accepts --json and --language."))
         }
         if result.listMetrics, seen != ["--list-metrics"] {
             throw CLIError(cliText("--list-metrics is a standalone command."))
