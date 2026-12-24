@@ -1583,7 +1583,6 @@
 "Share daily usage statistics" = "Tägliche Nutzungsstatistiken teilen";
 "Previous monthly data stays on this Mac. Daily sharing requires new consent." = "Die bisherigen Monatsdaten bleiben auf diesem Mac. Die tägliche Freigabe erfordert eine neue Zustimmung.";
 "Clear previous monthly data" = "Bisherige Monatsdaten löschen";
-"Each metric uses seven counters. Zeroes count. Missing or invalid readings are skipped. The first observation of the day provides the Mac model, macOS version and app version when available." = "Jede Messgröße hat sieben Zähler. Nullwerte zählen. Fehlende oder ungültige Werte werden übersprungen. Die erste Messung des Tages liefert, sofern verfügbar, Mac-Modell, macOS- und App-Version.";
 "Summaries exclude serial numbers, hardware UUIDs, paths, network identifiers, logs and free text." = "Die Berichte enthalten keine Seriennummern, Hardware-UUIDs, Pfade, Netzwerkkennungen, Protokolle oder Freitexte.";
 "A new live observation starts a daily summary." = "Eine neue Live-Messung startet den Tagesbericht.";
 "The first summary is sent immediately. New samples follow after the UTC day ends. Retries last up to 35 days. Turning sharing off clears the installation ID and pending data. Accepted counts remain public." = "Die erste Übersicht wird sofort gesendet, neue Messwerte nach Ende des UTC-Tages. Wiederholungen sind bis zu 35 Tage möglich. Ausschalten löscht die Installations-ID und ausstehende Daten. Angenommene Zahlen bleiben öffentlich.";
@@ -1791,3 +1790,7 @@
 "Download version {0}" = "Version {0} herunterladen";
 "Update check failed. Try again later." = "Updateprüfung fehlgeschlagen. Bitte später erneut versuchen.";
 "View release on GitHub" = "Release auf GitHub ansehen";
+"Running version" = "Laufende Version";
+"Last version confirmed by server" = "Zuletzt vom Server bestätigte Version";
+"Awaiting confirmation" = "Ausstehend";
+"Each metric uses seven counters. Zeroes count. Missing or invalid readings are skipped. When the app version changes, only the installation ID and running version are needed to update its version group." = "Jeder Messwert nutzt sieben Zähler. Nullwerte zählen, fehlende oder ungültige Werte werden übersprungen. Bei einem Versionswechsel genügen die Installations-ID und die laufende Version, um die Gruppe zu aktualisieren.";

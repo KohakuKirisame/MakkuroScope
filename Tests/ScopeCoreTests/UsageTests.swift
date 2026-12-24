@@ -177,6 +177,7 @@ private func usageDate(_ text: String) -> Date { ISO8601DateFormatter().date(fro
     let storage = UsageMemoryStorage()
     let model = UsageModel(storage: storage, endpoint: nil, transport: { _, _ in
         Issue.record("An unconfigured service must never send")
+        return false
     }, hasActivity: { _ in true }, dimensions: { usageDimensions }, now: { date })
     model.observeTest(usageResult(at: date))
     #expect(model.previews.isEmpty)
@@ -229,7 +230,7 @@ private actor UsageTransportProbe {
     let storage = UsageMemoryStorage()
     let probe = UsageTransportProbe()
     let model = UsageModel(storage: storage, endpoint: URL(string: "https://example.invalid"),
-        transport: { _, data in await probe.send(data) }, hasActivity: { _ in true }, dimensions: { usageDimensions }, now: { date })
+        transport: { _, data in await probe.send(data); return true }, hasActivity: { _ in true }, dimensions: { usageDimensions }, now: { date })
     model.setEnabled(true)
     model.observeTest(usageResult(at: date))
     let preview = try #require(model.currentSummary)
@@ -321,7 +322,7 @@ private actor UsageTransportProbe {
     storage.value.setEnabled(true, at: yesterday)
     storage.value.observe(.init(at: yesterday, charging: 22), dimensions: usageDimensions, now: yesterday)
     let model = UsageModel(storage: storage, endpoint: URL(string: "https://example.invalid"),
-        transport: { _, _ in Issue.record("Setup must not send a queued summary") },
+        transport: { _, _ in Issue.record("Setup must not send a queued summary"); return false },
         hasActivity: { _ in true }, dimensions: { usageDimensions }, now: { today }, sendOnLaunch: false)
     #expect(model.enabled && !model.sending && model.pendingCount == 1)
     #expect(storage.value.pending.first?.attempts == 0)
@@ -339,7 +340,7 @@ private actor UsageTransportProbe {
     let prior = try #require(storage.value.draft?.summary)
     let probe = UsageTransportProbe()
     let model = UsageModel(storage: storage, endpoint: URL(string: "https://example.invalid"),
-        transport: { _, data in await probe.send(data) }, hasActivity: { _ in true }, dimensions: { usageDimensions }, now: { today })
+        transport: { _, data in await probe.send(data); return true }, hasActivity: { _ in true }, dimensions: { usageDimensions }, now: { today })
     try #require(model.sending)
     let body = await probe.firstRequest()
     #expect(try body == prior.encoded())
@@ -366,7 +367,7 @@ private actor UsageTransportProbe {
     let store = UsageFileStorage(url: directory.appendingPathComponent("daily-v2.json"))
     let now = usageDate("2026-12-01T00:00:00Z")
     let model = UsageModel(storage: store, endpoint: URL(string: "https://example.invalid"),
-        transport: { _, _ in Issue.record("Legacy data must stay local") },
+        transport: { _, _ in Issue.record("Legacy data must stay local"); return false },
         hasActivity: { _ in true }, dimensions: { usageDimensions }, now: { now })
     #expect(model.hasLegacyData && !model.enabled && model.storageIssue == nil)
     #expect(model.previews.isEmpty && !model.sending)
@@ -386,11 +387,12 @@ private actor RegistrationProbe {
         return known
     }
 
-    func send(_ version: Int, _ body: Data) throws {
+    func send(_ version: Int, _ body: Data) throws -> Bool {
         let value = try JSONDecoder().decode(UsageSummary.self, from: body)
         #expect(version == 3 && value.schema == version)
         #expect(value.valid && body.count <= 2048)
         sent.append(value)
+        return true
     }
 }
 
@@ -405,7 +407,7 @@ private actor RegistrationProbe {
     let start = usageDate("2026-12-31T23:58:00Z")
     var now = start
     let model = UsageModel(storage: store, endpoint: URL(string: "https://example.invalid"),
-        transport: { try await probe.send($0, $1) }, hasActivity: { await probe.check($0, known: false) },
+        transport: { try await probe.send($0, $1) }, hasActivity: { await probe.check($0.installationID, known: false) },
         dimensions: { usageDimensions }, now: { now })
     model.observe(UsageObservation(at: start))
     #expect(await probe.checks.isEmpty)
@@ -440,7 +442,7 @@ private actor RegistrationProbe {
     let probe = RegistrationProbe()
     let now = usageDate("2026-12-01T10:00:00Z")
     let model = UsageModel(storage: store, endpoint: URL(string: "https://example.invalid"),
-        transport: { try await probe.send($0, $1) }, hasActivity: { await probe.check($0, known: true) },
+        transport: { try await probe.send($0, $1) }, hasActivity: { await probe.check($0.installationID, known: true) },
         dimensions: { usageDimensions }, now: { now })
     model.setEnabled(true)
     for _ in 0..<3 {
@@ -494,4 +496,95 @@ private actor RegistrationProbe {
     let enqueued = ledger.queueFirstSnapshot(at: now, dimensions: usageDimensions)
     #expect(enqueued)
     #expect(ledger.pending.first?.summary.bins.adapter.reduce(0,+) == 1)
+}
+
+private func versionDimensions(_ version: String) -> UsageDimensions {
+    UsageDimensions(model: "Mac14,2", osVersion: "15.2.0", appVersion: version)
+}
+
+@Test @MainActor func usageLaunchMigratesVersionBeforeFirstSnapshotEvenInsideSampleInterval() async throws {
+    let store = UsageMemoryStorage()
+    let probe = RegistrationProbe()
+    let start = usageDate("2026-12-24T11:00:00Z")
+    store.value.setEnabled(true, at: start)
+    store.value.observe(.init(at: start, charging: 14), dimensions: versionDimensions("0.1.0"), now: start)
+    let id = store.value.installationID
+    let now = start.addingTimeInterval(1)
+    let model = UsageModel(storage: store, endpoint: URL(string: "https://example.invalid"),
+        transport: { try await probe.send($0, $1) }, hasActivity: { check in
+            #expect(check.path == "/v3/usage/version" && check.appVersion == "1.0.2")
+            return await probe.check(check.installationID, known: false)
+        }, dimensions: { versionDimensions("1.0.2") }, now: { now })
+    #expect(model.currentSummary?.appVersion == "1.0.2")
+    #expect(model.confirmedAppVersion == nil)
+    model.observe(.init(at: now, charging: 35))
+    try await settleUsage(model)
+    let first = try #require(await probe.sent.first)
+    #expect(first.installationID == id && first.initial == true && first.appVersion == "1.0.2")
+    #expect(first.bins.charging == [0,1,0,0,0,0,0])
+    #expect(model.confirmedAppVersion == "1.0.2")
+    model.shutdown()
+}
+
+@Test @MainActor func usageReconcilesOpenAndManuallyClosedDaysWithoutResendingAnySamples() async throws {
+    for closeDay in [false, true] {
+        let store = UsageMemoryStorage()
+        let probe = RegistrationProbe()
+        let date = usageDate("2026-12-24T11:00:00Z")
+        var state = store.value
+        state.setEnabled(true, at: date)
+        state.observe(.init(at: date, links: [10]), dimensions: versionDimensions("0.1.0"), now: date)
+        let queued = state.queueFirstSnapshot(at: date, dimensions: versionDimensions("0.1.0"))
+        try #require(queued)
+        let first = try #require(state.next(at: date, force: false))
+        state.accepted(first.requestID)
+        let now = date.addingTimeInterval(61)
+        state.observe(.init(at: now, links: [5]), dimensions: versionDimensions("1.0.0"), now: now)
+        let remainder = try #require(state.draft?.summary)
+        if closeDay {
+            try state.freezeCurrent(preview: remainder, at: now)
+            try state.beginAttempt(remainder.requestID, at: now)
+            state.accepted(remainder.requestID, versionConfirmed: true)
+        }
+        let id = try #require(state.installationID)
+        store.value = state
+        let model = UsageModel(storage: store, endpoint: URL(string: "https://example.invalid"),
+            transport: { try await probe.send($0, $1) }, hasActivity: { check in
+                let payload = try JSONDecoder().decode([String:String].self, from: JSONEncoder().encode(check))
+                #expect(payload == ["installationID":id,"appVersion":"1.0.2"])
+                return await probe.check(check.installationID, known: true)
+            }, dimensions: { versionDimensions("1.0.2") }, now: { now })
+        for _ in 0..<3 {
+            model.observe(.init(at: now, links: [40]))
+            try await settleUsage(model)
+        }
+        #expect(await probe.checks == [id])
+        #expect(await probe.sent.isEmpty)
+        #expect(model.confirmedAppVersion == "1.0.2")
+        #expect(model.currentDayClosed == closeDay)
+        if !closeDay {
+            #expect(model.currentSummary?.bins == remainder.bins)
+            #expect(model.currentSummary?.requestID == remainder.requestID)
+            #expect(model.currentSummary?.appVersion == "1.0.2")
+        }
+        model.setEnabled(false)
+        #expect(model.confirmedAppVersion == nil)
+        model.shutdown()
+    }
+}
+
+@Test func usageKeepsPreviousDayAndFrozenRetriesIntactAcrossUpgrades() throws {
+    let yesterday = usageDate("2026-12-24T23:59:00Z")
+    let today = yesterday.addingTimeInterval(61)
+    var ledger = UsageLedger()
+    ledger.setEnabled(true, at: yesterday)
+    ledger.observe(.init(at: yesterday, charging: 5), dimensions: versionDimensions("1.0.1"), now: yesterday)
+    let original = try #require(ledger.draft?.summary)
+    ledger.advance(at: today, appVersion: "1.0.2")
+    try ledger.beginAttempt(original.requestID, at: today)
+    ledger.advance(at: today, appVersion: "1.0.3")
+    #expect(try ledger.pending.first?.summary.encoded() == original.encoded())
+    let check = UsageActivityCheck(installationID: try #require(ledger.installationID), appVersion: nil)
+    #expect(check.path == "/v3/usage/status")
+    #expect(try JSONDecoder().decode([String:String].self, from: JSONEncoder().encode(check)).count == 1)
 }

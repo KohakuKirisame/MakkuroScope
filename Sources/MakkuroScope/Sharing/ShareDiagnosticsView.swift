@@ -281,7 +281,7 @@ struct ShareDiagnosticsView: View {
 
     private func prepare() {
         selectionError = nil
-        guard let appVersion = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String else {
+        guard let appVersion = ReleaseCheck.installedVersion else {
             selectionError = tr("Open the MakkuroScope app bundle to prepare a versioned report.")
             return
         }

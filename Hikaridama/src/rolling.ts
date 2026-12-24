@@ -5,6 +5,9 @@ import { usageSchema } from "./schema.ts";
 
 const windows = [7, 30] as const;
 export const statusSchema = z.strictObject({ installationID: usageSchema.shape.requestID });
+export const versionSchema = statusSchema.extend({
+	appVersion: usageSchema.shape.appVersion.unwrap(),
+});
 
 function memberKey(dimension: string, token: string) {
 	return digest("activity/" + dimension + "/" + token);
@@ -17,6 +20,38 @@ export async function hasActivity(db: D1Database, installationID: string) {
 		.prepare("SELECT 1 FROM usage_activity WHERE member=? AND last_day BETWEEN ? AND ?")
 		.bind(member, windowStart(today, 30), windowStart(today, 1))
 		.first());
+}
+
+// Reconcile only the running version of a known installation. Reuse its last
+// activity date so a version correction never creates or extends participation.
+export async function syncVersion(
+	db: D1Database,
+	{ installationID, appVersion }: z.infer<typeof versionSchema>,
+) {
+	const now = new Date();
+	const [install, version] = await Promise.all([
+		memberKey("installs", installationID),
+		memberKey("appVersion", installationID),
+	]);
+	const result = await db
+		.prepare(`INSERT INTO usage_activity(member,dimension,bucket,last_day)
+		SELECT ?1,'appVersion',?2,last_day FROM usage_activity
+		WHERE member=?3 AND dimension='installs' AND last_day BETWEEN ?4 AND ?5
+		ON CONFLICT(member) DO UPDATE SET bucket=excluded.bucket,last_day=excluded.last_day
+		RETURNING bucket`)
+		.bind(version, appVersion, install, windowStart(now, 30), windowStart(now, 1))
+		.first<string>("bucket");
+	return result === appVersion;
+}
+
+// Check the version actually stored in the same transaction, including retries.
+// Return only a match bit, never the existing value or a membership digest.
+export async function versionReceipt(db: D1Database, installationID: string, appVersion: string) {
+	return db
+		.prepare(
+			"SELECT 1 AS matched FROM usage_activity WHERE member=? AND dimension='appVersion' AND bucket=?",
+		)
+		.bind(await memberKey("appVersion", installationID), appVersion);
 }
 
 // These statements run inside the receipt transaction, before its temporary marker is removed.

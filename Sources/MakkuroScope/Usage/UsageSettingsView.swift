@@ -36,6 +36,12 @@ struct UsageSettingsView: View {
                 }
                 Label(translated(model.status), systemImage: model.enabled ? "chart.bar" : "pause.circle")
                     .font(.callout).fixedSize(horizontal: false, vertical: true)
+                if model.enabled {
+                    LabeledContent(tr("Running version"), value: ReleaseCheck.installedVersion ?? tr("Unavailable"))
+                        .font(.callout)
+                    LabeledContent(tr("Last version confirmed by server"), value: model.confirmedAppVersion ?? tr("Awaiting confirmation"))
+                        .font(.callout)
+                }
                 if model.sending { ProgressView().controlSize(.small) }
                 if let issue = model.storageIssue {
                     Text(translated(issue)).font(.callout).foregroundStyle(.orange).textSelection(.enabled)
@@ -66,7 +72,7 @@ struct UsageSettingsView: View {
                             }
                         }
                         Text(tr("Live measurements are sampled at most once per minute. Charging power requires an active charge state. Each active link and selected PD contract is one observation. Each new, verified test contributes its read and write throughput. Statistics never start a test or read test history."))
-                        Text(tr("Each metric uses seven counters. Zeroes count. Missing or invalid readings are skipped. The first observation of the day provides the Mac model, macOS version and app version when available."))
+                        Text(tr("Each metric uses seven counters. Zeroes count. Missing or invalid readings are skipped. When the app version changes, only the installation ID and running version are needed to update its version group."))
                         Text(tr("Summaries exclude serial numbers, hardware UUIDs, paths, network identifiers, logs and free text."))
                     }
                     .font(.caption).padding(.top, 8)

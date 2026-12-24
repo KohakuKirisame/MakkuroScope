@@ -4,6 +4,8 @@ import Foundation
 
 /// Checks the public stable release only in response to an explicit About action.
 public enum ReleaseCheck {
+    /// About, opt-in usage statistics and diagnostic previews use the same bundle value.
+    public static let installedVersion = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String
     public static let releases = URL(string: "https://github.com/KohakuKirisame/MakkuroScope/releases/latest")!
     private static let endpoint = URL(string: "https://api.github.com/repos/KohakuKirisame/MakkuroScope/releases/latest")!
 

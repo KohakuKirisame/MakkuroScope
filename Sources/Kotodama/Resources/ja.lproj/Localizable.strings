@@ -1583,7 +1583,6 @@
 "Share daily usage statistics" = "毎日の利用統計を共有";
 "Previous monthly data stays on this Mac. Daily sharing requires new consent." = "以前の月別データはこの Mac に残ります。毎日の共有には改めて同意が必要です。";
 "Clear previous monthly data" = "以前の月別データを消去";
-"Each metric uses seven counters. Zeroes count. Missing or invalid readings are skipped. The first observation of the day provides the Mac model, macOS version and app version when available." = "各指標を 7 区分で数えます。ゼロは含め、欠損値と無効な値は除きます。Mac のモデル、macOS とアプリのバージョンは、その日最初の観測で取得できた項目のみ含めます。";
 "Summaries exclude serial numbers, hardware UUIDs, paths, network identifiers, logs and free text." = "概要にはシリアル番号、ハードウェア UUID、パス、ネットワーク識別子、ログ、自由記述は含まれません。";
 "A new live observation starts a daily summary." = "新しいリアルタイムの観測値から、その日の概要を作成します。";
 "The first summary is sent immediately. New samples follow after the UTC day ends. Retries last up to 35 days. Turning sharing off clears the installation ID and pending data. Accepted counts remain public." = "初回の集計はすぐに、新しいサンプルは UTC の日付が変わった後に送信します。再試行は最長 35 日間です。共有をオフにすると ID と未送信データが消去されます。受理済みの集計は公開されたままです。";
@@ -1791,3 +1790,7 @@
 "Download version {0}" = "バージョン {0} をダウンロード";
 "Update check failed. Try again later." = "確認できませんでした。後ほどお試しください。";
 "View release on GitHub" = "GitHub でリリースを表示";
+"Running version" = "実行中のバージョン";
+"Last version confirmed by server" = "サーバーが最後に確認したバージョン";
+"Awaiting confirmation" = "確認待ち";
+"Each metric uses seven counters. Zeroes count. Missing or invalid readings are skipped. When the app version changes, only the installation ID and running version are needed to update its version group." = "各指標には7個のカウンターを使用します。ゼロは集計し、欠損値と無効な値は除きます。バージョン変更時はインストール ID と実行中のバージョンだけで分類を更新します。";

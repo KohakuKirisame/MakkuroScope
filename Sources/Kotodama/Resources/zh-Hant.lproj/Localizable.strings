@@ -1583,7 +1583,6 @@
 "Share daily usage statistics" = "分享每日使用統計";
 "Previous monthly data stays on this Mac. Daily sharing requires new consent." = "舊版每月資料保留在這台 Mac 上。每日分享需重新授權。";
 "Clear previous monthly data" = "清除舊版每月資料";
-"Each metric uses seven counters. Zeroes count. Missing or invalid readings are skipped. The first observation of the day provides the Mac model, macOS version and app version when available." = "每項指標依七個區間計數。零值會計入，缺漏和無效的讀數會略過。Mac 機型、macOS 版本和 App 版本取自當天首次觀測，缺漏的欄位會省略。";
 "Summaries exclude serial numbers, hardware UUIDs, paths, network identifiers, logs and free text." = "摘要不包含序號、硬體 UUID、路徑、網路識別碼、記錄或自由文字。";
 "A new live observation starts a daily summary." = "收到新的即時觀測後會建立當日摘要。";
 "The first summary is sent immediately. New samples follow after the UTC day ends. Retries last up to 35 days. Turning sharing off clears the installation ID and pending data. Accepted counts remain public." = "首次彙總立即傳送，新增樣本在 UTC 當日結束後傳送。失敗時最多重試 35 天。關閉分享會清除安裝識別碼和待傳資料，已接受的統計仍會公開。";
@@ -1791,3 +1790,7 @@
 "Download version {0}" = "下載 {0} 版";
 "Update check failed. Try again later." = "檢查更新失敗，請稍後再試。";
 "View release on GitHub" = "在 GitHub 檢視發佈頁";
+"Running version" = "目前執行版本";
+"Last version confirmed by server" = "伺服器上次確認的版本";
+"Awaiting confirmation" = "等待確認";
+"Each metric uses seven counters. Zeroes count. Missing or invalid readings are skipped. When the app version changes, only the installation ID and running version are needed to update its version group." = "每項指標使用七個計數器。零值計入統計，略過缺失和無效讀數。軟體版本變更時，只需傳送安裝識別碼和目前版本號即可更新版本分組。";

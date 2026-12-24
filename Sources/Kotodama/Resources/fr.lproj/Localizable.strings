@@ -1583,7 +1583,6 @@
 "Share daily usage statistics" = "Partager les statistiques d’utilisation quotidiennes";
 "Previous monthly data stays on this Mac. Daily sharing requires new consent." = "Les anciennes données mensuelles restent sur ce Mac. Le partage quotidien nécessite un nouvel accord.";
 "Clear previous monthly data" = "Effacer les anciennes données mensuelles";
-"Each metric uses seven counters. Zeroes count. Missing or invalid readings are skipped. The first observation of the day provides the Mac model, macOS version and app version when available." = "Chaque mesure utilise sept compteurs. Les zéros comptent. Les relevés absents ou invalides sont ignorés. Le premier relevé du jour indique le modèle de Mac et les versions de macOS et de l’app si disponibles.";
 "Summaries exclude serial numbers, hardware UUIDs, paths, network identifiers, logs and free text." = "Les résumés excluent les numéros de série, les UUID matériels, les chemins, les identifiants réseau, les journaux et le texte libre.";
 "A new live observation starts a daily summary." = "Un nouveau relevé en direct crée le résumé du jour.";
 "The first summary is sent immediately. New samples follow after the UTC day ends. Retries last up to 35 days. Turning sharing off clears the installation ID and pending data. Accepted counts remain public." = "Le premier résumé part immédiatement, puis les nouveaux échantillons après la fin du jour UTC. Les tentatives durent jusqu’à 35 jours. Désactiver le partage efface l’identifiant et la file d’attente. Les totaux acceptés restent publics.";
@@ -1791,3 +1790,7 @@
 "Download version {0}" = "Télécharger la version {0}";
 "Update check failed. Try again later." = "Échec de la recherche. Réessayez plus tard.";
 "View release on GitHub" = "Voir la version sur GitHub";
+"Running version" = "Version en cours";
+"Last version confirmed by server" = "Dernière version confirmée par le serveur";
+"Awaiting confirmation" = "En attente";
+"Each metric uses seven counters. Zeroes count. Missing or invalid readings are skipped. When the app version changes, only the installation ID and running version are needed to update its version group." = "Chaque mesure utilise sept compteurs. Les zéros comptent, les valeurs manquantes ou invalides sont ignorées. Lors d’un changement de version, seuls l’identifiant d’installation et la version en cours servent à actualiser le groupe.";

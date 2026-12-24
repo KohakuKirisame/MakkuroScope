@@ -114,7 +114,7 @@ public struct UsageSummary: Codable, Equatable, Identifiable, Sendable {
     public let monthID: String
     public let model: String?
     public let osVersion: String?
-    public let appVersion: String?
+    public internal(set) var appVersion: String?
     public internal(set) var bins: UsageBins
     public var id: String { requestID }
 

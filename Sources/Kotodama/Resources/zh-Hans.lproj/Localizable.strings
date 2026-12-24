@@ -1583,7 +1583,6 @@
 "Share daily usage statistics" = "分享每日使用统计";
 "Previous monthly data stays on this Mac. Daily sharing requires new consent." = "旧版月度数据保留在这台 Mac 上。每日分享需重新授权。";
 "Clear previous monthly data" = "清除旧版月度数据";
-"Each metric uses seven counters. Zeroes count. Missing or invalid readings are skipped. The first observation of the day provides the Mac model, macOS version and app version when available." = "每项指标按七个区间计数。零值计入，缺失和无效读数跳过。Mac 机型、macOS 版本和应用版本取自当天首次观测，缺失的字段省略。";
 "Summaries exclude serial numbers, hardware UUIDs, paths, network identifiers, logs and free text." = "摘要不包含序列号、硬件 UUID、路径、网络标识符、日志或自由文本。";
 "A new live observation starts a daily summary." = "收到新的实时观测后会生成当日摘要。";
 "The first summary is sent immediately. New samples follow after the UTC day ends. Retries last up to 35 days. Turning sharing off clears the installation ID and pending data. Accepted counts remain public." = "首次汇总立即发送，后续新增样本在 UTC 当日结束后发送。失败后最多重试 35 天。关闭共享会清除安装标识和待发数据，已接受的统计仍然公开。";
@@ -1791,3 +1790,7 @@
 "Download version {0}" = "下载 {0} 版";
 "Update check failed. Try again later." = "检查更新失败，请稍后重试。";
 "View release on GitHub" = "在 GitHub 查看发布页";
+"Running version" = "当前运行版本";
+"Last version confirmed by server" = "服务器上次确认的版本";
+"Awaiting confirmation" = "等待确认";
+"Each metric uses seven counters. Zeroes count. Missing or invalid readings are skipped. When the app version changes, only the installation ID and running version are needed to update its version group." = "每项指标使用七个计数器。零值计入统计，缺失和无效读数跳过。软件版本变化时，应用只需发送安装标识和当前版本号即可更新版本分组。";

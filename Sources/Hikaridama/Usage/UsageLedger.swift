@@ -34,6 +34,7 @@ struct UsageLedger: Codable, Sendable {
     private(set) var lastSentDay: String?
     private(set) var installationID: String?
     private(set) var initialDay: String?
+    private(set) var confirmedAppVersion: String?
     private var week: UsageToken?
     private var month: UsageToken?
     var enabled: Bool { consentSince != nil }
@@ -46,6 +47,7 @@ struct UsageLedger: Codable, Sendable {
               summaries.allSatisfy({ $0.installationID == nil || $0.installationID == installationID }),
               summaries.allSatisfy({ $0.initial != true || $0.day == initialDay }),
               installationID.map(UsageSummary.validID) ?? true,
+              confirmedAppVersion == UsageDimensions.version(confirmedAppVersion),
               Set(summaries.map(\.requestID)).count == summaries.count,
               pending.allSatisfy({ (0...1_000_000).contains($0.attempts) }),
               [lastAttemptedDay, lastSentDay, initialDay].compactMap({ $0 }).allSatisfy(UsageDay.valid),
@@ -56,7 +58,7 @@ struct UsageLedger: Codable, Sendable {
                   summary.day > (lastAttemptedDay ?? "") else { return false }
         }
         return enabled || (summaries.isEmpty && week == nil && month == nil && lastSentDay == nil
-            && installationID == nil && initialDay == nil)
+            && installationID == nil && initialDay == nil && confirmedAppVersion == nil)
     }
 
     mutating func setEnabled(_ enabled: Bool, at date: Date) {
@@ -68,6 +70,7 @@ struct UsageLedger: Codable, Sendable {
             if let initialDay { lastAttemptedDay = max(lastAttemptedDay ?? "", initialDay) }
             installationID = nil
             initialDay = nil
+            confirmedAppVersion = nil
             draft = nil
             pending.removeAll()
             week = nil
@@ -79,7 +82,7 @@ struct UsageLedger: Codable, Sendable {
 
     /// Also runs at launch, even if a fresh live reading is not available yet.
     @discardableResult
-    mutating func advance(at date: Date) -> Bool {
+    mutating func advance(at date: Date, appVersion: String? = nil) -> Bool {
         let earliest = UsageDay.earliest(at: date)
         let today = UsageDay.identifier(at: date)
         let count = pending.count
@@ -96,6 +99,12 @@ struct UsageLedger: Codable, Sendable {
             draft = nil
             changed = true
         }
+        // The current day's open draft can outlive an app upgrade. Never change
+        // completed days or the immutable bytes of an outstanding retry.
+        if draft?.summary.day == today, let appVersion, draft?.summary.appVersion != appVersion {
+            draft?.summary.appVersion = appVersion
+            changed = true
+        }
         if let week, week.start < periodStart(.weekOfYear, at: date) { self.week = nil; changed = true }
         if let month, month.start < periodStart(.month, at: date) { self.month = nil; changed = true }
         if let lastAttemptedDay, lastAttemptedDay < earliest { self.lastAttemptedDay = nil; changed = true }
@@ -106,7 +115,7 @@ struct UsageLedger: Codable, Sendable {
 
     @discardableResult
     mutating func observe(_ observation: UsageObservation, dimensions: UsageDimensions, now: Date) -> Bool {
-        let changed = advance(at: now)
+        let changed = advance(at: now, appVersion: dimensions.appVersion)
         guard var current = draftForObservation(at: observation.capturedAt, dimensions: dimensions, now: now)
         else { return changed }
         if let last = current.lastSampleAt, observation.capturedAt.timeIntervalSince(last) < 60 { return changed }
@@ -122,7 +131,7 @@ struct UsageLedger: Codable, Sendable {
     @discardableResult
     mutating func observeTest(at date: Date, readMBps: Double, writeMBps: Double,
                               dimensions: UsageDimensions, now: Date) -> Bool {
-        let changed = advance(at: now)
+        let changed = advance(at: now, appVersion: dimensions.appVersion)
         guard var current = draftForObservation(at: date, dimensions: dimensions, now: now) else { return changed }
         current.summary.bins.record(readMBps, for: .throughput)
         current.summary.bins.record(writeMBps, for: .throughput)
@@ -155,6 +164,7 @@ struct UsageLedger: Codable, Sendable {
         guard enabled, let installationID, var current = draft, pending.isEmpty,
               current.summary.day == UsageDay.identifier(at: date),
               current.summary.day != initialDay, current.summary.installationID == installationID else { return false }
+        if let version = dimensions.appVersion { current.summary.appVersion = version }
         let snapshot = current.summary.firstSnapshot()
         pending.append(UsageQueued(summary: snapshot))
         initialDay = snapshot.day
@@ -197,10 +207,18 @@ struct UsageLedger: Codable, Sendable {
         }
     }
 
-    mutating func accepted(_ id: String) {
+    mutating func accepted(_ id: String, versionConfirmed: Bool = false) {
         guard enabled, let item = pending.first(where: { $0.summary.requestID == id }) else { return }
         if item.summary.initial != true { lastSentDay = max(lastSentDay ?? "", item.summary.day) }
+        if versionConfirmed, let version = item.summary.appVersion, item.summary.installationID != nil {
+            confirmVersion(version)
+        }
         pending.removeAll { $0.summary.requestID == id }
+    }
+
+    mutating func confirmVersion(_ version: String) {
+        guard enabled, installationID != nil else { return }
+        confirmedAppVersion = version
     }
 }
 

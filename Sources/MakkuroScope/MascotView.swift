@@ -87,7 +87,7 @@ struct AboutView: View {
     private enum CheckState {
         case idle, checking, current, available(String), failed
     }
-    private let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
+    private let version = ReleaseCheck.installedVersion
     @State private var state: CheckState = .idle
     @State private var checkID = 0
 

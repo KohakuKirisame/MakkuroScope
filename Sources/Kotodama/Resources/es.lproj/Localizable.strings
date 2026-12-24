@@ -1583,7 +1583,6 @@
 "Share daily usage statistics" = "Compartir estadísticas de uso diarias";
 "Previous monthly data stays on this Mac. Daily sharing requires new consent." = "Los datos mensuales anteriores permanecen en este Mac. El envío diario requiere un nuevo consentimiento.";
 "Clear previous monthly data" = "Borrar los datos mensuales anteriores";
-"Each metric uses seven counters. Zeroes count. Missing or invalid readings are skipped. The first observation of the day provides the Mac model, macOS version and app version when available." = "Cada métrica usa siete contadores. Los ceros cuentan. Se omiten los valores ausentes o no válidos. La primera observación del día aporta el modelo de Mac y las versiones de macOS y de la app si están disponibles.";
 "Summaries exclude serial numbers, hardware UUIDs, paths, network identifiers, logs and free text." = "Los resúmenes excluyen números de serie, UUID de hardware, rutas, identificadores de red, registros y texto libre.";
 "A new live observation starts a daily summary." = "Una nueva observación en tiempo real inicia el resumen diario.";
 "The first summary is sent immediately. New samples follow after the UTC day ends. Retries last up to 35 days. Turning sharing off clears the installation ID and pending data. Accepted counts remain public." = "El primer resumen se envía de inmediato y las muestras nuevas al terminar el día UTC. Se reintenta hasta 35 días. Desactivar el envío borra el ID y los datos pendientes. Los recuentos aceptados siguen siendo públicos.";
@@ -1791,3 +1790,7 @@
 "Download version {0}" = "Descargar la versión {0}";
 "Update check failed. Try again later." = "Error al buscar actualizaciones. Inténtalo más tarde.";
 "View release on GitHub" = "Ver versión en GitHub";
+"Running version" = "Versión en uso";
+"Last version confirmed by server" = "Última versión confirmada por el servidor";
+"Awaiting confirmation" = "Pendiente";
+"Each metric uses seven counters. Zeroes count. Missing or invalid readings are skipped. When the app version changes, only the installation ID and running version are needed to update its version group." = "Cada métrica usa siete contadores. Los ceros cuentan, los valores ausentes o no válidos se omiten. Al cambiar de versión, bastan el ID de instalación y la versión en uso para actualizar el grupo.";

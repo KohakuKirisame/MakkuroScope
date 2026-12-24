@@ -21,7 +21,13 @@ import {
 import { page } from "./page.ts";
 import { z } from "zod";
 import { recordDailyUsage } from "./daily.ts";
-import { hasActivity, rollingStatistics, statusSchema } from "./rolling.ts";
+import {
+	hasActivity,
+	rollingStatistics,
+	statusSchema,
+	syncVersion,
+	versionSchema,
+} from "./rolling.ts";
 import { interfaceSchema, publishInterfaces, recordInterfaces } from "./interfaces.ts";
 
 const common = {
@@ -161,13 +167,16 @@ async function route(req: Request): Promise<Response> {
 		const { installationID } = await receive(req, statusSchema, 128);
 		return json({ reported: await hasActivity(env.DB, installationID) });
 	}
+	if (path === "/v3/usage/version" && req.method === "POST") {
+		return json({ reported: await syncVersion(env.DB, await receive(req, versionSchema, 128)) });
+	}
 	if ((path === "/v2/usage" || path === "/v3/usage") && req.method === "POST") {
-		await recordDailyUsage(
+		const versionConfirmed = await recordDailyUsage(
 			env.DB,
 			await receive(req, z.unknown(), 2048),
 			path === "/v3/usage" ? 3 : 2,
 		);
-		return json({ accepted: true });
+		return json(path === "/v3/usage" ? { accepted: true, versionConfirmed } : { accepted: true });
 	}
 	if (path === "/v2/interfaces" && req.method === "POST") {
 		await recordInterfaces(env.DB, await receive(req, interfaceSchema, 16_384));

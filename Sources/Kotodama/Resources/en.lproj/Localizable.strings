@@ -1583,7 +1583,6 @@
 "Share daily usage statistics" = "Share daily usage statistics";
 "Previous monthly data stays on this Mac. Daily sharing requires new consent." = "Previous monthly data stays on this Mac. Daily sharing requires new consent.";
 "Clear previous monthly data" = "Clear previous monthly data";
-"Each metric uses seven counters. Zeroes count. Missing or invalid readings are skipped. The first observation of the day provides the Mac model, macOS version and app version when available." = "Each metric uses seven counters. Zeroes count. Missing or invalid readings are skipped. The first observation of the day provides the Mac model, macOS version and app version when available.";
 "Summaries exclude serial numbers, hardware UUIDs, paths, network identifiers, logs and free text." = "Summaries exclude serial numbers, hardware UUIDs, paths, network identifiers, logs and free text.";
 "A new live observation starts a daily summary." = "A new live observation starts a daily summary.";
 "The first summary is sent immediately. New samples follow after the UTC day ends. Retries last up to 35 days. Turning sharing off clears the installation ID and pending data. Accepted counts remain public." = "The first summary is sent immediately. New samples follow after the UTC day ends. Retries last up to 35 days. Turning sharing off clears the installation ID and pending data. Accepted counts remain public.";
@@ -1791,3 +1790,7 @@
 "Download version {0}" = "Download version {0}";
 "Update check failed. Try again later." = "Update check failed. Try again later.";
 "View release on GitHub" = "View release on GitHub";
+"Running version" = "Running version";
+"Last version confirmed by server" = "Last version confirmed by server";
+"Awaiting confirmation" = "Awaiting confirmation";
+"Each metric uses seven counters. Zeroes count. Missing or invalid readings are skipped. When the app version changes, only the installation ID and running version are needed to update its version group." = "Each metric uses seven counters. Zeroes count. Missing or invalid readings are skipped. When the app version changes, only the installation ID and running version are needed to update its version group.";

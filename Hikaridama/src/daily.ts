@@ -9,7 +9,7 @@ import {
 	windowStart,
 } from "./publication.ts";
 import { HttpError, usageSchema } from "./schema.ts";
-import { rollingWrites } from "./rolling.ts";
+import { rollingWrites, versionReceipt } from "./rolling.ts";
 
 const dayFields = usageSchema.omit({ month: true }).extend({
 	day: z.iso.date(),
@@ -93,7 +93,11 @@ export async function recordDailyUsage(db: D1Database, raw: unknown, version: 2 
 	// A temporary marker gates both writes in a single D1 transaction. No shared
 	// transaction ID, daily payload or per-installation histogram survives commit.
 	const marker = randomToken();
-	await db.batch([
+	const receipt =
+		data.schema === 3 && data.appVersion
+			? await versionReceipt(db, data.installationID, data.appVersion)
+			: undefined;
+	const results = await db.batch<{ matched: number }>([
 		db
 			.prepare(`INSERT INTO usage_v2_receipts(valid_through,digest)
       SELECT ?1,?2 WHERE NOT EXISTS (
@@ -135,5 +139,7 @@ export async function recordDailyUsage(db: D1Database, raw: unknown, version: 2 
 		db
 			.prepare("DELETE FROM usage_v2_receipts WHERE valid_through=? AND digest=?")
 			.bind(day, marker),
+		...(receipt ? [receipt] : []),
 	]);
+	return receipt !== undefined && results.at(-1)?.results[0]?.matched === 1;
 }

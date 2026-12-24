@@ -334,3 +334,72 @@ it("includes old clients in rolling windows and counts only active installations
 	await post(usage("2026-03-09", 2));
 	expect((await windows()).map((p) => p.installations)).toEqual([1, 2]);
 });
+
+it("keeps a clean install's exact version through ingestion and both public windows", async () => {
+	vi.setSystemTime(new Date("2026-03-16T19:00:00Z"));
+	const start = { ...snapshot("2026-03-16", true), appVersion: "1.0.1" };
+	const version = { installationID, appVersion: start.appVersion };
+	expect(await (await send("/version", version)).json()).toEqual({ reported: false });
+	expect((await windows()).map((p) => p.installations)).toEqual([0, 0]);
+	expect(await (await send("", start)).json()).toEqual({ accepted: true, versionConfirmed: true });
+	expect(await (await send("", { ...start, appVersion: "0.1.0" })).json()).toEqual({
+		accepted: true,
+		versionConfirmed: false,
+	});
+	for (const period of await windows()) {
+		expect(period.groups.find((g) => g.id === "appVersion")).toMatchObject({
+			valid: 1,
+			items: [{ label: "1.0.1", count: 1, percent: 100 }],
+		});
+	}
+});
+
+it("corrects just one installation after a same-day upgrade, preserving its samples, last active day and the other version", async () => {
+	vi.setSystemTime(new Date("2026-03-16T19:00:00Z"));
+	const start = snapshot("2026-03-16", true);
+	const other = {
+		...start,
+		installationID: token(333),
+		requestID: token(334),
+		weekID: token(335),
+		monthID: token(336),
+	};
+	for (const payload of [start, other]) {
+		expect((await send("", payload)).status).toBe(200);
+	}
+	const before = await windows();
+	expect(before[0].groups[2].items).toEqual([{ label: "0.1.0", count: 2, percent: 100 }]);
+	const update = { installationID, appVersion: "1.0.2" };
+	expect((await send("/version", { ...update, bins: start.bins })).status).toBe(413);
+	for (const body of [
+		{ ...update, bins: {} },
+		{ ...update, appVersion: "untrusted" },
+		{ installationID },
+		{ ...update, installationID: "X" },
+	]) {
+		expect((await send("/version", body)).status).toBe(400);
+	}
+	for (let n = 0; n < 2; n++) {
+		expect(await (await send("/version", update)).json()).toEqual({ reported: true });
+	}
+	expect(await (await send("", start)).json()).toEqual({ accepted: true, versionConfirmed: false });
+	const after = await windows();
+	for (const [i, p] of after.entries()) {
+		expect(p.installations).toBe(2);
+		expect(p.groups[2].items).toEqual([
+			{ label: "0.1.0", count: 1, percent: 50 },
+			{ label: "1.0.2", count: 1, percent: 50 },
+		]);
+		expect(p.groups.filter((g) => g.id !== "appVersion")).toEqual(
+			before[i].groups.filter((g) => g.id !== "appVersion"),
+		);
+	}
+	vi.setSystemTime(new Date("2026-03-23T00:01:00Z"));
+	expect(await (await send("/version", { ...update, appVersion: "1.0.3" })).json()).toEqual({
+		reported: true,
+	});
+	expect((await windows()).map((p) => p.installations)).toEqual([0, 2]);
+	vi.setSystemTime(new Date("2026-04-15T00:01:00Z"));
+	expect(await (await send("/version", update)).json()).toEqual({ reported: false });
+	expect((await windows()).map((p) => p.installations)).toEqual([0, 0]);
+});
