@@ -136,8 +136,8 @@
 "Reviewed compatibility" = "已审核的兼容性";
 "{0} reports · {1} Mac models" = "{0} 份报告 · {1} 种 Mac 机型";
 "Source: contributor reports reviewed by maintainers" = "来源：经维护者审核的贡献者报告";
-"Only explicitly shared, community-approved and reviewed reports appear here. Conclusions apply to the listed Mac model and OS. A report can cover several devices, cables or ports." = "此处仅展示明确分享、同意公开到社区且通过审核的报告。结论适用于所列 Mac 机型与操作系统。一份报告可涵盖多个设备、线缆或端口。";
-"Search model, OS, USB VID:PID or protocol" = "搜索机型、操作系统、USB VID:PID 或协议";
+"Each result combines at least five reviewed contributions for the same Mac model and major macOS version. A report can cover several protocols or cable types." = "每项结论汇总同一 Mac 机型和 macOS 主版本下至少五份经授权和审核的报告。一份报告可包含多个协议或线缆类型。";
+"Search model, macOS version, cable type or protocol" = "搜索机型、macOS 版本、线缆类型或协议";
 "{0} matching entries" = "{0} 条匹配结果";
 "No reviewed compatibility reports are published yet." = "尚无已发布的兼容性审核报告。";
 "No entries match these filters." = "没有符合这些筛选条件的记录。";
@@ -493,7 +493,7 @@
 "Delete this report and its share link?" = "删除这份报告及其分享链接？";
 "Delete report" = "删除报告";
 "Share diagnostics" = "分享诊断";
-"Choose a finding or recording interval, review its fields, then authorize this report." = "选择一项诊断发现或录制时间段，检查字段后授权发送这份报告。";
+"Preview a finding or recording interval before sending it to the developer. Share links show only a redacted summary." = "预览问题或录制片段，确认后发送给开发者。分享链接仅展示脱敏摘要。";
 "{0} · EU database · 90-day retention" = "{0} · 欧盟数据库 · 保留 90 天";
 "The community service endpoint is not configured in this build. You can prepare a local preview." = "此版本未配置社区服务地址。你可以准备本地预览。";
 "Recorded finding" = "已录制的诊断发现";
@@ -901,7 +901,7 @@
 "Authorization" = "授权状态";
 "Report sent. Its management credential is saved in this Mac’s Keychain." = "报告已发送。其管理凭据已保存在这台 Mac 的钥匙串中。";
 "Delivery is unconfirmed. Keep this report entry to manage or delete any received data." = "尚未确认送达。请保留此报告条目，以管理或删除服务端可能已接收的数据。";
-"Share link created. Anyone with this link can read the report until it expires." = "分享链接已创建。链接到期前，任何拥有此链接的人都可以阅读报告。";
+"Share link created. It shows only protocol names, cable types and finding categories." = "分享链接已创建。链接仅显示协议名称、线缆类型和问题类别。";
 "Share link revoked." = "分享链接已撤销。";
 "Report and share link deleted." = "报告及分享链接已删除。";
 "Request cancelled." = "请求已取消。";

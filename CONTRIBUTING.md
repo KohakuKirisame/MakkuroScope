@@ -26,4 +26,8 @@ Submit original work you have the right to contribute under AGPL-3.0-only. All f
 
 The Worker lives in `Hikaridama/`. With Node.js 24 and the Cloudflare CLI, use `npm ci`, `npm run check`, `npm test -- --run` and `npm run build` in that directory. Use the local Worker runtime and simulated D1 for test reports. Keep production credentials and private links out of commits, test data and logs.
 
-Maintainers with D1 access can review opted-in reports from a local terminal with `npm run review -- queue` and `npm run review -- show ID`. Use `npm run review -- decide ID compatible` only after verifying the reported configuration. The other outcomes are `limited`, `incompatible` and `rejected`. Each decision covers the entire contribution. Reject ambiguous reports. Do not copy private reports into issues or CI artifacts.
+The product pages at `/` and `/zh` use the same SVG resources as the Mac app. The screenshots in `public/screens/` show native SwiftUI views with synthetic readings. Use synthetic data for replacement screenshots and social previews. The Figtree font ships under the license in `public/OFL.txt`.
+
+The project developer reviews opted-in reports from a local interactive terminal authenticated to D1 with `cf`. Run `npm run review -- queue` and `npm run review -- show ID` from `Hikaridama/`. Restrict production D1 access to the developer and the protected deployment workflow. The website, share links and publication endpoint never return complete submissions.
+
+Use `npm run review -- decide ID compatible` only after verifying the reported configuration. The other outcomes are `limited`, `incompatible` and `rejected`. Each decision covers the entire contribution. Reject ambiguous reports. Do not copy private reports into issues or CI artifacts.

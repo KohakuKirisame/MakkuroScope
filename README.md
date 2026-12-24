@@ -4,6 +4,8 @@
 
 **A native macOS system monitor and hardware inspector.** Track Apple Silicon performance, find resource-heavy processes and see what your ports and cables negotiated. Record intermittent issues, review the events around a disconnect and export a report. MakkuroScope runs locally in a window, the menu bar and Terminal.
 
+[Website and screenshots](https://makkuroscope-hikaridama.kohaku-8e0.workers.dev/) · [Latest release](https://github.com/KohakuKirisame/MakkuroScope/releases/latest) · [Ask a question](https://github.com/KohakuKirisame/MakkuroScope/issues/new)
+
 [Download MakkuroScope 1.0.0 for Apple silicon](https://github.com/KohakuKirisame/MakkuroScope/releases/download/v1.0.0/MakkuroScope-1.0.0-arm64.dmg) · macOS 14 or later · [Release notes](https://github.com/KohakuKirisame/MakkuroScope/releases/tag/v1.0.0)
 
 The DMG, app and CLI are signed with an Apple Development certificate. This release is **not notarized**. Gatekeeper may block it on another Mac. You can also [build from source](#build-and-run).
@@ -81,14 +83,14 @@ Select a responsive field to see its measurements, possible interpretation and c
 
 ## Community and privacy
 
-[Community dashboard](https://makkuroscope-hikaridama.kohaku-8e0.workers.dev/) · [Weekly and monthly statistics](https://makkuroscope-hikaridama.kohaku-8e0.workers.dev/v1/statistics) · [Interface changes](https://makkuroscope-hikaridama.kohaku-8e0.workers.dev/#interfaces) · [Reviewed compatibility](https://makkuroscope-hikaridama.kohaku-8e0.workers.dev/v1/community)
+[Weekly and monthly statistics](https://makkuroscope-hikaridama.kohaku-8e0.workers.dev/#usage) · [Aggregate JSON](https://makkuroscope-hikaridama.kohaku-8e0.workers.dev/v1/statistics) · [Interface changes](https://makkuroscope-hikaridama.kohaku-8e0.workers.dev/diagnostics#interfaces) · [Reviewed compatibility](https://makkuroscope-hikaridama.kohaku-8e0.workers.dev/diagnostics#compatibility)
 
 Routine monitoring works offline. In **Data sharing**, choose hardware compatibility reports and daily usage statistics independently. Both start off. Private diagnostic reports always require a separate action. **Community** loads public data on request.
 
 - **Hardware compatibility** — choose **Send once** without filling in a form, or enable automatic sharing for the current macOS version and future updates. Each report includes the Mac model, macOS version, a list of available interface types and named fields, and a random receipt scoped to this system version. Preview the JSON locally. Measurements, custom probes, saved captures and evidence notes stay on your Mac.
 - **Interface changes** — the Worker compares adjacent observed macOS versions on the same Mac model with the same set of probes. It flags unknown type codes and possible additions or removals. Each side needs at least five eligible contributors. Changes require at least five observations and 80% coverage on one side and zero on the other. Missing hardware, permissions and driver changes can affect visibility. These signals remain separate from reviewed compatibility reports.
-
-- **Share report** — choose a finding or recorded interval. Review the exact JSON and authorize that submission. Reports expire after 90 days. From **My reports**, create a link for 1–168 hours, revoke it or delete the report. Anyone with a valid link can view the shared fields. Keep this Mac’s Keychain entry to retain management access. Community contributions require separate permission and maintainer review.
+- **Share report** — choose a finding or recorded interval. Review the exact JSON and authorize sending it to the developer. The complete submission stays in the private backend for up to 90 days. From **My reports**, create a link for 1–168 hours, revoke it or delete the report. Links show only protocol names, cable types and finding categories. This applies to existing links too. Keep this Mac’s Keychain entry to retain management access.
+- **Reviewed compatibility** — community contributions require separate permission and developer review. Each published result combines at least five unexpired reports with the same Mac model, major macOS version, protocol or cable type, and compatibility verdict. Vendor and product IDs stay private.
 - **Usage statistics** — contribute one summary per active UTC day. MakkuroScope sends it after the day ends, the next time it runs. Sending a preview early closes that day. Unsent summaries can retry for up to 35 days. Previous monthly settings do not enable daily sharing. You can clear the old local data in **Data sharing**.
 - **Weekly and monthly views** — weeks start on Monday at 00:00 UTC. Independent random tokens rotate by day, week and calendar month. The service counts the first model and version values received per installation in each period. Measured charging power, negotiated link speed, tested throughput, adapter ratings and PD contracts use separate observation counts. Missing readings are excluded. Groups with fewer than five contributors are hidden. Re-enabling statistics after clearing tokens or switching from legacy monthly reports can count an installation again.
 

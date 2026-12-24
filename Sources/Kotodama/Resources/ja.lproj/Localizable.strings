@@ -136,8 +136,8 @@
 "Reviewed compatibility" = "審査済み互換性情報";
 "{0} reports · {1} Mac models" = "{0}件のレポート · {1}種類のMacモデル";
 "Source: contributor reports reviewed by maintainers" = "出典：メンテナーが審査した提供者のレポート";
-"Only explicitly shared, community-approved and reviewed reports appear here. Conclusions apply to the listed Mac model and OS. A report can cover several devices, cables or ports." = "明示的に共有され、コミュニティ利用に同意し、審査を受けたレポートのみを表示します。結論は記載されたMacモデルとOSに適用されます。1件のレポートに複数のデバイス、ケーブル、ポートが含まれる場合があります。";
-"Search model, OS, USB VID:PID or protocol" = "モデル、OS、USB VID:PID、プロトコルを検索";
+"Each result combines at least five reviewed contributions for the same Mac model and major macOS version. A report can cover several protocols or cable types." = "各結果は同じ Mac 機種と macOS のメジャーバージョンについて、審査済みの投稿を 5 件以上集計したものです。1 件のレポートに複数のプロトコルやケーブルの種類を含むことができます。";
+"Search model, macOS version, cable type or protocol" = "機種、macOS バージョン、ケーブルの種類、プロトコルで検索";
 "{0} matching entries" = "一致する項目：{0}件";
 "No reviewed compatibility reports are published yet." = "審査済みの互換性レポートはまだ公開されていません。";
 "No entries match these filters." = "このフィルターに一致する項目はありません。";
@@ -493,7 +493,7 @@
 "Delete this report and its share link?" = "このレポートと共有リンクを削除しますか？";
 "Delete report" = "レポートを削除";
 "Share diagnostics" = "診断情報を共有";
-"Choose a finding or recording interval, review its fields, then authorize this report." = "検出結果または記録区間を選び、項目を確認してから、このレポートの送信を許可してください。";
+"Preview a finding or recording interval before sending it to the developer. Share links show only a redacted summary." = "検出結果または記録区間をプレビューし、確認後に開発者に送信します。共有リンクには個人情報を除いた概要のみが表示されます。";
 "{0} · EU database · 90-day retention" = "{0} · EUデータベース · 保存期間90日";
 "The community service endpoint is not configured in this build. You can prepare a local preview." = "このビルドにはコミュニティサービスの接続先が設定されていません。ローカルプレビューは作成できます。";
 "Recorded finding" = "記録済みの検出結果";
@@ -901,7 +901,7 @@
 "Authorization" = "認証状態";
 "Report sent. Its management credential is saved in this Mac’s Keychain." = "レポートを送信しました。管理用認証情報はこのMacのキーチェーンに保存されています。";
 "Delivery is unconfirmed. Keep this report entry to manage or delete any received data." = "配信を確認できていません。受信済みのデータを管理・削除できるよう、このレポート項目を保持してください。";
-"Share link created. Anyone with this link can read the report until it expires." = "共有リンクを作成しました。このリンクを知っている人は、有効期限までレポートを閲覧できます。";
+"Share link created. It shows only protocol names, cable types and finding categories." = "共有リンクを作成しました。プロトコル名、ケーブルの種類、問題の分類のみ表示します。";
 "Share link revoked." = "共有リンクを無効にしました。";
 "Report and share link deleted." = "レポートと共有リンクを削除しました。";
 "Request cancelled." = "リクエストをキャンセルしました。";

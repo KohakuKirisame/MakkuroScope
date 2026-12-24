@@ -167,27 +167,45 @@ export async function publish(db: D1Database) {
 }
 
 export async function community(db: D1Database) {
-	// A maintainer's explicit review is required. The projection deliberately excludes
-	// report identifiers, measurements, timestamps, errors and private link credentials.
-	const result = await db
-		.prepare(`WITH approved AS (
-      SELECT id, review AS status, json_extract(payload,'$.model') AS model,
-      json_extract(payload,'$.osVersion') AS osVersion, payload
-      FROM reports WHERE consent=1 AND expires>unixepoch() AND review IN('compatible','limited','incompatible')
-    ), features AS (
-      SELECT a.id,model,osVersion,status,'port' AS category,t.value AS label
-      FROM approved a,json_each(a.payload,'$.ports') p,json_each(p.value,'$.protocols') t
-      UNION SELECT a.id,model,osVersion,status,'cable',json_extract(p.value,'$.cableType')
-      FROM approved a,json_each(a.payload,'$.ports') p WHERE json_extract(p.value,'$.cableType') IS NOT NULL
-      UNION SELECT a.id,model,osVersion,status,'device',printf('%04X:%04X',json_extract(d.value,'$.vendorID'),json_extract(d.value,'$.productID'))
-      FROM approved a,json_each(a.payload,'$.devices') d
-      WHERE json_type(d.value,'$.vendorID')='integer' AND json_type(d.value,'$.productID')='integer'
-    ) SELECT model,osVersion,status,category,label,count(*) AS reports FROM features
-      GROUP BY model,osVersion,status,category,label ORDER BY reports DESC,category,label LIMIT 1000`)
-		.all();
-	const coverage = await db
-		.prepare(`SELECT count(*) AS reports,count(DISTINCT json_extract(payload,'$.model')) AS models
-    FROM reports WHERE expires>unixepoch() AND consent=1 AND review IN('compatible','limited','incompatible')`)
-		.first();
-	return { coverage, items: result.results, verification: "reviewed" };
+	// UNION counts a report once per feature, even with multiple identical ports.
+	// Coverage counts only reports represented in published groups.
+	const query = `WITH approved AS (
+		SELECT id, review AS status, json_extract(payload,'$.model') AS model,
+			CAST(CAST(json_extract(payload,'$.osVersion') AS INTEGER) AS TEXT) AS osVersion,
+			json_extract(payload,'$.ports') AS ports
+		FROM reports WHERE consent=1 AND expires>unixepoch()
+			AND review IN('compatible','limited','incompatible')
+	), features AS (
+		SELECT a.id,model,osVersion,status,'port' AS category,t.value AS label
+		FROM approved a,json_each(a.ports) p,json_each(p.value,'$.protocols') t
+		UNION SELECT a.id,model,osVersion,status,'cable',json_extract(p.value,'$.cableType')
+		FROM approved a,json_each(a.ports) p WHERE json_extract(p.value,'$.cableType') IS NOT NULL
+	), counted AS (
+		SELECT *,count(*) OVER (PARTITION BY model,osVersion,status,category,label) AS reports
+		FROM features
+	), visible AS (SELECT * FROM counted WHERE reports>=?)
+	SELECT DISTINCT model,osVersion,status,category,label,reports,
+		(SELECT count(DISTINCT id) FROM visible) AS reportCount,
+		(SELECT count(DISTINCT model) FROM visible) AS modelCount
+	FROM visible ORDER BY reports DESC,category,label,model,osVersion,status LIMIT 1000`;
+	const { results } = await db.prepare(query).bind(threshold).all<{
+		model: string | null;
+		osVersion: string;
+		status: string;
+		category: string;
+		label: string;
+		reports: number;
+		reportCount: number;
+		modelCount: number;
+	}>();
+	const coverage = { reports: results[0]?.reportCount ?? 0, models: results[0]?.modelCount ?? 0 };
+	const items = results.map(({ model, osVersion, status, category, label, reports }) => ({
+		model,
+		osVersion,
+		status,
+		category,
+		label,
+		reports,
+	}));
+	return { coverage, items, verification: "reviewed" };
 }

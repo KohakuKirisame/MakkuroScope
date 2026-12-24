@@ -136,8 +136,8 @@
 "Reviewed compatibility" = "Reviewed compatibility";
 "{0} reports · {1} Mac models" = "{0} reports · {1} Mac models";
 "Source: contributor reports reviewed by maintainers" = "Source: contributor reports reviewed by maintainers";
-"Only explicitly shared, community-approved and reviewed reports appear here. Conclusions apply to the listed Mac model and OS. A report can cover several devices, cables or ports." = "Only explicitly shared, community-approved and reviewed reports appear here. Conclusions apply to the listed Mac model and OS. A report can cover several devices, cables or ports.";
-"Search model, OS, USB VID:PID or protocol" = "Search model, OS, USB VID:PID or protocol";
+"Each result combines at least five reviewed contributions for the same Mac model and major macOS version. A report can cover several protocols or cable types." = "Each result combines at least five reviewed contributions for the same Mac model and major macOS version. A report can cover several protocols or cable types.";
+"Search model, macOS version, cable type or protocol" = "Search model, macOS version, cable type or protocol";
 "{0} matching entries" = "{0} matching entries";
 "No reviewed compatibility reports are published yet." = "No reviewed compatibility reports are published yet.";
 "No entries match these filters." = "No entries match these filters.";
@@ -493,7 +493,7 @@
 "Delete this report and its share link?" = "Delete this report and its share link?";
 "Delete report" = "Delete report";
 "Share diagnostics" = "Share diagnostics";
-"Choose a finding or recording interval, review its fields, then authorize this report." = "Choose a finding or recording interval, review its fields, then authorize this report.";
+"Preview a finding or recording interval before sending it to the developer. Share links show only a redacted summary." = "Preview a finding or recording interval before sending it to the developer. Share links show only a redacted summary.";
 "{0} · EU database · 90-day retention" = "{0} · EU database · 90-day retention";
 "The community service endpoint is not configured in this build. You can prepare a local preview." = "The community service endpoint is not configured in this build. You can prepare a local preview.";
 "Recorded finding" = "Recorded finding";
@@ -901,7 +901,7 @@
 "Authorization" = "Authorization";
 "Report sent. Its management credential is saved in this Mac’s Keychain." = "Report sent. Its management credential is saved in this Mac’s Keychain.";
 "Delivery is unconfirmed. Keep this report entry to manage or delete any received data." = "Delivery is unconfirmed. Keep this report entry to manage or delete any received data.";
-"Share link created. Anyone with this link can read the report until it expires." = "Share link created. Anyone with this link can read the report until it expires.";
+"Share link created. It shows only protocol names, cable types and finding categories." = "Share link created. It shows only protocol names, cable types and finding categories.";
 "Share link revoked." = "Share link revoked.";
 "Report and share link deleted." = "Report and share link deleted.";
 "Request cancelled." = "Request cancelled.";

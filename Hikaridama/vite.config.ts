@@ -4,6 +4,8 @@ import { defineConfig } from "vite-plus";
 
 export default defineConfig({
 	plugins: [cloudflare()],
+	// The site uses the same icon and three Makkuro poses as the Mac app.
+	server: { fs: { allow: [".", "../Resources"] } },
 	fmt: { useTabs: true },
 	lint: {
 		extends: [workersLint],

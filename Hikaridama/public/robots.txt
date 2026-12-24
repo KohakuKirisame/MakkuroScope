@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://makkuroscope-hikaridama.kohaku-8e0.workers.dev/sitemap.xml

@@ -136,8 +136,8 @@
 "Reviewed compatibility" = "Geprüfte Kompatibilität";
 "{0} reports · {1} Mac models" = "{0} Berichte · {1} Mac-Modelle";
 "Source: contributor reports reviewed by maintainers" = "Quelle: von Verantwortlichen geprüfte Nutzerberichte";
-"Only explicitly shared, community-approved and reviewed reports appear here. Conclusions apply to the listed Mac model and OS. A report can cover several devices, cables or ports." = "Hier erscheinen nur ausdrücklich geteilte, zur Community-Nutzung freigegebene und geprüfte Berichte. Aussagen gelten für das aufgeführte Mac-Modell und Betriebssystem. Ein Bericht kann mehrere Geräte, Kabel oder Anschlüsse abdecken.";
-"Search model, OS, USB VID:PID or protocol" = "Modell, OS, USB-VID:PID oder Protokoll suchen";
+"Each result combines at least five reviewed contributions for the same Mac model and major macOS version. A report can cover several protocols or cable types." = "Jedes Ergebnis fasst mindestens fünf geprüfte Beiträge für dasselbe Mac-Modell und dieselbe macOS-Hauptversion zusammen. Ein Bericht kann mehrere Protokolle oder Kabeltypen abdecken.";
+"Search model, macOS version, cable type or protocol" = "Modell, macOS-Version, Kabeltyp oder Protokoll suchen";
 "{0} matching entries" = "{0} passende Einträge";
 "No reviewed compatibility reports are published yet." = "Noch keine geprüften Kompatibilitätsberichte veröffentlicht.";
 "No entries match these filters." = "Keine Einträge entsprechen diesen Filtern.";
@@ -493,7 +493,7 @@
 "Delete this report and its share link?" = "Diesen Bericht und seinen Freigabelink löschen?";
 "Delete report" = "Bericht löschen";
 "Share diagnostics" = "Diagnose teilen";
-"Choose a finding or recording interval, review its fields, then authorize this report." = "Wähle einen Befund oder Aufzeichnungszeitraum, prüfe die Felder und erlaube dann die Übermittlung dieses Berichts.";
+"Preview a finding or recording interval before sending it to the developer. Share links show only a redacted summary." = "Prüfe den Befund oder Aufnahmeabschnitt, bevor du ihn an den Entwickler sendest. Links zeigen nur eine bereinigte Zusammenfassung.";
 "{0} · EU database · 90-day retention" = "{0} · EU-Datenbank · 90 Tage Aufbewahrung";
 "The community service endpoint is not configured in this build. You can prepare a local preview." = "Der Endpunkt des Community-Dienstes ist in dieser Version nicht konfiguriert. Du kannst eine lokale Vorschau vorbereiten.";
 "Recorded finding" = "Aufgezeichneter Befund";
@@ -901,7 +901,7 @@
 "Authorization" = "Autorisierung";
 "Report sent. Its management credential is saved in this Mac’s Keychain." = "Bericht gesendet. Seine Verwaltungszugangsdaten sind im Schlüsselbund dieses Macs gespeichert.";
 "Delivery is unconfirmed. Keep this report entry to manage or delete any received data." = "Zustellung unbestätigt. Behalte diesen Berichtseintrag, um gegebenenfalls empfangene Daten zu verwalten oder zu löschen.";
-"Share link created. Anyone with this link can read the report until it expires." = "Freigabelink erstellt. Jeder mit diesem Link kann den Bericht bis zum Ablauf lesen.";
+"Share link created. It shows only protocol names, cable types and finding categories." = "Link erstellt. Er zeigt nur Protokollnamen, Kabeltypen und Problemkategorien.";
 "Share link revoked." = "Freigabelink widerrufen.";
 "Report and share link deleted." = "Bericht und Freigabelink gelöscht.";
 "Request cancelled." = "Anfrage abgebrochen.";

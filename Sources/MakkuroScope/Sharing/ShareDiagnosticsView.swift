@@ -84,7 +84,7 @@ struct ShareDiagnosticsView: View {
     private var header: some View {
         VStack(alignment: .leading, spacing: 7) {
             Label(tr("Share diagnostics"), systemImage: "square.and.arrow.up").font(.title2.bold())
-            Text(tr("Choose a finding or recording interval, review its fields, then authorize this report."))
+            Text(tr("Preview a finding or recording interval before sending it to the developer. Share links show only a redacted summary."))
                 .font(.callout).foregroundStyle(.secondary)
             if let host = manager.serviceHost {
                 Text(tr("{0} · EU database · 90-day retention", host)).font(.caption).foregroundStyle(.secondary)

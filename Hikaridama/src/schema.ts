@@ -158,6 +158,17 @@ export const reportSchema = z
 		);
 	});
 
+// This allowlist is the entire share-link contract, including for previously issued links.
+// Never serialize the submission itself or any of its nested records.
+export function sharedSummary(value: unknown) {
+	const { ports, diagnoses } = reportSchema.parse(value);
+	return {
+		protocols: [...new Set(ports.flatMap((p) => p.protocols ?? []))].sort(),
+		cableTypes: [...new Set(ports.flatMap((p) => (p.cableType ? [p.cableType] : [])))].sort(),
+		findings: [...new Set(diagnoses.map((d) => d.category))].sort(),
+	};
+}
+
 export const linkSchema = z.strictObject({ hours: z.int().min(1).max(168) });
 const histogram = z.array(z.int().min(0).max(10_000_000)).length(7);
 export const usageSchema = z.strictObject({

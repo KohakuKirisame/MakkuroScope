@@ -23,9 +23,9 @@ const report = {
 	durationSeconds: 10,
 	ports: [{ index: 1, connected: true, cableType: "active", protocols: ["USB4"], faults: [] }],
 	devices: [{ index: 1, vendorID: 33, productID: 55, portIndex: 1 }],
-	metrics: [],
-	events: [],
-	diagnoses: [],
+	metrics: [{ code: "batteryPower", unit: "W", min: 0, max: 1, mean: 0.5, samples: 3 }],
+	events: [{ code: "power.contract", count: 18 }],
+	diagnoses: [{ category: "power", confidence: "high", count: 6 }],
 };
 const empty = [0, 0, 0, 0, 0, 0, 0];
 const usage = {
@@ -100,16 +100,30 @@ it("requires owner and separate share credentials, verifies consent, revokes and
 	expect((await call("GET", "/v1/community")).status).toBe(200);
 	expect(await (await call("GET", "/v1/community")).json()).toMatchObject({ items: [] });
 	await env.DB.exec("UPDATE reports SET review='compatible' WHERE consent=1");
-	const approved = await (await call("GET", "/v1/community")).text();
-	expect(approved).toContain("0021:0037");
-	expect(approved).not.toContain(id);
+	expect(await (await call("GET", "/v1/community")).json()).toMatchObject({
+		coverage: { reports: 0, models: 0 },
+		items: [],
+	});
 	const grant = await (
 		await call("PUT", path + "/link", { hours: 1 }, key)
 	).json<{ url: string }>();
 	const token = new URL(grant.url).hash.slice(1).split(".")[1];
 	expect(token).not.toBe(key);
 	const shared = "/v1/shared/" + id;
-	expect((await call("GET", shared, undefined, token)).status).toBe(200);
+	const result = await call("GET", shared, undefined, token);
+	expect(result.status).toBe(200);
+	expect(result.headers.get("Cache-Control")).toBe("no-store");
+	expect(result.headers.get("X-Robots-Tag")).toContain("noindex");
+	expect(await result.json()).toEqual({
+		summary: { protocols: ["USB4"], cableTypes: ["active"], findings: ["power"] },
+		expiresAt: expect.any(String),
+	});
+	expect((await call("GET", shared)).status).toBe(401);
+	expect((await call("GET", path, undefined, key)).status).toBe(405);
+	const payload = await env.DB.prepare("SELECT payload FROM reports WHERE id=?")
+		.bind(id)
+		.first<string>("payload");
+	expect(JSON.parse(payload ?? "null")).toEqual(report);
 	expect((await call("GET", shared, undefined, key)).status).toBe(404);
 	expect((await call("DELETE", path + "/link", undefined, key)).status).toBe(204);
 	expect((await call("GET", shared, undefined, token)).status).toBe(404);
@@ -119,6 +133,76 @@ it("requires owner and separate share credentials, verifies consent, revokes and
 	await env.DB.exec("UPDATE reports SET expires=0");
 	await publish(env.DB);
 	expect(await env.DB.prepare("SELECT COUNT(*) AS n FROM reports").first("n")).toBe(0);
+});
+const catalog = async () => (await call("GET", "/v1/community")).json();
+it("publishes only grouped, reviewed protocol and cable results for unexpired contributions", async () => {
+	await initialize();
+	const emptyCatalog = { coverage: { reports: 0, models: 0 }, items: [], verification: "reviewed" };
+
+	for (let n = 1; n <= 6; n++) {
+		const body = {
+			...report,
+			contribute: n !== 6,
+			osVersion: "15." + n,
+			ports: [...report.ports, { ...report.ports[0], index: 2 }],
+		};
+		expect((await call("PUT", "/v1/reports/" + String(n).repeat(32), body, key)).status).toBe(201);
+	}
+	await env.DB.exec("UPDATE reports SET review='compatible' WHERE consent=1 AND id NOT LIKE '5%'");
+	expect(await catalog()).toEqual(emptyCatalog);
+	await env.DB.exec("UPDATE reports SET review='rejected' WHERE id LIKE '5%'");
+	expect(await catalog()).toEqual(emptyCatalog);
+	await env.DB.exec("UPDATE reports SET review='compatible' WHERE id LIKE '5%'");
+	const group = { model: "Mac16,1", osVersion: "15", reports: 5, status: "compatible" };
+	expect(await catalog()).toEqual({
+		coverage: { reports: 5, models: 1 },
+		verification: "reviewed",
+		items: [
+			{ ...group, category: "cable", label: "active" },
+			{ ...group, category: "port", label: "USB4" },
+		],
+	});
+	await env.DB.exec("UPDATE reports SET expires=0 WHERE id LIKE '5%'");
+	expect(await catalog()).toEqual(emptyCatalog);
+});
+it("serves crawlable localized product pages, keeping data and report pages out of search", async () => {
+	const service = "https://makkuroscope-hikaridama.kohaku-8e0.workers.dev";
+	for (const [route, lang] of [
+		["/", "en"],
+		["/zh", "zh-Hans"],
+	]) {
+		const response = await call("GET", route);
+		const html = await response.text();
+		expect(response.status).toBe(200);
+		expect(response.headers.has("X-Robots-Tag")).toBe(false);
+		expect(html).toContain('<html lang="' + lang + '">');
+		expect(html).toContain('<link rel="canonical" href="' + service + route + '">');
+		expect(html).toContain('hreflang="zh-Hans" href="' + service + '/zh"');
+		expect(html).toContain('hreflang="en" href="' + service + '/"');
+		const metadata = /type="application\/ld\+json">([^<]+)<\/script>/.exec(html);
+		expect(JSON.parse(metadata?.[1] ?? "null")).toMatchObject({
+			"@type": "SoftwareApplication",
+			downloadUrl: "https://github.com/KohakuKirisame/MakkuroScope/releases/latest",
+			isAccessibleForFree: true,
+			url: service + route,
+		});
+		expect(html).toContain('href="https://github.com/KohakuKirisame/MakkuroScope/issues/new"');
+		expect(html.indexOf('id="usage"')).toBeGreaterThan(0);
+		expect(html.indexOf('id="usage"')).toBeLessThan(html.indexOf('id="inspect"'));
+		const csp = response.headers.get("Content-Security-Policy");
+		expect(csp).toContain("img-src 'self'");
+		for (const match of html.matchAll(/<script nonce="([^"]+)"/g)) {
+			expect(csp).toContain("'nonce-" + match[1] + "'");
+		}
+		expect((await call("HEAD", route)).status).toBe(200);
+	}
+	for (const route of ["/diagnostics", "/zh/diagnostics", "/share", "/v1/health"]) {
+		const response = await call("GET", route);
+		expect(response.headers.get("X-Robots-Tag")).toContain("noindex");
+		expect(response.headers.get("Referrer-Policy")).toBe("no-referrer");
+		expect(await response.text()).not.toContain("complete shared JSON");
+	}
+	expect((await call("GET", "/admin")).status).toBe(404);
 });
 it("counts each month token once and suppresses small samples", async () => {
 	await initialize();

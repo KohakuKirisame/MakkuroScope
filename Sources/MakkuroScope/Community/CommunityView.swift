@@ -51,7 +51,7 @@ struct CommunityView: View {
                     Text(tr("Loaded ") + localDate(loaded, date: .abbreviated, time: .shortened))
                         .font(.caption2).foregroundStyle(.secondary)
                 }
-                if let endpoint = model.endpoint, let link = URL(string: "/#interfaces", relativeTo: endpoint) {
+                if let endpoint = model.endpoint, let link = URL(string: "/diagnostics#interfaces", relativeTo: endpoint) {
                     Link(destination: link.absoluteURL) {
                         Label(tr("View interface changes on the web"), systemImage: "arrow.up.right.square")
                     }
@@ -131,10 +131,10 @@ struct CommunityView: View {
                     .font(.callout)
                 Label(tr("Source: contributor reports reviewed by maintainers"), systemImage: "checkmark.seal")
                     .font(.caption).foregroundStyle(.secondary)
-                Text(tr("Only explicitly shared, community-approved and reviewed reports appear here. Conclusions apply to the listed Mac model and OS. A report can cover several devices, cables or ports."))
+                Text(tr("Each result combines at least five reviewed contributions for the same Mac model and major macOS version. A report can cover several protocols or cable types."))
                     .font(.caption).foregroundStyle(.secondary)
             }
-            TextField(tr("Search model, OS, USB VID:PID or protocol"), text: $query)
+            TextField(tr("Search model, macOS version, cable type or protocol"), text: $query)
                 .textFieldStyle(.roundedBorder)
             ViewThatFits(in: .horizontal) {
                 HStack { categoryPicker; statusPicker }
@@ -162,7 +162,7 @@ struct CommunityView: View {
     private var categoryPicker: some View {
         Picker(tr("Category"), selection: $category) {
             Text(tr("All categories")).tag(nil as CommunityCategory?)
-            ForEach(CommunityCategory.allCases) { Text(translated($0.title)).tag(Optional($0)) }
+            ForEach(CommunityCategory.allCases.filter { $0 != .device }) { Text(translated($0.title)).tag(Optional($0)) }
         }
     }
     private var statusPicker: some View {

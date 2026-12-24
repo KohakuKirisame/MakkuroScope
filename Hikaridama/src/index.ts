@@ -1,7 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { env } from "cloudflare:workers";
 import { community, digest, publish, randomToken, recordUsage, threshold } from "./publication.ts";
-import { HttpError, linkSchema, receive, reportSchema, usageSchema } from "./schema.ts";
+import {
+	HttpError,
+	linkSchema,
+	receive,
+	reportSchema,
+	sharedSummary,
+	usageSchema,
+} from "./schema.ts";
 import { page } from "./page.ts";
 import { z } from "zod";
 import { recordDailyUsage } from "./daily.ts";
@@ -47,7 +54,7 @@ async function rateLimit(req: Request) {
 		return;
 	}
 	const key = await digest([env.PUBLISH_SECRET, Math.floor(Date.now() / 60_000), source].join("/"));
-	const limit = req.method === "GET" ? env.READ_LIMIT : env.WRITE_LIMIT;
+	const limit = req.method === "GET" || req.method === "HEAD" ? env.READ_LIMIT : env.WRITE_LIMIT;
 	if (!(await limit.limit({ key })).success) {
 		throw new HttpError(429);
 	}
@@ -109,21 +116,21 @@ async function route(req: Request): Promise<Response> {
 		return json({ service: "Hikaridama", schema: 1, dailyUsage: 2, interfaceSurvey: 1 });
 	}
 	await rateLimit(req);
-	if (req.method === "GET" && (path === "/" || path === "/share")) {
+	if (req.method === "GET" || req.method === "HEAD") {
 		const nonce = randomToken();
-		const html = page(path === "/share", nonce);
-		return new Response(html, {
-			headers: {
-				...common,
-				"Content-Type": "text/html; charset=utf-8",
-				"Content-Security-Policy":
-					"default-src 'none'; script-src 'nonce-" +
-					nonce +
-					"'; style-src 'nonce-" +
-					nonce +
-					"'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
-			},
-		});
+		const html = page(path, nonce);
+		if (html) {
+			const headers = new Headers(common);
+			if (path === "/" || path === "/zh") {
+				headers.delete("X-Robots-Tag");
+			}
+			headers.set("Content-Type", "text/html; charset=utf-8");
+			headers.set(
+				"Content-Security-Policy",
+				`default-src 'none'; script-src 'nonce-${nonce}'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`,
+			);
+			return new Response(req.method === "HEAD" ? null : html, { headers });
+		}
 	}
 	if (path === "/v1/maintenance" && req.method === "POST") {
 		await authorizeMaintenance(req);
@@ -180,7 +187,7 @@ async function route(req: Request): Promise<Response> {
 			throw new HttpError(404);
 		}
 		return json({
-			report: reportSchema.parse(JSON.parse(row.payload)),
+			summary: sharedSummary(JSON.parse(row.payload)),
 			expiresAt: expiresAt(row.link_until),
 		});
 	}

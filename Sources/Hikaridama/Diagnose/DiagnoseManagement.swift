@@ -179,7 +179,7 @@ public final class DiagnoseManager {
             shareLinks[id] = url
             if let index = reports.firstIndex(where: { $0.id == id }) { reports[index].linkExpiresAt = expires }
             try persist()
-            message = "Share link created. Anyone with this link can read the report until it expires."
+            message = "Share link created. It shows only protocol names, cable types and finding categories."
         }
     }
 
