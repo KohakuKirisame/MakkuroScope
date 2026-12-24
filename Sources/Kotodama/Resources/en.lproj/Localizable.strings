@@ -1759,3 +1759,26 @@
 "Open MakkuroScope.app to change this setting." = "Open MakkuroScope.app to change this setting.";
 "macOS could not find the MakkuroScope login item." = "macOS could not find the MakkuroScope login item.";
 "macOS could not update the login item." = "macOS could not update the login item.";
+
+/* First launch */
+"Welcome to MakkuroScope" = "Welcome to MakkuroScope";
+"Pick a language and theme. You can change them later in Settings." = "Pick a language and theme. You can change them later in Settings.";
+"Your workspace" = "Your workspace";
+"Choose where MakkuroScope opens. You can switch modes at any time." = "Choose where MakkuroScope opens. You can switch modes at any time.";
+"See live charts and explore connected hardware." = "See live charts and explore connected hardware.";
+"Keep readings in the menu bar and open the panel with a click." = "Keep readings in the menu bar and open the panel with a click.";
+"Show the desktop pet" = "Show the desktop pet";
+"Help improve hardware support" = "Help improve hardware support";
+"We recommend sharing these summaries to help prioritize fixes for the Macs and accessories people use. Both are optional." = "We recommend sharing these summaries to help prioritize fixes for the Macs and accessories people use. Both are optional.";
+"Hardware interfaces" = "Hardware interfaces";
+"Once per macOS version. Share your Mac model, macOS version, interface types and available field names to help detect new or missing interfaces." = "Once per macOS version. Share your Mac model, macOS version, interface types and available field names to help detect new or missing interfaces.";
+"Daily usage statistics" = "Daily usage statistics";
+"Share daily counts by model, system and app version, charging power and transfer speed. These help us test the configurations people use most." = "Share daily counts by model, system and app version, charging power and transfer speed. These help us test the configurations people use most.";
+"Only your selections are sent after setup. Private diagnostic reports always require a separate action." = "Only your selections are sent after setup. Private diagnostic reports always require a separate action.";
+"Change either choice later in Data sharing." = "Change either choice later in Data sharing.";
+"Back" = "Back";
+"Finish setup" = "Finish setup";
+"Step {0} of {1}" = "Step {0} of {1}";
+"Interface reports use a random receipt. Usage summaries use rotating daily, weekly and monthly IDs." = "Interface reports use a random receipt. Usage summaries use rotating daily, weekly and monthly IDs.";
+"Could not save your sharing preference. Check Data sharing in Settings." = "Could not save your sharing preference. Check Data sharing in Settings.";
+"Your choices take effect when you finish setup." = "Your choices take effect when you finish setup.";

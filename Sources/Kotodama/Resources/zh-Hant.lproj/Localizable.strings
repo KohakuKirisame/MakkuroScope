@@ -1759,3 +1759,26 @@
 "Open MakkuroScope.app to change this setting." = "請打開 MakkuroScope.app 以更改此設定。";
 "macOS could not find the MakkuroScope login item." = "macOS 找不到 MakkuroScope 的登入項目。";
 "macOS could not update the login item." = "macOS 無法更新登入項目。";
+
+/* First launch */
+"Welcome to MakkuroScope" = "歡迎使用 MakkuroScope";
+"Pick a language and theme. You can change them later in Settings." = "選擇語言和主題。稍後可在「設定」中更改。";
+"Your workspace" = "你的工作區";
+"Choose where MakkuroScope opens. You can switch modes at any time." = "選擇 MakkuroScope 的開啟位置。你可以隨時切換模式。";
+"See live charts and explore connected hardware." = "查看即時圖表，瞭解已連接的硬體。";
+"Keep readings in the menu bar and open the panel with a click." = "在選單列查看讀數，按一下即可開啟面板。";
+"Show the desktop pet" = "顯示桌面寵物";
+"Help improve hardware support" = "協助改善硬體支援";
+"We recommend sharing these summaries to help prioritize fixes for the Macs and accessories people use. Both are optional." = "建議分享這些摘要，協助我們優先解決常用 Mac 機型和配件的相容性問題。兩項分享皆由你自行決定。";
+"Hardware interfaces" = "硬體介面";
+"Once per macOS version. Share your Mac model, macOS version, interface types and available field names to help detect new or missing interfaces." = "每個 macOS 版本分享一次 Mac 機型、macOS 版本、介面類型和可用欄位名稱，協助找出新增或缺少的介面。";
+"Daily usage statistics" = "每日使用統計";
+"Share daily counts by model, system and app version, charging power and transfer speed. These help us test the configurations people use most." = "分享依機型、系統版本、App 版本、充電功率和傳輸速度分類的每日計數，協助我們測試最常用的配置。";
+"Only your selections are sent after setup. Private diagnostic reports always require a separate action." = "完成設定後，只會傳送你選取的內容。私有診斷報告每次都需另行傳送。";
+"Change either choice later in Data sharing." = "稍後可在「資料分享」中更改任一選項。";
+"Back" = "上一步";
+"Finish setup" = "完成設定";
+"Step {0} of {1}" = "第 {0} 步，共 {1} 步";
+"Interface reports use a random receipt. Usage summaries use rotating daily, weekly and monthly IDs." = "介面報告使用隨機回執碼。使用摘要採用分別按日、週、月更換的識別碼。";
+"Could not save your sharing preference. Check Data sharing in Settings." = "無法儲存分享設定。請檢查「設定」中的「資料分享」。";
+"Your choices take effect when you finish setup." = "完成設定後，你的選擇就會生效。";

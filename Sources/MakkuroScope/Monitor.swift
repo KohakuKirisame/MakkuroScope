@@ -44,7 +44,7 @@ final class MetricValue {
 @Observable @MainActor
 final class Monitor {
     let flight = FlightCenter()
-    let usage = UsageModel()
+    let usage = UsageModel(sendOnLaunch: FirstRunView.completed)
     let interfaceSharing = InterfaceSharingModel()
     private(set) var snapshot: Snapshot?
     private(set) var macOSVersion: String?

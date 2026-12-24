@@ -23,7 +23,7 @@ public final class UsageModel {
     @ObservationIgnored private var generation = 0
     @ObservationIgnored private var stopped = false
 
-    public convenience init() {
+    public convenience init(sendOnLaunch: Bool = true) {
         let client = CommunityClient()
         self.init(storage: UsageFileStorage(), endpoint: client.endpoint, transport: { body in
             let data = try await client.request("POST", path: "/v2/usage", body: body)
@@ -33,18 +33,20 @@ public final class UsageModel {
             let machine = MachineContext.current
             return UsageDimensions(model: machine.model, osVersion: machine.osVersion,
                                    appVersion: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String)
-        }, now: { .now })
+        }, now: { .now }, sendOnLaunch: sendOnLaunch)
     }
 
     init(storage: any UsageStorage, endpoint: URL?, transport: @escaping @Sendable (Data) async throws -> Void,
-         dimensions: @escaping @MainActor () -> UsageDimensions, now: @escaping @MainActor () -> Date) {
+         dimensions: @escaping @MainActor () -> UsageDimensions, now: @escaping @MainActor () -> Date,
+         sendOnLaunch: Bool = true) {
         self.storage = storage; self.endpoint = endpoint; self.transport = transport
         self.dimensions = dimensions; self.now = now; launchedAt = now()
         hasLegacyData = storage.hasLegacyData
         do {
             ledger = try storage.load()
             if ledger.advance(at: launchedAt) { try storage.save(ledger) }
-            sendPending(force: false)
+            // During setup, the first observation after consent resumes the queue.
+            if sendOnLaunch { sendPending(force: false) }
         } catch { storageIssue = "Usage statistics are paused: " + error.localizedDescription }
     }
 

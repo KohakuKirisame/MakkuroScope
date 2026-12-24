@@ -20,6 +20,7 @@ xcuserdata/
 *.dSYM/
 *.xcarchive/
 /dist/
+/Signing.local.mk
 
 # Workstation files and diagnostic captures
 .DS_Store

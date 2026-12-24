@@ -1759,3 +1759,26 @@
 "Open MakkuroScope.app to change this setting." = "Öffne MakkuroScope.app, um diese Einstellung zu ändern.";
 "macOS could not find the MakkuroScope login item." = "macOS konnte das Anmeldeobjekt für MakkuroScope nicht finden.";
 "macOS could not update the login item." = "macOS konnte das Anmeldeobjekt nicht aktualisieren.";
+
+/* First launch */
+"Welcome to MakkuroScope" = "Willkommen bei MakkuroScope";
+"Pick a language and theme. You can change them later in Settings." = "Wähle Sprache und Design. Beides kannst du später in den Einstellungen ändern.";
+"Your workspace" = "Dein Arbeitsbereich";
+"Choose where MakkuroScope opens. You can switch modes at any time." = "Wähle, wo sich MakkuroScope öffnet. Du kannst den Modus jederzeit wechseln.";
+"See live charts and explore connected hardware." = "Sieh dir Live-Diagramme an und erkunde die angeschlossene Hardware.";
+"Keep readings in the menu bar and open the panel with a click." = "Behalte Messwerte in der Menüleiste im Blick und öffne das Panel mit einem Klick.";
+"Show the desktop pet" = "Desktop-Haustier anzeigen";
+"Help improve hardware support" = "Hilf uns, die Hardwareunterstützung zu verbessern";
+"We recommend sharing these summaries to help prioritize fixes for the Macs and accessories people use. Both are optional." = "Wir empfehlen, diese Übersichten zu teilen. So können wir Probleme mit häufig genutzten Macs und Zubehör zuerst beheben. Beide Optionen sind freiwillig.";
+"Hardware interfaces" = "Hardwareschnittstellen";
+"Once per macOS version. Share your Mac model, macOS version, interface types and available field names to help detect new or missing interfaces." = "Teile einmal pro macOS-Version dein Mac-Modell, die macOS-Version, Schnittstellentypen und verfügbare Feldnamen. So erkennen wir neue oder fehlende Schnittstellen.";
+"Daily usage statistics" = "Tägliche Nutzungsstatistiken";
+"Share daily counts by model, system and app version, charging power and transfer speed. These help us test the configurations people use most." = "Teile tägliche Zählwerte nach Modell, System- und App-Version, Ladeleistung und Übertragungsgeschwindigkeit. So können wir die häufigsten Konfigurationen testen.";
+"Only your selections are sent after setup. Private diagnostic reports always require a separate action." = "Nach der Einrichtung werden nur die ausgewählten Daten gesendet. Jeden privaten Diagnosebericht musst du separat senden.";
+"Change either choice later in Data sharing." = "Du kannst beide Optionen später unter „Datenfreigabe“ einzeln ändern.";
+"Back" = "Zurück";
+"Finish setup" = "Einrichtung abschließen";
+"Step {0} of {1}" = "Schritt {0} von {1}";
+"Interface reports use a random receipt. Usage summaries use rotating daily, weekly and monthly IDs." = "Schnittstellenberichte verwenden einen zufälligen Belegcode. Nutzungsübersichten verwenden täglich, wöchentlich und monatlich wechselnde Kennungen.";
+"Could not save your sharing preference. Check Data sharing in Settings." = "Deine Auswahl konnte nicht gespeichert werden. Prüfe „Datenfreigabe“ in den Einstellungen.";
+"Your choices take effect when you finish setup." = "Deine Auswahl wird wirksam, sobald du die Einrichtung abschließt.";

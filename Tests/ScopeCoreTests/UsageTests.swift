@@ -314,6 +314,22 @@ private actor UsageTransportProbe {
     #expect(ledger.pending.last?.summary == current)
 }
 
+@Test @MainActor func usageSetupHoldsPreviousDayUntilConsentIsConfirmed() throws {
+    let yesterday = usageDate("2026-12-03T23:59:00Z")
+    let today = usageDate("2026-12-04T00:00:00Z")
+    let storage = UsageMemoryStorage()
+    storage.value.setEnabled(true, at: yesterday)
+    storage.value.observe(.init(at: yesterday, charging: 22), dimensions: usageDimensions, now: yesterday)
+    let model = UsageModel(storage: storage, endpoint: URL(string: "https://example.invalid"),
+        transport: { _ in Issue.record("Setup must not send a queued summary") },
+        dimensions: { usageDimensions }, now: { today }, sendOnLaunch: false)
+    #expect(model.enabled && !model.sending && model.pendingCount == 1)
+    #expect(storage.value.pending.first?.attempts == 0)
+    model.setEnabled(false)
+    #expect(!model.enabled && !model.sending && storage.value.pending.isEmpty)
+    model.shutdown()
+}
+
 @Test @MainActor func usageLaunchSendsPreviousDayBeforeFirstObservation() async throws {
     let yesterday = usageDate("2026-12-03T23:59:00Z")
     let today = usageDate("2026-12-04T00:00:00Z")

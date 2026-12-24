@@ -28,9 +28,11 @@ make app
 open dist/MakkuroScope.app
 ```
 
-For a development-signed build, use `make app CODE_SIGN_IDENTITY="Apple Development"` with a valid signing identity in your keychain. Use the same identity and app location across rebuilds. The default local build uses an ad hoc signature.
+Run `make dmg` to package the app and command-line tools in a disk image. For development signing, put `CODE_SIGN_IDENTITY := Apple Development` in the ignored file `Signing.local.mk`. If you have multiple identities, specify the certificate fingerprint instead. Keep the identity and app location consistent across builds. Without local configuration, builds use ad hoc signing. A command-line `CODE_SIGN_IDENTITY` overrides the file.
 
-The app starts in a window. Choose **Use Menu Bar** for an icon-only app, then click the waveform to open its panel. **Use Window** brings back the window and Dock icon. MakkuroScope remembers your choice. Enable **Settings → General → Open at login** to start in that mode when you log in to your Mac. If macOS requests approval, use **Open Login Items…** to review it in System Settings.
+On first launch, choose your language, appearance, color scheme, window or menu bar mode and desktop pet visibility. Review two optional ways to improve hardware support. Both start off on a new installation. **Finish setup** saves your choices and starts monitoring. Upgrades from pre-1.0 builds show setup once with existing preferences selected.
+
+Choose **Use Menu Bar** for an icon-only app, then click the waveform to open its panel. **Use Window** brings back the window and Dock icon. MakkuroScope remembers your choice. Enable **Settings → General → Open at login** to start in that mode when you log in to your Mac. If macOS requests approval, use **Open Login Items…** to review it in System Settings.
 
 In **Customize**, pin and reorder readings separately for the window and popover. Choose up to three values to appear beside the menu bar icon. Remove them to keep just the icon. With the panel closed, the app reads pinned sensors and power data. Recording and temperature alerts keep temperature monitoring active. Press **⌘R** for a full scan.
 

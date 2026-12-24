@@ -9,7 +9,6 @@ enum SettingsPane { case general, appearance, pet }
 struct PreferencesView: View {
     @Bindable var monitor: Monitor
     let compact: Bool
-    @Bindable private var presentation = Presentation.shared
     @Bindable private var theme = Theme.shared
     @Environment(\.colorScheme) private var scheme
 
@@ -30,7 +29,7 @@ struct PreferencesView: View {
                 VStack(alignment: .leading, spacing: 16) {
                     switch monitor.settingsPane {
                     case .general:
-                        languageSettings
+                        LanguageSelector().frame(maxWidth: 405).settingsSurface()
                         LoginItemSettings().settingsSurface()
                         SamplingSettings(monitor: monitor).settingsSurface()
                     case .appearance: appearanceSettings
@@ -44,72 +43,14 @@ struct PreferencesView: View {
         }
     }
 
-    private var languageSettings: some View {
-        Picker(tr("Language"), selection: $presentation.languageOverride) {
-            Text(tr("Follow System") + " · " + AppLanguage.system().name).tag(AppLanguage?.none)
-            Divider()
-            ForEach(AppLanguage.allCases, id: \.self) { language in
-                Text(verbatim: language.name).tag(Optional(language))
-            }
-        }
-        .frame(maxWidth: 405)
-        .settingsSurface()
-    }
-
     @ViewBuilder private var appearanceSettings: some View {
         VStack(alignment: .leading, spacing: 14) {
             Text(tr("Appearance")).font(.headline)
-            HStack(alignment: .top, spacing: compact ? 9 : 18) {
-                ForEach(AppAppearance.allCases, id: \.self) { option in
-                    Button { presentation.appearance = option } label: {
-                        VStack(spacing: 8) {
-                            ZStack {
-                                skin(dark: option == .dark)
-                                if option == .system {
-                                    skin(dark: true).mask(GeometryReader { proxy in
-                                        Rectangle().frame(width: proxy.size.width * 0.5).offset(x: proxy.size.width * 0.5)
-                                    })
-                                }
-                            }
-                            .aspectRatio(1.7, contentMode: .fit)
-                            .clipShape(RoundedRectangle(cornerRadius: 9))
-                            .overlay(border(presentation.appearance == option))
-                            Text(tr(option.title)).font(.callout).multilineTextAlignment(.center)
-                        }
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityAddTraits(presentation.appearance == option ? .isSelected : [])
-                }
-            }.frame(maxWidth: 448)
+            AppearanceSelector(compact: compact)
         }.settingsSurface()
         VStack(alignment: .leading, spacing: 14) {
             Text(tr("Color scheme")).font(.headline)
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: compact ? 3 : 6), spacing: 12) {
-                ForEach(AppColors.allCases, id: \.self) { option in
-                    Button { theme.choice = option } label: {
-                        VStack(spacing: 5) {
-                            let colors = option.colors ?? theme.customColors
-                            let pair = scheme == .dark ? colors.dark : colors.light
-                            HStack(spacing: 0) {
-                                pair.background.swatch
-                                pair.highlight.swatch
-                            }
-                            .frame(height: 34)
-                            .clipShape(RoundedRectangle(cornerRadius: 8))
-                            .overlay(border(option == theme.choice))
-                            .overlay {
-                                if theme.choice == option {
-                                    Image(systemName: "checkmark.circle.fill")
-                                        .foregroundStyle(.white, .black.opacity(0.65))
-                                }
-                            }
-                            Text(tr(option.rawValue)).font(.caption).lineLimit(1).minimumScaleFactor(0.8)
-                        }
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityAddTraits(theme.choice == option ? .isSelected : [])
-                }
-            }
+            ColorSchemeSelector(compact: compact)
             Divider()
             Text(tr("Custom colors apply to the current light or dark appearance."))
                 .font(.caption).foregroundStyle(.secondary)
@@ -125,7 +66,7 @@ struct PreferencesView: View {
                 DashboardBackground()
                     .frame(width: compact ? 74 : 130, height: compact ? 54 : 80)
                     .clipShape(RoundedRectangle(cornerRadius: 9))
-                    .overlay(border(false))
+                    .overlay(AppearancePreviewBorder(selected: false))
                     .overlay {
                         if theme.importing { ProgressView().controlSize(.small) }
                         else if theme.wallpaper == nil { Image(systemName: "photo").font(.title2).foregroundStyle(.secondary) }
@@ -177,30 +118,9 @@ struct PreferencesView: View {
         return Binding(get: { (dark ? theme.colors.dark : theme.colors.light)[keyPath: key].swatch },
                        set: { theme.update(key, to: $0, dark: dark) })
     }
-
-    private func border(_ selected: Bool) -> some View {
-        RoundedRectangle(cornerRadius: 9).strokeBorder(selected ? Palette.accent : .secondary.opacity(0.35),
-                                                     lineWidth: selected ? 2.5 : 1)
-    }
-
-    private func skin(dark: Bool) -> some View {
-        GeometryReader { proxy in
-            HStack(spacing: 0) {
-                VStack(spacing: 5) {
-                    ForEach(0..<4, id: \.self) { index in
-                        Capsule().fill(index == 1 ? Palette.accent : Color.secondary.opacity(0.28)).frame(height: 4)
-                    }
-                    Spacer()
-                }.padding(7).frame(width: proxy.size.width * 0.32).background(Palette.sidebar)
-                Image(systemName: dark ? "moon.stars.fill" : "sun.max.fill")
-                    .font(.title2).foregroundStyle(dark ? Palette.accent : .orange)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity).background(Palette.canvas)
-            }.environment(\.colorScheme, dark ? .dark : .light)
-        }
-    }
 }
 
-private extension View {
+extension View {
     @MainActor func settingsSurface() -> some View {
         padding(16).frame(maxWidth: .infinity, alignment: .leading)
             .background(Palette.surface, in: RoundedRectangle(cornerRadius: 14))

@@ -1759,3 +1759,26 @@
 "Open MakkuroScope.app to change this setting." = "この設定を変更するには、MakkuroScope.app を開いてください。";
 "macOS could not find the MakkuroScope login item." = "macOS で MakkuroScope のログイン項目が見つかりませんでした。";
 "macOS could not update the login item." = "macOS でログイン項目を更新できませんでした。";
+
+/* First launch */
+"Welcome to MakkuroScope" = "MakkuroScope へようこそ";
+"Pick a language and theme. You can change them later in Settings." = "言語とテーマを選んでください。後から「設定」で変更できます。";
+"Your workspace" = "ワークスペース";
+"Choose where MakkuroScope opens. You can switch modes at any time." = "MakkuroScope を開く場所を選んでください。モードはいつでも切り替えられます。";
+"See live charts and explore connected hardware." = "リアルタイムのグラフや接続中のハードウェアの詳細を確認できます。";
+"Keep readings in the menu bar and open the panel with a click." = "メニューバーに測定値を表示し、クリックでパネルを開けます。";
+"Show the desktop pet" = "デスクトップペットを表示";
+"Help improve hardware support" = "ハードウェア対応の改善にご協力ください";
+"We recommend sharing these summaries to help prioritize fixes for the Macs and accessories people use. Both are optional." = "よく使われる Mac やアクセサリの問題を優先して修正できるよう、概要の共有をおすすめします。どちらの共有も任意です。";
+"Hardware interfaces" = "ハードウェアインターフェイス";
+"Once per macOS version. Share your Mac model, macOS version, interface types and available field names to help detect new or missing interfaces." = "macOS のバージョンごとに 1 回、Mac のモデル、macOS のバージョン、インターフェイスの種類、利用可能な項目名を共有します。新しいインターフェイスや見つからないインターフェイスの検出に役立ちます。";
+"Daily usage statistics" = "毎日の利用統計";
+"Share daily counts by model, system and app version, charging power and transfer speed. These help us test the configurations people use most." = "モデル、OS とアプリのバージョン、充電電力、転送速度別に集計した 1 日ごとの件数を共有します。よく使われる構成のテストに役立ちます。";
+"Only your selections are sent after setup. Private diagnostic reports always require a separate action." = "設定完了後は選択したデータだけが送信されます。非公開の診断レポートは毎回、別途送信操作が必要です。";
+"Change either choice later in Data sharing." = "どちらの選択も後から「データ共有」で変更できます。";
+"Back" = "戻る";
+"Finish setup" = "設定を完了";
+"Step {0} of {1}" = "ステップ {0} / {1}";
+"Interface reports use a random receipt. Usage summaries use rotating daily, weekly and monthly IDs." = "インターフェイスのレポートにはランダムな受付番号を使います。利用状況の概要には、日・週・月ごとにそれぞれ変わる ID を使います。";
+"Could not save your sharing preference. Check Data sharing in Settings." = "共有設定を保存できませんでした。「設定」の「データ共有」を確認してください。";
+"Your choices take effect when you finish setup." = "設定を完了すると、選択内容が反映されます。";

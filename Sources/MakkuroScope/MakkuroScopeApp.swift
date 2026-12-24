@@ -15,6 +15,7 @@ final class MakkuroScopeApp: NSObject, NSApplicationDelegate, NSWindowDelegate, 
         NSApp.activate()
     }
     private lazy var events = HardwareEvents(monitor: monitor)
+    private var setupWindow: NSWindow?
     private var window: NSWindow?
     private var statusItem: NSStatusItem?
     private let panel = NSPopover()
@@ -50,13 +51,44 @@ final class MakkuroScopeApp: NSObject, NSApplicationDelegate, NSWindowDelegate, 
         if Bundle.main.bundleURL.pathExtension == "app" {
             UNUserNotificationCenter.current().delegate = notifications
         }
+        let menuBar = UserDefaults.standard.bool(forKey: preference)
+        if FirstRunView.completed {
+            startMonitoring(menuBar: menuBar)
+        } else {
+            showSetup(menuBar: menuBar)
+        }
+    }
+
+    private func showSetup(menuBar: Bool) {
+        NSApp.setActivationPolicy(.regular)
+        let view = FirstRunView(monitor: monitor, menuBar: menuBar) { [weak self] selectedMode in
+            guard let self, let setup = self.setupWindow else { return }
+            UserDefaults.standard.set(selectedMode, forKey: self.preference)
+            FirstRunView.completed = true
+            setup.delegate = nil
+            self.setupWindow = nil
+            setup.close()
+            self.startMonitoring(menuBar: selectedMode)
+        }
+        let setup = NSWindow(contentViewController: NSHostingController(rootView: view))
+        setup.title = "MakkuroScope"
+        setup.styleMask = [.titled, .closable]
+        setup.isReleasedWhenClosed = false
+        setup.delegate = self
+        setup.center()
+        setupWindow = setup
+        setup.makeKeyAndOrderFront(nil)
+        NSApp.activate()
+    }
+
+    private func startMonitoring(menuBar: Bool) {
         DriveTestModel.shared.onTestCompleted = { [weak self] result in self?.monitor.usage.observeTest(result) }
         events.start()
         panel.delegate = self
         monitor.flight.didStart = { [weak self] in self?.monitor.refresh(inventory: false) }
         monitor.updateStatus = { [weak self] in self?.updateStatus() }
         desktopPet.start()
-        if UserDefaults.standard.bool(forKey: preference) {
+        if menuBar {
             enterMenuBar()
             monitor.refresh()
         } else {
@@ -77,10 +109,11 @@ final class MakkuroScopeApp: NSObject, NSApplicationDelegate, NSWindowDelegate, 
         case .cleaning: return .terminateCancel
         case .idle: break
         }
-        desktopPet.stop()
-        events.stop()
         monitor.usage.shutdown()
         monitor.interfaceSharing.shutdown()
+        if setupWindow != nil { return .terminateNow }
+        desktopPet.stop()
+        events.stop()
         guard monitor.flight.active != nil || monitor.flight.busy || DriveTestModel.shared.running || ExplorerModel.activeExperiment != nil else {
             return .terminateNow
         }
@@ -98,7 +131,9 @@ final class MakkuroScopeApp: NSObject, NSApplicationDelegate, NSWindowDelegate, 
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
-        if let button = statusItem?.button {
+        if let setupWindow {
+            setupWindow.makeKeyAndOrderFront(nil)
+        } else if let button = statusItem?.button {
             if !panel.isShown { togglePanel(button) }
         } else if window?.isVisible != true {
             showWindow()
@@ -156,6 +191,10 @@ final class MakkuroScopeApp: NSObject, NSApplicationDelegate, NSWindowDelegate, 
     }
 
     func windowWillClose(_ notification: Notification) {
+        if let setupWindow, notification.object as? NSWindow === setupWindow {
+            NSApp.terminate(nil)
+            return
+        }
         monitor.inspectorVisible = false
         window = nil
     }
@@ -232,6 +271,7 @@ final class MakkuroScopeApp: NSObject, NSApplicationDelegate, NSWindowDelegate, 
     }
 
     @objc private func settings() {
+        if let setupWindow { setupWindow.makeKeyAndOrderFront(nil); return }
         monitor.page = .settings
         if let button = statusItem?.button {
             if !panel.isShown { togglePanel(button) }
@@ -239,5 +279,7 @@ final class MakkuroScopeApp: NSObject, NSApplicationDelegate, NSWindowDelegate, 
         else { window?.makeKeyAndOrderFront(nil) }
     }
 
-    @objc private func refresh() { monitor.refresh() }
+    @objc private func refresh() {
+        if setupWindow == nil { monitor.refresh() }
+    }
 }
