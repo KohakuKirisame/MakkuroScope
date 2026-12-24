@@ -7,6 +7,73 @@ import Kotodama
 import Testing
 import UniformTypeIdentifiers
 
+@Test func petSelectionPreservesInstalledCopiesAndBuiltInChoices() {
+    let id = UUID()
+    #expect(PetSelection(storedValue: nil) == .makkuro)
+    #expect(PetSelection(storedValue: "unknown") == .makkuro)
+    #expect(PetSelection.makkuro.storedValue == nil)
+    #expect(PetSelection(storedValue: id.uuidString) == .imported(id))
+    #expect(PetSelection.imported(id).storedValue == id.uuidString)
+    for pet in BuiltInPet.allCases {
+        let choice = PetSelection.builtIn(pet)
+        #expect(PetSelection(storedValue: choice.storedValue) == choice)
+    }
+}
+
+@Test func allBuiltInsUseTheSameCodexPackageAndThumbnailAsImports() throws {
+    let pets = BuiltInPet.allCases
+    let chinese = Catalog(language: .simplified)
+    #expect(pets.map { chinese.text($0.title) } == ["小煤球", "雾雨魔理沙", "泡狐龙", "法仆塔"])
+    for language in AppLanguage.allCases {
+        let catalog = Catalog(language: language)
+        #expect(Set(pets.compactMap { catalog.strings[$0.title] }).count == pets.count)
+    }
+    for pet in pets {
+        let url = pet.packageURL
+        let manifest = try Data(contentsOf: url.appending(path: "pet.json"))
+        let json = try #require(JSONSerialization.jsonObject(with: manifest) as? [String: Any])
+        #expect(json["id"] as? String == pet.id)
+        #expect(json["spriteVersionNumber"] as? Int == 2)
+        let package = try PetPackage(from: url)
+        #expect(package.name == pet.title && package.hasDirections)
+        let thumb = try PetPackage.thumbnail(from: url)
+        #expect(thumb.width == 192 && thumb.height == 208)
+        let image = package.image
+        let ctx = try #require(CGContext(data: nil, width: 1536, height: 2288, bitsPerComponent: 8,
+                                         bytesPerRow: 1536 * 4, space: CGColorSpaceCreateDeviceRGB(),
+                                         bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+        ctx.draw(image, in: CGRect(x: 0, y: 0, width: 1536, height: 2288))
+        let alpha = try #require(ctx.data?.assumingMemoryBound(to: UInt8.self))
+        for index in 0..<88 {
+            let row = index / 8, column = index % 8
+            let count = row < 9 ? PetMotion.allCases[row].milliseconds.count : 8
+            let required = column < count || index == 6
+            var visible = 0
+            var touchesEdge = false
+            for y in 0..<208 {
+                let start = (208 * row + y) * 1536 + column * 192
+                for x in 0..<192 where alpha[(start + x) * 4 + 3] > 0 {
+                    visible += 1
+                    if x == 0 || x == 191 || y == 0 || y == 207 { touchesEdge = true }
+                }
+            }
+            #expect(required ? visible > 1_000 : visible == 0, "Invalid cell \(pet.id)/\(index)")
+            #expect(!touchesEdge, "Frame touches its neighbor in \(pet.id)/\(index)")
+        }
+    }
+}
+
+@Test func damagedLibraryCopiesCanStillBeManagedWithoutListingThemAsImportSources() throws {
+    try withPetFolder { root, _ in
+        let copy = root.appending(path: UUID().uuidString)
+        try FileManager.default.createDirectory(at: copy, withIntermediateDirectories: false)
+        try Data("broken".utf8).write(to: copy.appending(path: "pet.json"))
+        #expect(PetPackage.discover(in: root).isEmpty)
+        #expect(PetPackage.discover(in: root, includingDamaged: true).map(\.name) == [copy.lastPathComponent])
+        #expect(throws: PetError.package) { try PetPackage.thumbnail(from: copy) }
+    }
+}
+
 private func withPetFolder(_ test: (URL, URL) throws -> Void) throws {
     let root = URL.temporaryDirectory.appending(path: UUID().uuidString)
     let folder = root.appending(path: "test-pet")
@@ -55,6 +122,9 @@ private func writeSheet(to url: URL, rows: Int) throws {
         #expect(try PetPackage(from: copy).hasDirections)
         let json = try String(contentsOf: copy.appending(path: "pet.json"), encoding: .utf8)
         #expect(!json.contains("private"))
+        let installed = try #require(JSONSerialization.jsonObject(with: Data(json.utf8)) as? [String: Any])
+        #expect(installed["id"] as? String == id.uuidString.lowercased())
+        #expect(installed["spriteVersionNumber"] as? Int == 2)
     }
 }
 

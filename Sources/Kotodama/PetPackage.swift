@@ -19,7 +19,9 @@ public struct PetPackage: Sendable {
     private let filename: String
 
     private struct Manifest: Codable {
+        var id: String?
         var displayName: String?
+        var description: String?
         var name: String?
         var slug: String?
         var spritesheetPath: String?
@@ -105,23 +107,44 @@ public struct PetPackage: Sendable {
     }
 
     /// List available choices without loading any sprite images.
-    public static func discover(in folder: URL) -> [(url: URL, name: String)] {
+    public static func discover(in folder: URL, includingDamaged: Bool = false) -> [(url: URL, name: String)] {
         let keys: Set<URLResourceKey> = [.isDirectoryKey, .isSymbolicLinkKey]
         guard let urls = try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: Array(keys),
                                                                      options: [.skipsHiddenFiles]) else { return [] }
         return urls.compactMap { url -> (url: URL, name: String)? in
             guard let values = try? url.resourceValues(forKeys: keys),
-                  values.isDirectory == true, values.isSymbolicLink != true,
-                  let data = try? read(url.appendingPathComponent("pet.json"), limit: manifestLimit),
-                  let info = try? JSONDecoder().decode(Manifest.self, from: data) else { return nil }
+                  values.isDirectory == true, values.isSymbolicLink != true else { return nil }
+            guard let data = try? read(url.appendingPathComponent("pet.json"), limit: manifestLimit),
+                  let info = try? JSONDecoder().decode(Manifest.self, from: data) else {
+                guard includingDamaged, UUID(uuidString: url.lastPathComponent) != nil else { return nil }
+                return (url, url.lastPathComponent)
+            }
             return (url, title(info.displayName ?? info.name ?? info.slug ?? url.lastPathComponent))
         }.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+    }
+
+    /// Render the first idle frame into its own buffer. A cropped CGImage alone
+    /// can keep the entire 13 MiB source atlas alive for each visible tile.
+    public static func thumbnail(from url: URL) throws -> CGImage {
+        try autoreleasepool {
+            let package = try PetPackage(from: url)
+            guard let first = package.frame(0),
+                  let context = CGContext(data: nil, width: first.width, height: first.height,
+                                          bitsPerComponent: 8, bytesPerRow: 0,
+                                          space: CGColorSpaceCreateDeviceRGB(),
+                                          bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+            else { throw PetError.sheet }
+            context.draw(first, in: CGRect(x: 0, y: 0, width: first.width, height: first.height))
+            guard let copy = context.makeImage() else { throw PetError.sheet }
+            return copy
+        }
     }
 
     public func install(in library: URL) throws -> UUID {
         let id = UUID()
         let folder = library.appending(path: id.uuidString, directoryHint: .isDirectory)
-        let manifest = Manifest(displayName: name, spritesheetPath: filename, spriteVersionNumber: hasDirections ? 2 : 1)
+        let manifest = Manifest(id: id.uuidString.lowercased(), displayName: name, description: "",
+                                spritesheetPath: filename, spriteVersionNumber: hasDirections ? 2 : 1)
         let files = FileManager.default
         do {
             try files.createDirectory(at: library, withIntermediateDirectories: true)

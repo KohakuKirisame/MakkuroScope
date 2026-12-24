@@ -1702,6 +1702,10 @@
 "Baseline mean {0}, load mean {1}, recovery mean {2}. Other activity and thermal lag can also affect the reading." = "基準値の平均 {0}、負荷時の平均 {1}、回復時の平均 {2}。他の処理や温度変化の遅れも値に影響します。";
 "Local {0} experiment" = "ローカル実験（{0}）";
 "Desktop pet" = "デスクトップペット";
+"Marisa Kirisame" = "霧雨魔理沙";
+"Mizutsune" = "タマミツネ";
+"Faputa" = "ファプタ";
+"Imported pets" = "読み込んだペット";
 "Hide desktop pet" = "デスクトップペットを隠す";
 "Choose a pet folder, pet.json, ZIP, PNG or WebP sprite sheet." = "ペットのフォルダ、pet.json、ZIP または PNG・WebP のスプライトシートを選択してください。";
 "Remove imported copy" = "読み込んだコピーを削除";
@@ -1745,3 +1749,7 @@
 "Enter a value from {0} to 60 seconds." = "{0}～60 秒の範囲で入力してください。";
 "From {0} to 60 seconds, in {1} second steps. Manual refresh and hardware changes update immediately." = "{0}～60 秒の範囲で {1} 秒単位で設定できます。手動更新や機器の抜き差し時にはすぐに計測します。";
 "Short intervals use more power. Long intervals can miss brief changes." = "間隔を短くすると消費電力が増えます。長くすると短時間の変化を見逃す場合があります。";
+"Imported" = "読み込み済み";
+"This imported pet is missing or damaged. Import it again or choose another pet." = "読み込んだペットが見つからないか、破損しています。もう一度読み込むか、別のペットを選んでください。";
+"This built-in pet could not be loaded. Choose another pet." = "この内蔵ペットを読み込めませんでした。別のペットを選んでください。";
+"Makkuro" = "マックロ";

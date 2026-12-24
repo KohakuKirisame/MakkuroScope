@@ -49,6 +49,10 @@ public enum AppAppearance: String, CaseIterable, Sendable {
     }
 }
 
+extension Bundle {
+    static var kotodama: Bundle { main.bundleURL.pathExtension == "app" ? .main : .module }
+}
+
 /// Read the resolved localization independently of the bundle's fallback chain.
 /// Machine-readable data stays in its original form.
 public struct Catalog: Sendable {
@@ -58,8 +62,7 @@ public struct Catalog: Sendable {
 
     public init(language: AppLanguage) {
         self.language = language
-        let isApp = Bundle.main.bundleURL.pathExtension == "app"
-        let bundle = isApp ? Bundle.main : Bundle.module
+        let bundle = Bundle.kotodama
         let folder = language.rawValue
         func load(_ table: String) -> [String: String] {
             guard let url = bundle.resourceURL?.appendingPathComponent(folder + ".lproj")

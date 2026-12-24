@@ -62,7 +62,8 @@ final class DesktopPetController: NSObject {
     }
 
     private func update() {
-        guard preferences.enabled else { close(); return }
+        guard preferences.enabled, preferences.sprite != nil else { close(); return }
+        interaction.gaze = nil
         if panel == nil {
             let window = window()
             let host = PetHost(rootView: PetView(monitor: monitor, interaction: interaction))

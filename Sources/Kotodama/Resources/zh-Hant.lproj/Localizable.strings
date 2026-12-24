@@ -1702,6 +1702,10 @@
 "Baseline mean {0}, load mean {1}, recovery mean {2}. Other activity and thermal lag can also affect the reading." = "基準平均值 {0}，負載期平均值 {1}，復原期平均值 {2}。其他活動和熱延遲也可能影響讀數。";
 "Local {0} experiment" = "本機{0}實驗";
 "Desktop pet" = "桌面寵物";
+"Marisa Kirisame" = "霧雨魔理沙";
+"Mizutsune" = "泡狐龍";
+"Faputa" = "法僕塔";
+"Imported pets" = "已匯入的寵物";
 "Hide desktop pet" = "隱藏桌面寵物";
 "Choose a pet folder, pet.json, ZIP, PNG or WebP sprite sheet." = "選擇寵物資料夾、pet.json、ZIP 壓縮檔或 PNG、WebP 動畫圖集。";
 "Remove imported copy" = "移除匯入的副本";
@@ -1745,3 +1749,7 @@
 "Enter a value from {0} to 60 seconds." = "請輸入 {0} 到 60 秒之間的數值。";
 "From {0} to 60 seconds, in {1} second steps. Manual refresh and hardware changes update immediately." = "可設為 {0} 到 60 秒，精度為 {1} 秒。手動重新整理與裝置插拔會立即觸發取樣。";
 "Short intervals use more power. Long intervals can miss brief changes." = "間隔越短，耗電越多。間隔過長可能漏掉短暫變化。";
+"Imported" = "已匯入";
+"This imported pet is missing or damaged. Import it again or choose another pet." = "匯入的桌面寵物已遺失或損毀。請重新匯入，或選擇其他寵物。";
+"This built-in pet could not be loaded. Choose another pet." = "無法載入此內建寵物。請選擇其他寵物。";
+"Makkuro" = "小煤球";

@@ -16,48 +16,17 @@ struct PetView: View {
     let monitor: Monitor
     let interaction: PetInteraction
     private let preferences = PetPreferences.shared
-    @Environment(\.colorScheme) private var scheme
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     static func size(for pins: [String]) -> CGSize {
         CGSize(width: pins.isEmpty ? 146 : 190, height: 118 + (pins.isEmpty ? 0 : 14 + 19 * pins.count))
     }
 
-    private var mood: CompanionMood {
-        let sample = monitor.snapshot
-        return .resolve(thermal: sample?.thermalState, testing: DriveTestModel.shared.running,
-                        recording: monitor.flight.active != nil, charging: sample?.power?.isCharging,
-                        battery: sample?.power?.batteryPercent,
-                        cpu: sample?.silicon.groups.first { $0.id == "cpu" }?.utilizationPercent,
-                        inspecting: monitor.inspectorVisible && [.explorer, .devices, .ports, .cables, .cards, .sensors, .displays].contains(monitor.page),
-                        diagnostic: monitor.inspectorVisible && [.diagnostics, .share].contains(monitor.page),
-                        active: monitor.appActive, dark: scheme == .dark)
-    }
-
     var body: some View {
-        let state = mood
-        let motion = interaction.drag ?? interaction.reaction
         VStack(spacing: 0) {
-            Group {
-                if let sprite = preferences.sprite {
-                    PetSpriteView(sprite: sprite, motion: motion ?? PetMotion(mood: state),
-                                  gaze: motion == nil && sprite.hasDirections && !reduceMotion ? interaction.gaze : nil,
-                                  still: reduceMotion)
-                        .frame(width: 96, height: 104)
-                        .accessibilityLabel(sprite.name + " · " + tr(state.caption))
-                } else {
-                    CompanionPortrait(mood: state, small: false)
-                        .scaleEffect(0.61)
-                        .frame(width: 132, height: 104)
-                        .rotationEffect(.degrees(reduceMotion ? 0 : motion == .left ? -9 : motion == .right ? 9 : 0))
-                        .offset(y: !reduceMotion && motion == .jump ? -6 : 0)
-                        .animation(reduceMotion ? nil : .spring(duration: 0.3), value: motion)
-                        .phaseAnimator(reduceMotion ? [false] : [false, true]) { portrait, raised in
-                            portrait.offset(y: raised ? -3 : 1)
-                        } animation: { _ in .easeInOut(duration: 1.8) }
-                }
+            if let sprite = preferences.sprite {
+                PetAnimation(monitor: monitor, interaction: interaction, sprite: sprite, choice: preferences.selected)
+                    .frame(height: 110)
             }
-            .frame(height: 110)
             if !preferences.pins.isEmpty {
                 VStack(spacing: 0) {
                     ForEach(preferences.pins, id: \.self) { id in
@@ -91,6 +60,45 @@ struct PetView: View {
         case "system.consumption.watts": tr("Consumption")
         default: translated(metric?.name ?? id)
         }
+    }
+}
+
+/// Sample changes update the pet's mood independently of the pinned readings.
+private struct PetAnimation: View {
+    let monitor: Monitor
+    let interaction: PetInteraction
+    let sprite: PetPackage
+    let choice: PetSelection
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private var mood: CompanionMood {
+        let sample = monitor.snapshot
+        return .resolve(thermal: sample?.thermalState, testing: DriveTestModel.shared.running,
+                        recording: monitor.flight.active != nil, charging: sample?.power?.isCharging,
+                        battery: sample?.power?.batteryPercent,
+                        cpu: sample?.silicon.groups.first { $0.id == "cpu" }?.utilizationPercent,
+                        inspecting: monitor.inspectorVisible && [.explorer, .devices, .ports, .cables, .cards, .sensors, .displays].contains(monitor.page),
+                        diagnostic: monitor.inspectorVisible && [.diagnostics, .share].contains(monitor.page),
+                        active: monitor.appActive, dark: scheme == .dark)
+    }
+
+    var body: some View {
+        let state = mood
+        let motion = interaction.drag ?? interaction.reaction
+        let title = switch choice {
+        case .builtIn(let pet): tr(pet.title)
+        case .imported: sprite.name
+        }
+        PetSpriteView(sprite: sprite, motion: motion ?? PetMotion(mood: state),
+                      gaze: motion == nil && sprite.hasDirections && !reduceMotion ? interaction.gaze : nil,
+                      still: reduceMotion)
+            .frame(width: 96, height: 104)
+            .overlay(alignment: .bottomTrailing) {
+                CompanionBadge(mood: state, small: true).offset(x: 8)
+            }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(title + " · " + tr(state.caption))
     }
 }
 

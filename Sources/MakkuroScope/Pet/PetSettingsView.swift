@@ -8,41 +8,31 @@ struct PetSettingsView: View {
     let monitor: Monitor
     let compact: Bool
     @Bindable private var preferences = PetPreferences.shared
-    @State private var removing = false
+    @State private var thumbnails = PetThumbnails()
 
     var body: some View {
         VStack(alignment: .leading, spacing: 13) {
-            Toggle(isOn: $preferences.enabled) {
-                Text(tr("Desktop pet")).font(.headline)
-            }.toggleStyle(.switch)
-            HStack(spacing: compact ? 10 : 16) {
-                Group {
-                    if let sprite = preferences.sprite {
-                        PetSpriteView(sprite: sprite, motion: .idle, gaze: nil, still: true)
-                    } else {
-                        CompanionPortrait(mood: .scout, small: true)
-                    }
-                }
-                .frame(width: 60, height: 65)
-                .padding(3).background(Palette.sidebar, in: RoundedRectangle(cornerRadius: 12))
-                VStack(alignment: .leading, spacing: 7) {
-                    Picker(tr("Desktop pet"), selection: Binding(get: { preferences.selected }, set: preferences.select)) {
-                        Text(verbatim: "Makkuro").tag(nil as UUID?)
-                        ForEach(preferences.installed, id: \.url) { item in
-                            Text(verbatim: item.name).tag(UUID(uuidString: item.url.lastPathComponent))
-                        }
-                    }.labelsHidden().disabled(preferences.loading)
-                    HStack {
-                        importMenu
-                        if preferences.loading { ProgressView().controlSize(.small) }
-                        if preferences.selected != nil {
-                            Button { removing = true } label: { Image(systemName: "trash") }
-                                .help(tr("Remove imported copy")).accessibilityLabel(tr("Remove imported copy"))
-                        }
-                    }.disabled(preferences.loading)
-                }
-                .frame(maxWidth: 280)
+            HStack(spacing: 8) {
+                Toggle(isOn: $preferences.enabled) {
+                    Text(tr("Desktop pet")).font(.headline)
+                }.toggleStyle(.switch)
+                Spacer(minLength: 0)
+                if preferences.loading { ProgressView().controlSize(.small) }
+                importMenu.disabled(preferences.loading)
             }
+            .frame(maxWidth: 520)
+            let gap: CGFloat = compact ? 6 : 12
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: compact ? 70 : 104), spacing: gap)], spacing: gap) {
+                ForEach(BuiltInPet.allCases) { pet in
+                    PetChoice(choice: .builtIn(pet), title: tr(pet.title), compact: compact, thumbnails: thumbnails)
+                }
+                ForEach(preferences.installed, id: \.id) { item in
+                    let title = item.name == item.id.uuidString ? tr("Unavailable") : item.name
+                    PetChoice(choice: .imported(item.id), title: title, compact: compact, thumbnails: thumbnails)
+                }
+            }
+            .frame(maxWidth: 520)
+            .disabled(preferences.loading)
             if let error = preferences.failure {
                 Label(errorText(error), systemImage: "exclamationmark.triangle")
                     .foregroundStyle(.orange).font(.callout).fixedSize(horizontal: false, vertical: true)
@@ -62,11 +52,7 @@ struct PetSettingsView: View {
             preferences.load(url)
             return true
         }
-        .task { await preferences.discover() }
-        .confirmationDialog(tr("Remove imported copy"), isPresented: $removing, titleVisibility: .visible) {
-            Button(tr("Remove"), role: .destructive) { preferences.removeCopy() }
-            Button(tr("Cancel"), role: .cancel) {}
-        } message: { Text(tr("The original pet stays in its source folder.")) }
+        .task(id: ObjectIdentifier(thumbnails)) { await preferences.discover() }
     }
 
     private var importMenu: some View {
@@ -84,7 +70,7 @@ struct PetSettingsView: View {
             }
             Divider()
             Button(tr("File or folder…"), action: preferences.chooseFile)
-            Button(tr("Refresh")) { Task { await preferences.discover() } }
+            Button(tr("Refresh")) { thumbnails = PetThumbnails() }
         }
         .fixedSize()
     }
@@ -137,12 +123,114 @@ struct PetSettingsView: View {
         preferences.pins.swapAt(index, index + step)
     }
 
-    private func errorText(_ error: PetError) -> String {
+    private func errorText(_ error: PetPreferences.Failure) -> String {
         switch error {
-        case .package: tr("Choose a Codex or Petdex package with pet.json and a local sprite sheet.")
-        case .size: tr("Use a sprite sheet up to 20 MB, a ZIP up to 24 MB and a manifest up to 64 KB.")
-        case .sheet: tr("Use a 1536 × 1872 or 1536 × 2288 PNG or WebP sprite sheet.")
-        case .storage: tr("Could not update the local pet library.")
+        case .unavailable(let choice): choice.loadError
+        case .file(.package): tr("Choose a Codex or Petdex package with pet.json and a local sprite sheet.")
+        case .file(.size): tr("Use a sprite sheet up to 20 MB, a ZIP up to 24 MB and a manifest up to 64 KB.")
+        case .file(.sheet): tr("Use a 1536 × 1872 or 1536 × 2288 PNG or WebP sprite sheet.")
+        case .file(.storage): tr("Could not update the local pet library.")
         }
+    }
+}
+
+/// Serialize decoding away from the main actor. Only small idle frames survive
+/// in this cache, which is scoped to the current settings visit and refresh.
+private actor PetThumbnails {
+    private let images = NSCache<NSURL, CGImage>()
+
+    init() { images.countLimit = 48 }
+
+    func image(at url: URL) throws -> CGImage {
+        try Task.checkCancellation()
+        if let image = images.object(forKey: url as NSURL) { return image }
+        let image = try PetPackage.thumbnail(from: url)
+        images.setObject(image, forKey: url as NSURL)
+        return image
+    }
+}
+
+private struct PetChoice: View {
+    let choice: PetSelection
+    let title: String
+    let compact: Bool
+    let thumbnails: PetThumbnails
+    private let preferences = PetPreferences.shared
+    @State private var thumbnail: CGImage?
+    @State private var unavailable = false
+    @State private var removing = false
+
+    private var description: String {
+        let origin = switch choice {
+        case .builtIn: tr("Built-in")
+        case .imported: tr("Imported")
+        }
+        return title + " · " + (unavailable ? choice.loadError : origin)
+    }
+
+    var body: some View {
+        let selected = preferences.selected == choice
+        let height: CGFloat = compact ? 48 : 72
+        let shape = RoundedRectangle(cornerRadius: 12)
+        Button {
+            preferences.select(choice)
+        } label: {
+            VStack(spacing: 6) {
+                Group {
+                    if let thumbnail {
+                        Image(decorative: thumbnail, scale: 2).resizable().interpolation(.high).scaledToFit()
+                    } else if unavailable {
+                        Image(systemName: "exclamationmark.triangle").font(.title2).foregroundStyle(.orange)
+                    } else {
+                        ProgressView().controlSize(.small)
+                    }
+                }
+                .frame(width: height * 192 / 208, height: height)
+                Text(verbatim: title).font(.caption.weight(selected ? .semibold : .regular))
+                    .lineLimit(1).minimumScaleFactor(0.75)
+            }
+            .padding(.horizontal, 3).padding(.vertical, 9)
+            .frame(maxWidth: .infinity)
+            .background(selected ? Palette.selected : Palette.sidebar, in: shape)
+            .overlay(shape.strokeBorder(selected ? Palette.accent : .secondary.opacity(0.2),
+                                        lineWidth: selected ? 2 : 1))
+            .overlay(alignment: .topTrailing) {
+                if selected {
+                    Image(systemName: "checkmark.circle.fill")
+                        .foregroundStyle(.white, Palette.accent).padding(4)
+                }
+            }
+            .contentShape(shape)
+        }
+        .buttonStyle(.plain)
+        .help(description)
+        .accessibilityLabel(description)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+        .overlay(alignment: .topLeading) {
+            if case .imported(let id) = choice {
+                if selected || unavailable {
+                    Button { removing = true } label: {
+                        Image(systemName: "trash").frame(width: 20, height: 20)
+                            .background(Palette.surface, in: Circle())
+                    }
+                    .buttonStyle(.plain).padding(3)
+                    .help(tr("Remove imported copy")).accessibilityLabel(tr("Remove imported copy"))
+                    .confirmationDialog(tr("Remove imported copy"), isPresented: $removing, titleVisibility: .visible) {
+                        Button(tr("Remove"), role: .destructive) { preferences.removeCopy(id) }
+                        Button(tr("Cancel"), role: .cancel) {}
+                    } message: { Text(tr("The original pet stays in its source folder.")) }
+                } else {
+                    Image(systemName: "tray.and.arrow.down").font(.caption).foregroundStyle(.secondary)
+                        .padding(5).allowsHitTesting(false).accessibilityHidden(true)
+                }
+            }
+        }
+        .task(id: ObjectIdentifier(thumbnails)) {
+            let image = try? await thumbnails.image(at: choice.packageURL)
+            guard !Task.isCancelled else { return }
+            thumbnail = image
+            unavailable = image == nil
+        }
+        .onDisappear { thumbnail = nil }
     }
 }

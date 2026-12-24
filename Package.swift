@@ -13,7 +13,7 @@ let package = Package(
         .executable(name: "makkuro", targets: ["ScopeCLI"]),
     ],
     targets: [
-        .target(name: "Kotodama", resources: [.process("Resources")]),
+        .target(name: "Kotodama", resources: [.process("Resources"), .copy("Pets")]),
         .target(name: "Susuwatari"),
         .target(name: "Calcifer", dependencies: ["Susuwatari"]),
         .target(name: "Dango", dependencies: ["Susuwatari"]),

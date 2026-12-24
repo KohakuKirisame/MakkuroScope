@@ -44,9 +44,13 @@ Choose **Follow System**, **Light** or **Dark** for appearance. Pick one of five
 
 Makkuro’s pose and badge reflect charging, recording, drive tests, inspection and other activity. Click the mascot in the top left for an original pop-culture riff. Click again or choose **Another line** to draw a new one. The 75 lines play in shuffled order without repeats until the deck is exhausted. Press **Esc** to dismiss the card.
 
-In **Settings → Desktop pet**, enable a floating companion that stays visible while you work. Drag it to move, click for a line or right-click for options. Random lines appear every 8–20 minutes and can be turned off. Choose up to six readings. The defaults show power entering the battery and the AppleSMC system power reading (PSTR). Missing measurements display a dash.
+In **Settings → Desktop pet**, pick a thumbnail to switch between Makkuro, Marisa Kirisame, Mizutsune, Faputa and your imported pets. All four built-ins have nine animated states, sixteen gaze directions and a live status badge. The app remembers your selection. Turn on **Desktop pet** to show the companion above your windows.
 
-Use **Import** to select a locally installed Codex or Petdex pet, a folder containing `pet.json`, a ZIP package or a PNG/WebP sprite sheet. The importer supports 1,536 × 1,872 and 1,536 × 2,288 sheets. Imported pets stay on your Mac.
+Drag it to move, click for a line or right-click for options. Random lines appear every 8–20 minutes and can be turned off. Choose up to six readings. The defaults show power entering the battery and the AppleSMC system power reading (PSTR). Missing measurements display a dash.
+
+Choose **Import** to select a locally installed Codex or Petdex pet, or drop a pet folder, `pet.json`, ZIP package or PNG/WebP sprite sheet on the settings card. The imported copy appears in the same grid and becomes active. Select its thumbnail to remove the local copy. The original stays in its source folder.
+
+Built-in and imported pets use a `pet.json` manifest and an eight-column transparent sprite sheet with 192 × 208 pixel cells. Version 1 sheets are 1,536 × 1,872 pixels. Version 2 adds two rows of gaze directions for a total of 1,536 × 2,288 pixels. The built-in packages live in [Sources/Kotodama/Pets](Sources/Kotodama/Pets).
 
 ## Investigate a problem
 

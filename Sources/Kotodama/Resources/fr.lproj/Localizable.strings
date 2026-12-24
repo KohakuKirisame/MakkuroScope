@@ -1702,6 +1702,10 @@
 "Baseline mean {0}, load mean {1}, recovery mean {2}. Other activity and thermal lag can also affect the reading." = "Moyenne de référence {0}, en charge {1}, en récupération {2}. D’autres activités et l’inertie thermique peuvent aussi influencer la mesure.";
 "Local {0} experiment" = "Expérience locale ({0})";
 "Desktop pet" = "Compagnon de bureau";
+"Marisa Kirisame" = "Marisa Kirisame";
+"Mizutsune" = "Mizutsune";
+"Faputa" = "Faputa";
+"Imported pets" = "Compagnons importés";
 "Hide desktop pet" = "Masquer le compagnon de bureau";
 "Choose a pet folder, pet.json, ZIP, PNG or WebP sprite sheet." = "Choisissez un dossier, un fichier pet.json, un ZIP ou une planche d’animation PNG ou WebP.";
 "Remove imported copy" = "Supprimer la copie importée";
@@ -1745,3 +1749,7 @@
 "Enter a value from {0} to 60 seconds." = "Saisissez une valeur entre {0} et 60 secondes.";
 "From {0} to 60 seconds, in {1} second steps. Manual refresh and hardware changes update immediately." = "De {0} à 60 secondes par pas de {1} seconde. L’actualisation manuelle et les changements de matériel déclenchent une mesure immédiate.";
 "Short intervals use more power. Long intervals can miss brief changes." = "Les intervalles courts consomment plus d’énergie. Les intervalles longs peuvent masquer des variations brèves.";
+"Imported" = "Importé";
+"This imported pet is missing or damaged. Import it again or choose another pet." = "Ce compagnon importé est introuvable ou endommagé. Importez-le à nouveau ou choisissez-en un autre.";
+"This built-in pet could not be loaded. Choose another pet." = "Impossible de charger ce compagnon intégré. Choisissez-en un autre.";
+"Makkuro" = "Makkuro";

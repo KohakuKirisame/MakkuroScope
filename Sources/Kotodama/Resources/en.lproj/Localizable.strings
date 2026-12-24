@@ -1702,6 +1702,10 @@
 "Baseline mean {0}, load mean {1}, recovery mean {2}. Other activity and thermal lag can also affect the reading." = "Baseline mean {0}, load mean {1}, recovery mean {2}. Other activity and thermal lag can also affect the reading.";
 "Local {0} experiment" = "Local {0} experiment";
 "Desktop pet" = "Desktop pet";
+"Marisa Kirisame" = "Marisa Kirisame";
+"Mizutsune" = "Mizutsune";
+"Faputa" = "Faputa";
+"Imported pets" = "Imported pets";
 "Hide desktop pet" = "Hide desktop pet";
 "Choose a pet folder, pet.json, ZIP, PNG or WebP sprite sheet." = "Choose a pet folder, pet.json, ZIP, PNG or WebP sprite sheet.";
 "Remove imported copy" = "Remove imported copy";
@@ -1745,3 +1749,7 @@
 "Enter a value from {0} to 60 seconds." = "Enter a value from {0} to 60 seconds.";
 "From {0} to 60 seconds, in {1} second steps. Manual refresh and hardware changes update immediately." = "From {0} to 60 seconds, in {1} second steps. Manual refresh and hardware changes update immediately.";
 "Short intervals use more power. Long intervals can miss brief changes." = "Short intervals use more power. Long intervals can miss brief changes.";
+"Imported" = "Imported";
+"This imported pet is missing or damaged. Import it again or choose another pet." = "This imported pet is missing or damaged. Import it again or choose another pet.";
+"This built-in pet could not be loaded. Choose another pet." = "This built-in pet could not be loaded. Choose another pet.";
+"Makkuro" = "Makkuro";

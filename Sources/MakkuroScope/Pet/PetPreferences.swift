@@ -5,19 +5,44 @@ import Kotodama
 import Observation
 import UniformTypeIdentifiers
 
+@MainActor
+extension PetSelection {
+    var packageURL: URL {
+        switch self {
+        case .builtIn(let pet): pet.packageURL
+        case .imported(let id): PetPreferences.library.appending(path: id.uuidString, directoryHint: .isDirectory)
+        }
+    }
+
+    var loadError: String {
+        switch self {
+        case .builtIn: tr("This built-in pet could not be loaded. Choose another pet.")
+        case .imported: tr("This imported pet is missing or damaged. Import it again or choose another pet.")
+        }
+    }
+}
+
 @MainActor @Observable
 final class PetPreferences {
+    enum Failure {
+        case unavailable(PetSelection)
+        case file(PetError)
+    }
+
     static let shared = PetPreferences()
     static let defaults = ["battery.charge.watts", "system.consumption.watts"]
     static let limit = 6
-    private static let library = URL.applicationSupportDirectory.appending(path: "MakkuroScope/Pets")
+    fileprivate static let library = URL.applicationSupportDirectory.appending(path: "MakkuroScope/Pets")
     private let store = UserDefaults.standard
-    private(set) var selected: UUID?
+    private(set) var selected: PetSelection {
+        didSet { store.set(selected.storedValue, forKey: "pet.selected") }
+    }
     private(set) var sprite: PetPackage?
-    private(set) var installed: [(url: URL, name: String)] = []
+    private(set) var installed: [(id: UUID, name: String)] = []
     private(set) var sources: [(origin: String, url: URL, name: String)] = []
     private(set) var loading = false
-    private(set) var failure: PetError?
+    private(set) var failure: Failure?
+    @ObservationIgnored private var libraryRevision = 0
     @ObservationIgnored var onChange: (() -> Void)?
 
     var enabled: Bool {
@@ -45,7 +70,7 @@ final class PetPreferences {
         let defaults = UserDefaults.standard
         enabled = defaults.bool(forKey: "pet.enabled")
         bubbles = defaults.object(forKey: "pet.bubbles") as? Bool ?? true
-        selected = defaults.string(forKey: "pet.selected").flatMap(UUID.init(uuidString:))
+        selected = PetSelection(storedValue: defaults.string(forKey: "pet.selected"))
         let saved = defaults.stringArray(forKey: "pet.pins") ?? Self.defaults
         var seen = Set<String>()
         pins = Array(saved.filter { !$0.isEmpty && seen.insert($0).inserted }.prefix(Self.limit))
@@ -54,6 +79,7 @@ final class PetPreferences {
     // Only scan the two local pet folders when the user opens the settings.
     func discover() async {
         let library = Self.library
+        let revision = libraryRevision
         let result = await Task.detached(priority: .utility) {
             let home = URL.homeDirectory
             let codex = ProcessInfo.processInfo.environment["CODEX_HOME"].flatMap {
@@ -63,29 +89,33 @@ final class PetPreferences {
             let sources = roots.flatMap { origin, root in
                 PetPackage.discover(in: root.appending(path: "pets")).map { (origin, $0.url, $0.name) }
             }
-            return (PetPackage.discover(in: library), sources)
+            return (PetPackage.discover(in: library, includingDamaged: true), sources)
         }.value
-        if !Task.isCancelled {
-            installed = result.0.filter { UUID(uuidString: $0.url.lastPathComponent) != nil }
-            sources = result.1
+        guard !Task.isCancelled else { return }
+        // A concurrent install or removal may have changed the library during the scan.
+        guard revision == libraryRevision else { return await discover() }
+        installed = result.0.compactMap { item in
+            UUID(uuidString: item.url.lastPathComponent).map { ($0, item.name) }
+        }
+        sources = result.1
+        if case .unavailable = failure { failure = nil }
+        if case .imported(let id) = selected, !installed.contains(where: { $0.id == id }) {
+            if sprite != nil {
+                sprite = nil
+                onChange?()
+            }
+            failure = .unavailable(selected)
+        } else if enabled {
             loadIfNeeded()
         }
     }
 
     func loadIfNeeded() {
-        if let selected, sprite == nil, !loading { select(selected) }
+        if sprite == nil { select(selected) }
     }
 
-    func select(_ id: UUID?) {
-        guard !loading else { return }
-        guard let id else {
-            sprite = nil
-            failure = nil
-            selected = nil
-            store.removeObject(forKey: "pet.selected")
-            return
-        }
-        load(Self.library.appending(path: id.uuidString), existing: id)
+    func select(_ choice: PetSelection) {
+        load(choice.packageURL, existing: choice)
     }
 
     func chooseFile() {
@@ -100,7 +130,7 @@ final class PetPreferences {
         if panel.runModal() == .OK, let url = panel.url { load(url) }
     }
 
-    func load(_ url: URL, existing: UUID? = nil) {
+    func load(_ url: URL, existing: PetSelection? = nil) {
         guard !loading else { return }
         loading = true
         failure = nil
@@ -108,33 +138,47 @@ final class PetPreferences {
         Task {
             defer { loading = false }
             do {
-                let (pet, id) = try await Task.detached(priority: .userInitiated) {
+                let (pet, choice) = try await Task.detached(priority: .userInitiated) { () -> (PetPackage, PetSelection) in
+                    if let existing { return (try PetPackage(from: url), existing) }
                     let access = url.startAccessingSecurityScopedResource()
                     defer { if access { url.stopAccessingSecurityScopedResource() } }
                     let pet = try PetPackage(from: url)
-                    let id = try existing ?? pet.install(in: library)
-                    return (pet, id)
+                    return (pet, .imported(try pet.install(in: library)))
                 }.value
+                // Keep the previous selection and animation intact until the new package is ready.
                 sprite = pet
-                selected = id
-                store.set(id.uuidString, forKey: "pet.selected")
-                if existing == nil {
-                    installed.append((library.appending(path: id.uuidString), pet.name))
+                selected = choice
+                failure = nil
+                if existing == nil, case .imported(let id) = choice {
+                    libraryRevision += 1
+                    installed.removeAll { $0.id == id }
+                    installed.append((id, pet.name))
+                    installed.sort { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
                     enabled = true
+                } else {
+                    onChange?()
                 }
             } catch {
-                failure = error as? PetError ?? .package
+                if let existing { failure = .unavailable(existing) }
+                else { failure = .file(error as? PetError ?? .package) }
             }
         }
     }
 
-    func removeCopy() {
-        guard let selected, !loading else { return }
-        let url = Self.library.appending(path: selected.uuidString)
+    func removeCopy(_ id: UUID) {
+        guard !loading, installed.contains(where: { $0.id == id }) else { return }
+        let choice = PetSelection.imported(id)
         do {
-            try FileManager.default.trashItem(at: url, resultingItemURL: nil)
-            installed.removeAll { $0.url.lastPathComponent == selected.uuidString }
-            select(nil)
-        } catch { failure = .storage }
+            try FileManager.default.trashItem(at: choice.packageURL, resultingItemURL: nil)
+            libraryRevision += 1
+            installed.removeAll { $0.id == id }
+            failure = nil
+            if selected == choice {
+                selected = .makkuro
+                sprite = nil
+                onChange?()
+                if enabled { loadIfNeeded() }
+            }
+        } catch { failure = .file(.storage) }
     }
 }

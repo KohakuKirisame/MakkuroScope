@@ -32,6 +32,19 @@ extension CompanionMood {
     }
 }
 
+struct CompanionBadge: View {
+    let mood: CompanionMood
+    let small: Bool
+
+    var body: some View {
+        Image(systemName: mood.symbol).font(.system(size: small ? 10 : 20, weight: .bold))
+            .foregroundStyle(mood.tint)
+            .frame(width: small ? 18 : 34, height: small ? 18 : 34)
+            .background(Palette.surface, in: Circle())
+            .overlay(Circle().strokeBorder(mood.tint.opacity(0.4)))
+    }
+}
+
 /// The same mascot poses and status badge appear in the sidebar and the menu bar panel.
 struct CompanionPortrait: View {
     let mood: CompanionMood
@@ -60,11 +73,7 @@ struct CompanionPortrait: View {
         }
         .frame(width: scale, height: scale)
         .overlay(alignment: .bottomTrailing) {
-            Image(systemName: mood.symbol).font(.system(size: small ? 10 : 20, weight: .bold))
-                .foregroundStyle(mood.tint)
-                .frame(width: small ? 18 : 34, height: small ? 18 : 34)
-                .background(Palette.surface, in: Circle())
-                .overlay(Circle().strokeBorder(mood.tint.opacity(0.4)))
+            CompanionBadge(mood: mood, small: small)
                 .offset(x: small ? 3 : -1, y: small ? 1 : -2)
         }
         .animation(reduceMotion ? nil : .easeInOut(duration: 0.22), value: mood)
