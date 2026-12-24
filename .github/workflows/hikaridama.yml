@@ -84,6 +84,8 @@ jobs:
           node --input-type=module <<'JS'
           import { writeFile } from "node:fs/promises";
           import { setTimeout as sleep } from "node:timers/promises";
+          // Keep the maintenance secret on the direct Worker origin.
+          const website = "https://makkuroscope.app";
           const service = "https://makkuroscope-hikaridama.kohaku-8e0.workers.dev";
           if (!process.env.PUBLISH_SECRET) throw new Error("Missing publish credential");
           let ready = false;
@@ -103,8 +105,8 @@ jobs:
           if (data.threshold !== 1 || !Array.isArray(data.months) || !Array.isArray(data.weeks) ||
               data.interfaces?.threshold !== 5 || !Array.isArray(data.interfaces.items)) throw new Error("Invalid publication");
           await writeFile("statistics.json",JSON.stringify(data,null,2));
-          let text = "## [MakkuroScope community data]("+service+"/#usage)\n\n[Last 7 and 30 days]("+service+"/v3/statistics) · [Calendar history]("+service+"/v2/statistics)\n\n";
-          text += "[Interface changes]("+service+"/diagnostics#interfaces) · "+data.interfaces.items.length+" published signals\n\n";
+          let text = "## [MakkuroScope community data]("+website+"/#usage)\n\n[Last 7 and 30 days]("+website+"/v3/statistics) · [Calendar history]("+website+"/v2/statistics)\n\n";
+          text += "[Interface changes]("+website+"/diagnostics#interfaces) · "+data.interfaces.items.length+" published signals\n\n";
           for (const period of [...data.weeks.slice(0,1), ...data.months.slice(0,1)]) {
             text += "### "+(period.week ? "Week of "+period.week : period.month)+" · "+period.installations+(period.installations === 1 ? " installation" : " installations")+"\n\n";
             for(const g of period.groups) {

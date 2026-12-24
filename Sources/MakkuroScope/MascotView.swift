@@ -3,6 +3,7 @@
 import AppKit
 import SwiftUI
 import Kotodama
+import Hikaridama
 
 extension CompanionMood {
     var symbol: String {
@@ -78,17 +79,44 @@ struct CompanionPortrait: View {
     }
 }
 
-struct MascotView: View {
+struct AboutView: View {
     let mood: CompanionMood
     let lineID: String
     let again: () -> Void
     let close: () -> Void
+    private enum CheckState {
+        case idle, checking, current, available(String), failed
+    }
+    private let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
+    @State private var state: CheckState = .idle
+    @State private var checkID = 0
 
     var body: some View {
+        ViewThatFits(in: .vertical) {
+            content.fixedSize(horizontal: false, vertical: true)
+            ScrollView { content }
+        }
+        .padding(18).frame(width: 322)
+        .background(Palette.surface, in: RoundedRectangle(cornerRadius: 18))
+        .overlay(RoundedRectangle(cornerRadius: 18).strokeBorder(.quaternary))
+        .shadow(color: .black.opacity(0.20), radius: 16, y: 6)
+        .task(id: checkID) {
+            guard checkID > 0, let version else { return }
+            do {
+                let latest = try await ReleaseCheck.check(current: version)
+                try Task.checkCancellation()
+                state = latest.map(CheckState.available) ?? .current
+            } catch {
+                if !Task.isCancelled { state = .failed }
+            }
+        }
+    }
+
+    private var content: some View {
         let lines = Presentation.shared.labels.catalog.lines
-        VStack(spacing: 14) {
+        return VStack(spacing: 14) {
             HStack {
-                Text(verbatim: PetPreferences.shared.displayName)
+                Text(tr("About MakkuroScope"))
                     .font(.headline).lineLimit(1).truncationMode(.tail)
                 Spacer()
                 Button(action: close) { Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary) }
@@ -98,8 +126,9 @@ struct MascotView: View {
                     .keyboardShortcut(.cancelAction)
             }
             CompanionPortrait(mood: mood, small: false)
-            Label(tr(mood.caption), systemImage: mood.symbol)
+            Label(PetPreferences.shared.displayName + " · " + tr(mood.caption), systemImage: mood.symbol)
                 .font(.subheadline.weight(.semibold))
+                .lineLimit(1).truncationMode(.middle)
                 .foregroundStyle(mood.tint)
             Divider()
             Text(verbatim: lines[lineID] ?? "")
@@ -110,10 +139,37 @@ struct MascotView: View {
                 .accessibilityIdentifier("mascot-caption")
             Button(action: again) { Label(tr("Another line"), systemImage: "shuffle") }
                 .controlSize(.large)
+            Divider()
+            VStack(spacing: 8) {
+                HStack {
+                    Text(tr("Version {0}", version ?? tr("Unavailable"))).monospacedDigit()
+                        .foregroundStyle(.secondary).textSelection(.enabled)
+                    Spacer(minLength: 6)
+                    if case .checking = state {
+                        ProgressView().controlSize(.small)
+                        Text(tr("Checking…"))
+                    } else {
+                        Button(tr("Check for Updates")) {
+                            state = .checking
+                            checkID += 1
+                        }
+                        .disabled(version == nil)
+                        .help(tr("Check the latest release on GitHub"))
+                    }
+                }
+                switch state {
+                case .idle, .checking: EmptyView()
+                case .current:
+                    Label(tr("No newer release found."), systemImage: "checkmark.circle")
+                        .foregroundStyle(.secondary)
+                case .available(let latest):
+                    Link(tr("Download version {0}", latest), destination: ReleaseCheck.releases)
+                case .failed:
+                    Text(tr("Update check failed. Try again later.")).foregroundStyle(.secondary)
+                    Link(tr("View release on GitHub"), destination: ReleaseCheck.releases)
+                }
+            }
+            .font(.callout)
         }
-        .padding(18).frame(width: 322)
-        .background(Palette.surface, in: RoundedRectangle(cornerRadius: 18))
-        .overlay(RoundedRectangle(cornerRadius: 18).strokeBorder(.quaternary))
-        .shadow(color: .black.opacity(0.20), radius: 16, y: 6)
     }
 }

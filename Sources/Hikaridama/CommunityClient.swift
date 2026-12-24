@@ -39,12 +39,26 @@ public struct CommunityClient: Sendable {
     /// One ephemeral connection per explicit operation. No redirects, cookies, URL cache or credentials.
     public func request(_ method: String, path: String, body: Data? = nil, bearer: String? = nil) async throws -> Data {
         guard let endpoint else { throw CommunityError.unconfigured }
-        let allowed = path.hasPrefix("/v1/") || (method == "GET" && path == "/v2/statistics")
+        let allowed = path.hasPrefix("/v1/") || (method == "GET" && path == "/v3/statistics")
             || (method == "POST" && ["/v2/usage", "/v2/interfaces", "/v3/usage", "/v3/usage/status"].contains(path))
         guard allowed, !path.contains(".."), !path.contains("#"),
               let url = URL(string: path, relativeTo: endpoint)?.absoluteURL, url.host == endpoint.host,
               url.scheme == endpoint.scheme, url.port == nil, (body?.count ?? 0) <= 32_768,
               ["GET", "POST", "PUT", "DELETE"].contains(method) else { throw CommunityError.badRequest }
+        var request = URLRequest(url: url)
+        request.httpMethod = method
+        request.httpBody = body
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+        request.setValue("MakkuroScope", forHTTPHeaderField: "User-Agent")
+        if body != nil { request.setValue("application/json", forHTTPHeaderField: "Content-Type") }
+        if let bearer { request.setValue("Bearer " + bearer, forHTTPHeaderField: "Authorization") }
+        return try await HikaridamaHTTP.send(request)
+    }
+}
+
+/// Shared transport rules. The community and release clients construct independent requests.
+enum HikaridamaHTTP {
+    static func send(_ request: URLRequest) async throws -> Data {
         let config = URLSessionConfiguration.ephemeral
         config.httpShouldSetCookies = false
         config.httpCookieStorage = nil
@@ -54,13 +68,6 @@ public struct CommunityClient: Sendable {
         config.timeoutIntervalForResource = 35
         let session = URLSession(configuration: config, delegate: NoRedirect(), delegateQueue: nil)
         defer { session.invalidateAndCancel() }
-        var request = URLRequest(url: url)
-        request.httpMethod = method
-        request.httpBody = body
-        request.setValue("application/json", forHTTPHeaderField: "Accept")
-        request.setValue("MakkuroScope", forHTTPHeaderField: "User-Agent")
-        if body != nil { request.setValue("application/json", forHTTPHeaderField: "Content-Type") }
-        if let bearer { request.setValue("Bearer " + bearer, forHTTPHeaderField: "Authorization") }
         try Task.checkCancellation()
         let (bytes, response) = try await session.bytes(for: request)
         guard let http = response as? HTTPURLResponse else { throw CommunityError.invalidResponse }

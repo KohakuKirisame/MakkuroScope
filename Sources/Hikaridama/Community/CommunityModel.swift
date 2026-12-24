@@ -59,7 +59,7 @@ public final class CommunityModel {
     }
 
     nonisolated private static func fetchStatistics(request: @Sendable (String) async throws -> Data) async -> Result<CommunityStatistics, Error> {
-        do { return .success(try CommunityStatistics.decode(await request("/v2/statistics"))) }
+        do { return .success(try CommunityStatistics.decode(await request("/v3/statistics"))) }
         catch { return .failure(error) }
     }
 

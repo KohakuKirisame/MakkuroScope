@@ -7,18 +7,10 @@ import Hikaridama
 struct CommunityView: View {
     let compact: Bool
     @State private var model = CommunityModel()
-    @State private var page: CommunityPage?
-    @State private var weekID = ""
-    @State private var monthID = ""
+    @State private var page: CommunityPage = .week
     @State private var query = ""
     @State private var category: CommunityCategory?
     @State private var compatibility: CommunityCompatibility?
-
-    private var selectedPage: CommunityPage {
-        if let page { return page }
-        if let statistics = model.statistics, statistics.weeks.isEmpty, !statistics.months.isEmpty { return .month }
-        return .week
-    }
 
     var body: some View {
         ScrollView {
@@ -57,13 +49,13 @@ struct CommunityView: View {
                     }
                     .font(.callout)
                 }
-                Picker(tr("Community data"), selection: Binding<CommunityPage>(get: { selectedPage }, set: { page = $0 })) {
-                    Text(tr("Week")).tag(CommunityPage.week)
-                    Text(tr("Month")).tag(CommunityPage.month)
+                Picker(tr("Community data"), selection: $page) {
+                    Text(tr("Last 7 days")).tag(CommunityPage.week)
+                    Text(tr("Last 30 days")).tag(CommunityPage.month)
                     Text(tr("Compatibility")).tag(CommunityPage.compatibility)
                 }
                 .pickerStyle(.segmented).labelsHidden()
-                switch selectedPage {
+                switch page {
                 case .week, .month: statistics
                 case .compatibility: library
                 }
@@ -77,51 +69,32 @@ struct CommunityView: View {
     @ViewBuilder private var statistics: some View {
         if let issue = model.statisticsIssue { Text(translated(issue)).font(.callout).foregroundStyle(.orange) }
         if let statistics = model.statistics {
-            if selectedPage == .week {
-                distributions(statistics.weeks, selection: $weekID, label: tr("Week starting Monday (UTC)"),
-                              empty: tr("No weekly summaries published yet."))
+            let window = page == .week ? statistics.week : statistics.month
+            Text(verbatim: "\(window.from) – \(window.through) UTC")
+                .monospacedDigit().font(.callout.weight(.medium))
+            if window.installations == 0 {
+                Text(tr("No usage summaries for these dates yet.")).foregroundStyle(.secondary)
             } else {
-                distributions(statistics.months, selection: $monthID, label: tr("UTC month"),
-                              empty: tr("No monthly summaries published yet."))
+                Text(window.installations == 1 ? tr("1 participating installation")
+                     : tr("{0} participating installations", window.installations.formatted())).font(.callout)
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), alignment: .top), count: compact ? 1 : 2),
+                          alignment: .leading, spacing: 14) {
+                    ForEach(window.orderedGroups) { group in
+                        CommunityDistribution(group: group)
+                    }
+                }
+                .id(window.days)
             }
             VStack(alignment: .leading, spacing: 7) {
                 Text(tr("Voluntary participation")).font(.headline)
-                Text(tr("Only installations that opted in contribute to these statistics. Each counts once per UTC week or calendar month, even with multiple daily summaries. Shared diagnostics are excluded."))
-                    .font(.caption).foregroundStyle(.secondary)
-                Text(tr("For each model or version field, the first value received per installation counts. Power and speed use each metric’s valid samples. Missing readings are excluded."))
-                    .font(.caption).foregroundStyle(.secondary)
-                Text(statistics.threshold == 1
-                     ? tr("Public statistics include groups with just one contributing installation.")
-                     : tr("Groups contributed by fewer than {0} installations are hidden. Visible percentages use each metric's valid total, including hidden groups; displayed bars may sum to less than 100%. A fully hidden metric withholds its valid total.", statistics.threshold))
-                    .font(.caption).foregroundStyle(.secondary)
-                if let date = statistics.generatedDate {
-                    Text(tr("Published ") + localDate(date, date: .abbreviated, time: .shortened))
-                        .font(.caption2).foregroundStyle(.secondary)
-                }
+                Text(tr("Each opt-in installation counts once in the last 7 or 30 days, including today in UTC. Older clients may count twice across a month boundary."))
+                Text(tr("Model and version shares use the latest reported values. Power and speed use valid samples. Private reports are excluded."))
+                Text(tr("Public statistics include groups with just one contributing installation."))
+                Text(tr("As of {0}", localDate(statistics.generatedDate, date: .abbreviated, time: .shortened)))
             }
+            .font(.caption).foregroundStyle(.secondary)
         } else if !model.loading {
-            Text(tr("Load public data to view weekly and monthly statistics.")).foregroundStyle(.secondary)
-        }
-    }
-
-    @ViewBuilder private func distributions<Period: CommunityStatisticPeriod>(
-        _ periods: [Period], selection: Binding<String>, label: String, empty: String
-    ) -> some View {
-        if let period = periods.first(where: { $0.id == selection.wrappedValue }) ?? periods.first {
-            Picker(label, selection: Binding(get: { period.id }, set: { selection.wrappedValue = $0 })) {
-                ForEach(periods) { item in Text(item.id).tag(item.id) }
-            }
-            Text(period.installations == 1 ? tr("1 participating installation")
-                 : tr("{0} participating installations", period.installations.formatted())).font(.callout)
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), alignment: .top), count: compact ? 1 : 2),
-                      alignment: .leading, spacing: 14) {
-                ForEach(period.orderedGroups) { group in
-                    CommunityDistribution(group: group)
-                }
-            }
-            .id(period.id)
-        } else {
-            Text(empty).font(.callout).foregroundStyle(.secondary)
+            Text(tr("Load public data to view the last 7 and 30 days.")).foregroundStyle(.secondary)
         }
     }
 
@@ -183,7 +156,6 @@ private struct CommunityDistribution: View {
     @State private var expanded = false
     private var visible: [CommunityStatisticItem] { expanded ? group.items : Array(group.items.prefix(8)) }
     private var total: String {
-        if group.items.isEmpty && group.suppressed { return tr("Valid total withheld") }
         if group.valid == 1 { return group.basis == .samples ? tr("1 valid observation sample") : tr("1 valid installation") }
         return "\(group.valid.formatted()) \(translated(group.basis.label))"
     }
@@ -194,7 +166,7 @@ private struct CommunityDistribution: View {
             Text(total)
                 .font(.caption).foregroundStyle(.secondary)
             if visible.isEmpty {
-                Text(group.suppressed ? tr("All groups are below the publication threshold.") : tr("No valid observations in this period."))
+                Text(tr("No valid observations in this period."))
                     .font(.caption).foregroundStyle(.secondary)
                     .frame(minHeight: 75, alignment: .topLeading)
             } else {
@@ -226,10 +198,6 @@ private struct CommunityDistribution: View {
                     Button(expanded ? tr("Show first 8 groups") : tr("Show all {0} groups", group.items.count)) { expanded.toggle() }
                         .font(.caption)
                 }
-            }
-            if group.suppressed {
-                Label(tr("Small groups hidden"), systemImage: "eye.slash")
-                    .font(.caption2).foregroundStyle(.secondary)
             }
         }
         .padding(12)

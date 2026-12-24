@@ -7,6 +7,7 @@
 /macOS_Hardware_Observability_Features.md
 /*.md
 !/README.md
+!/README.zh-CN.md
 !/CONTRIBUTING.md
 !/AGENTS.md
 

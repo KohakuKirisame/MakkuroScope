@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Use the public origin even when the Worker is requested through another host.
-const origin = "https://makkuroscope-hikaridama.kohaku-8e0.workers.dev";
+const origin = "https://makkuroscope.app";
 export function discovery(
 	zh: boolean,
 	repo: string,

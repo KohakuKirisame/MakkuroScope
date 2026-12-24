@@ -9,6 +9,11 @@ final class Presentation {
     static let shared = Presentation()
     private(set) var labels: PresentationText
     var lineDeck = LineDeck()
+    var aboutLineID: String?
+
+    func showAbout() {
+        aboutLineID = lineDeck.draw(from: labels.catalog.lines)
+    }
     var preferencesChanged: (() -> Void)?
 
     var language: AppLanguage { labels.catalog.language }

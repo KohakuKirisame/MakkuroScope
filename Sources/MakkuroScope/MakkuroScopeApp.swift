@@ -249,7 +249,7 @@ final class MakkuroScopeApp: NSObject, NSApplicationDelegate, NSWindowDelegate, 
         let appItem = main.addItem(withTitle: "MakkuroScope", action: nil, keyEquivalent: "")
         main.setSubmenu(appMenu, for: appItem)
         appMenu.addItem(withTitle: tr("About MakkuroScope"),
-                        action: #selector(NSApplication.orderFrontStandardAboutPanel(_:)), keyEquivalent: "")
+                        action: #selector(about), keyEquivalent: "").target = self
         appMenu.addItem(.separator())
         appMenu.addItem(withTitle: tr("Preferences…"), action: #selector(settings), keyEquivalent: ",").target = self
         appMenu.addItem(.separator())
@@ -272,7 +272,18 @@ final class MakkuroScopeApp: NSObject, NSApplicationDelegate, NSWindowDelegate, 
 
     @objc private func settings() {
         if let setupWindow { setupWindow.makeKeyAndOrderFront(nil); return }
+        Presentation.shared.aboutLineID = nil
         monitor.page = .settings
+        revealDashboard()
+    }
+
+    @objc private func about() {
+        if let setupWindow { setupWindow.makeKeyAndOrderFront(nil); return }
+        revealDashboard()
+        Presentation.shared.showAbout()
+    }
+
+    private func revealDashboard() {
         if let button = statusItem?.button {
             if !panel.isShown { togglePanel(button) }
         } else if window?.isVisible != true { showWindow() }

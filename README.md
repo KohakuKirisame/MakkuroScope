@@ -2,13 +2,21 @@
 
 # MakkuroScope
 
+English · [简体中文](README.zh-CN.md)
+
 **A native macOS system monitor and hardware inspector.** Track Apple Silicon performance, find resource-heavy processes and see what your ports and cables negotiated. Record intermittent issues, review the events around a disconnect and export a report. MakkuroScope runs locally in a window, the menu bar and Terminal.
 
-[Website and screenshots](https://makkuroscope-hikaridama.kohaku-8e0.workers.dev/) · [Latest release](https://github.com/KohakuKirisame/MakkuroScope/releases/latest) · [Ask a question](https://github.com/KohakuKirisame/MakkuroScope/issues/new)
+[Website and screenshots](https://makkuroscope.app/) · [Latest release](https://github.com/KohakuKirisame/MakkuroScope/releases/latest) · [Ask a question](https://github.com/KohakuKirisame/MakkuroScope/issues/new)
 
-[Download MakkuroScope 1.0.0 for Apple silicon](https://github.com/KohakuKirisame/MakkuroScope/releases/download/v1.0.0/MakkuroScope-1.0.0-arm64.dmg) · macOS 14 or later · [Release notes](https://github.com/KohakuKirisame/MakkuroScope/releases/tag/v1.0.0)
+[Download MakkuroScope 1.0.1 for Apple silicon](https://github.com/KohakuKirisame/MakkuroScope/releases/download/v1.0.1/MakkuroScope-1.0.1-arm64.dmg) · macOS 14 or later · [Release notes](https://github.com/KohakuKirisame/MakkuroScope/releases/tag/v1.0.1)
 
-The DMG, app and CLI are signed with an Apple Development certificate. This release is **not notarized**. Gatekeeper may block it on another Mac. You can also [build from source](#build-and-run).
+Open the DMG and drag **MakkuroScope** into **Applications**. If you are updating, quit the running app first and replace the old copy. The optional CLI and both READMEs are in **Command Line Tools**.
+
+## Gatekeeper
+
+1. Open **MakkuroScope** from **Applications**. If macOS can’t verify the app, dismiss the alert.
+2. Go to **System Settings → Privacy & Security**. Scroll to **Security** and find the notice for MakkuroScope.
+3. Click **Open Anyway**, authenticate if prompted, then click **Open**.
 
 ## Explore your hardware
 
@@ -52,7 +60,9 @@ Open **Settings** in the sidebar or menu bar panel, or press **⌘,** in the win
 
 Choose **Follow System**, **Light** or **Dark** for appearance. Pick one of five palettes or set background and highlight colors separately for light and dark mode. Drop a JPEG, PNG, TIFF, HEIC, AVIF, AV1 still picture or WebP image into the background area and adjust its opacity. The app keeps a local copy up to 4,096 pixels on the long side.
 
-The top-left mascot and its line card follow the pet you select, even if the floating pet is hidden. Its animation and badge respond to charging, recording, inspection, controlled experiments, drive tests and other activity. Click the mascot in the top left for an original pop-culture riff. Click again or choose **Another line** to draw a new one. The 75 lines play in shuffled order without repeats until the deck is exhausted. Press **Esc** to dismiss the card.
+Click the **top-left mascot** in the window or menu bar panel to open **About MakkuroScope**. The portrait and badge follow your selected pet, even if the floating pet is hidden. They respond to charging, recording, inspection, controlled experiments and drive tests. Click the mascot again or choose **Another line** for a new pop-culture riff. The 75 original lines shuffle without repeats until the deck runs out. Press **Esc** to close the card.
+
+The installed version appears below the mascot and its line. **Check for Updates** contacts GitHub only when clicked. If a newer stable release is available, follow the download link to GitHub and install the new DMG.
 
 In **Settings → Desktop pet**, pick a thumbnail to switch between Makkuro, Marisa Kirisame, Mizutsune, Faputa and your imported pets. All four built-ins have nine animated states, sixteen gaze directions and a live status badge. The app remembers your selection. Turn on **Desktop pet** to show the companion above your windows.
 
@@ -60,7 +70,7 @@ Drag it to move, click for a line or right-click for options. Random lines appea
 
 Choose **Import** to select a locally installed Codex or Petdex pet, or drop a pet folder, `pet.json`, ZIP package or PNG/WebP sprite sheet on the settings card. The imported copy appears in the same grid and becomes active. Select its thumbnail to remove the local copy. The original stays in its source folder.
 
-Built-in and imported pets use a `pet.json` manifest and an eight-column transparent sprite sheet with 192 × 208 pixel cells. Version 1 sheets are 1,536 × 1,872 pixels. Version 2 adds two rows of gaze directions for a total of 1,536 × 2,288 pixels. The built-in packages live in [Sources/Kotodama/Pets](Sources/Kotodama/Pets).
+Built-in and imported pets use a `pet.json` manifest and an eight-column transparent sprite sheet with 192 × 208 pixel cells. Version 1 sheets are 1,536 × 1,872 pixels. Version 2 adds two rows of gaze directions for a total of 1,536 × 2,288 pixels. The built-in packages live in [Sources/Kotodama/Pets](https://github.com/KohakuKirisame/MakkuroScope/tree/main/Sources/Kotodama/Pets).
 
 ## Investigate a problem
 
@@ -83,7 +93,7 @@ Select a responsive field to see its measurements, possible interpretation and c
 
 ## Community and privacy
 
-[Last 7 and 30 days](https://makkuroscope-hikaridama.kohaku-8e0.workers.dev/#usage) · [Rolling statistics JSON](https://makkuroscope-hikaridama.kohaku-8e0.workers.dev/v3/statistics) · [Interface changes](https://makkuroscope-hikaridama.kohaku-8e0.workers.dev/diagnostics#interfaces) · [Reviewed compatibility](https://makkuroscope-hikaridama.kohaku-8e0.workers.dev/diagnostics#compatibility)
+[Last 7 and 30 days](https://makkuroscope.app/#usage) · [Rolling statistics JSON](https://makkuroscope.app/v3/statistics) · [Interface changes](https://makkuroscope.app/diagnostics#interfaces) · [Reviewed compatibility](https://makkuroscope.app/diagnostics#compatibility)
 
 Routine monitoring works offline. In **Data sharing**, choose hardware compatibility reports and daily usage statistics independently. Both start off. Private diagnostic reports always require a separate action. **Community** loads public data on request.
 
@@ -91,17 +101,19 @@ Routine monitoring works offline. In **Data sharing**, choose hardware compatibi
 - **Interface changes** — the Worker compares adjacent observed macOS versions on the same Mac model with the same set of probes. It flags unknown type codes and possible additions or removals. Each side needs at least five eligible contributors. Changes require at least five observations and 80% coverage on one side and zero on the other. Missing hardware, permissions and driver changes can affect visibility. These signals remain separate from reviewed compatibility reports.
 - **Share report** — choose a finding or recorded interval. Review the exact JSON and authorize sending it to the developer. The complete submission stays in the private backend for up to 90 days. From **My reports**, create a link for 1–168 hours, revoke it or delete the report. Links show only protocol names, cable types and finding categories. This applies to existing links too. Keep this Mac’s Keychain entry to retain management access.
 - **Reviewed compatibility** — community contributions require separate permission and developer review. Each published result combines at least five unexpired reports with the same Mac model, major macOS version, protocol or cable type, and compatibility verdict. Vendor and product IDs stay private.
-- **First report** — builds from current source check for recent activity after the first live reading with sharing enabled. The check sends only a random ID dedicated to usage statistics. If the last 30 days contain no entry, the app sends its first summary immediately. It continues collecting, then sends only the remaining observations after the UTC day ends. Sending a preview manually closes that day. Retries reuse the frozen submission for up to 35 days.
-- **Website** — the public totals cover the last 7 and 30 UTC dates, including today. Refreshing the page shows newly accepted summaries. Each participating installation counts once in each window. Model and version shares use the latest reported value for each field. Power, speed and throughput count valid samples separately. A group can contain a single installation, in which case the distributions reflect its model, versions and measurement ranges.
+- **First report** — with usage sharing enabled, MakkuroScope checks for recent activity after the first live reading. The check sends only a random ID dedicated to usage statistics. If the last 30 days contain no entry, the app sends its first summary immediately. It continues collecting, then sends only the remaining observations after the UTC day ends. Sending a preview manually closes that day. Retries reuse the frozen submission for up to 35 days.
+- **Rolling statistics** — open **Community → Load public data** and choose **Last 7 days** or **Last 30 days**. The app and website use the same UTC date ranges, including today. Refresh either view to see newly accepted summaries. Each participating installation counts once per window. Model and version shares use the latest reported value for each field. Power, speed and throughput count valid samples separately. A group can contain a single installation, in which case the distributions reflect its model, versions and measurement ranges.
 - **Deduplication** — the service stores a separate digest for each installation dimension and its latest reporting day. Daily histogram totals have no installation key. The daily cleanup removes rolling records older than the 30-day window. Disabling usage sharing erases the installation ID locally. Enabling it again creates a new ID and may count the installation again.
 
-The app's Community view retains calendar history at `/v2/statistics`. The published 1.0.0 app reads `/v1/statistics` with its original five-installation minimum. Older clients send after the UTC day ends. Their monthly tokens can count the same installation twice across a month boundary or an upgrade. Historic calendar totals cannot reconstruct rolling windows.
+Version 1.0.1 uses `/v3/statistics`. The 1.0.0 app reads `/v1/statistics` with its original five-installation minimum. Older clients send after the UTC day ends. Their monthly tokens can count the same installation twice across a month boundary or an upgrade.
 
 Disabling either automatic upload stops retries and clears its pending reports. Accepted aggregate counts cannot be withdrawn. The app excludes serial numbers, hardware UUIDs, paths, network identifiers, process lists, raw logs and free text from submissions. The Worker stores aggregate counters and deduplication receipts separately from private reports in an EU D1 database. GitHub Actions deploys the service and publishes calendar and interface summaries daily at 03:17 UTC.
 
 **Request logs** — [Cloudflare Workers Logs](https://developers.cloudflare.com/workers/observability/logs/workers-logs/) records invocation metadata at a 100% sample rate. Headers can include the client IP address. Query strings are redacted. Invocation logs exclude request and response bodies. Cloudflare’s account settings govern log storage separately from the EU D1 database.
 
 ## Terminal
+
+The examples use the repository build. If you copied the **Command Line Tools** folder from the DMG, open Terminal in that folder and replace `dist/makkuro` with `./makkuro`.
 
 ```sh
 dist/makkuro

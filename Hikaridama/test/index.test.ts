@@ -167,7 +167,7 @@ it("publishes only grouped, reviewed protocol and cable results for unexpired co
 	expect(await catalog()).toEqual(emptyCatalog);
 });
 it("serves crawlable localized product pages, keeping data and report pages out of search", async () => {
-	const service = "https://makkuroscope-hikaridama.kohaku-8e0.workers.dev";
+	const service = "https://makkuroscope.app";
 	for (const [route, lang] of [
 		["/", "en"],
 		["/zh", "zh-Hans"],

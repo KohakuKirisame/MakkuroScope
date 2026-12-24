@@ -5,7 +5,7 @@
     <key>CFBundleIdentifier</key>
     <string>app.makkuroscope.MakkuroScope</string>
     <key>CommunityEndpoint</key>
-    <string>https://makkuroscope-hikaridama.kohaku-8e0.workers.dev</string>
+    <string>https://makkuroscope.app</string>
     <key>CFBundleDevelopmentRegion</key>
     <string>en</string>
     <key>CFBundleLocalizations</key>
@@ -27,9 +27,9 @@
     <key>CFBundleIconFile</key>
     <string>AppIcon</string>
     <key>CFBundleShortVersionString</key>
-    <string>1.0.0</string>
+    <string>1.0.1</string>
     <key>CFBundleVersion</key>
-    <string>100</string>
+    <string>101</string>
     <key>LSMinimumSystemVersion</key>
     <string>14.0</string>
     <key>LSUIElement</key>

@@ -25,7 +25,7 @@ struct UsageSettingsView: View {
                 .toggleStyle(.switch)
                 .disabled(model.storageIssue != nil && !model.enabled)
 
-                Text(tr("The service combines daily summaries into weekly and monthly statistics. This choice is independent of compatibility sharing, diagnostics and Flight Recorder."))
+                Text(tr("Usage summaries contribute to the last 7 and 30 days. Compatibility sharing, diagnostics and Flight Recorder have separate controls."))
                     .font(.callout).foregroundStyle(.secondary)
                 Text(tr("Public statistics include groups with just one contributing installation."))
                     .font(.callout).foregroundStyle(.secondary)
@@ -57,7 +57,7 @@ struct UsageSettingsView: View {
                 Divider()
                 DisclosureGroup(tr("Fields and sampling"), isExpanded: $showFields) {
                     VStack(alignment: .leading, spacing: 9) {
-                        Text(tr("Each submission has a random request ID. Separate weekly and monthly IDs rotate on Mondays and the first of each month. The website uses a random installation ID for rolling 7-day and 30-day totals."))
+                        Text(tr("Each submission has a random request ID. Separate weekly and monthly IDs rotate on Mondays and the first of each month. The app and website use a random installation ID for rolling 7-day and 30-day totals."))
                         ForEach(UsageMetric.allCases) { metric in
                             VStack(alignment: .leading, spacing: 3) {
                                 Text(translated(metric.title) + " · " + metric.unit).fontWeight(.medium)

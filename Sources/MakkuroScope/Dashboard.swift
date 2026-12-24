@@ -15,12 +15,7 @@ struct Dashboard: View {
     let compact: Bool
     let switchMode: () -> Void
 
-    @State private var lineID: String?
-
-    private func drawLine() {
-        let settings = Presentation.shared
-        lineID = settings.lineDeck.draw(from: settings.labels.catalog.lines)
-    }
+    private let presentation = Presentation.shared
 
     private var hasCardReader: Bool {
         monitor.page == .cards || monitor.portOptions.contains { $0.kind == .sdxc }
@@ -46,17 +41,19 @@ struct Dashboard: View {
         }
         .background { DashboardBackground() }
         .overlay(alignment: .topLeading) {
-            if let lineID {
+            if let lineID = presentation.aboutLineID {
                 Color.black.opacity(0.09)
                     .contentShape(Rectangle())
-                    .onTapGesture { self.lineID = nil }
+                    .onTapGesture { presentation.aboutLineID = nil }
                     .padding(.top, 60)
                 CompanionStatus(monitor: monitor) { mood in
-                    MascotView(mood: mood, lineID: lineID, again: drawLine, close: { self.lineID = nil })
+                    AboutView(mood: mood, lineID: lineID, again: presentation.showAbout,
+                              close: { presentation.aboutLineID = nil })
                 }.padding(.top, 64).padding(.leading, compact ? 20 : 12)
             }
         }
-        .onChange(of: monitor.page) { lineID = nil }
+        .onChange(of: monitor.page) { presentation.aboutLineID = nil }
+        .onDisappear { presentation.aboutLineID = nil }
         .environment(\.locale, Presentation.shared.language.locale)
         .tint(Palette.accent)
         .frame(minWidth: compact ? 370 : 948, minHeight: compact ? 450 : 630)
@@ -65,8 +62,8 @@ struct Dashboard: View {
 
     private var logo: some View {
         CompanionStatus(monitor: monitor) { mood in
-            let label = tr("Meet {0}", PetPreferences.shared.displayName) + " · " + tr(mood.caption)
-            Button(action: drawLine) {
+            let label = tr("About MakkuroScope") + " · " + PetPreferences.shared.displayName + " · " + tr(mood.caption)
+            Button(action: presentation.showAbout) {
                 CompanionPortrait(mood: mood, small: true)
             }
             .buttonStyle(.plain)

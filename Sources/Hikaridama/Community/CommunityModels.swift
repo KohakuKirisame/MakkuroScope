@@ -44,99 +44,67 @@ public struct CommunityStatisticGroup: Decodable, Identifiable, Sendable {
     public let suppressed: Bool
     public let items: [CommunityStatisticItem]
 
-    func isValid(installations: Int, threshold: Int) -> Bool {
-        guard basis == id.basis, valid >= 0, basis == .samples || valid <= installations,
+    fileprivate func isValid(installations: Int) -> Bool {
+        guard basis == id.basis, !suppressed, valid >= 0,
+              basis == .samples || valid <= installations,
               items.count <= 5_000, Set(items.map(\.label)).count == items.count else { return false }
-        if items.isEmpty { return valid == 0 }
         var remaining = valid
         for item in items {
             guard !item.label.isEmpty, item.label.utf8.count <= 128,
-                  item.count >= threshold, item.count <= remaining,
+                  item.count > 0, item.count <= remaining,
                   (0...100).contains(item.percent),
                   abs(item.percent - 100 * Double(item.count) / Double(valid)) <= 0.005_001 else { return false }
             remaining -= item.count
         }
-        return suppressed == (remaining > 0)
+        return remaining == 0
     }
 }
 
-public protocol CommunityStatisticPeriod: Decodable, Identifiable, Sendable where ID == String {
-    var installations: Int { get }
-    var groups: [CommunityStatisticGroup] { get }
-}
+public struct CommunityWindow: Decodable, Sendable {
+    public let days: Int
+    public let from: String
+    public let through: String
+    public let installations: Int
+    public let groups: [CommunityStatisticGroup]
 
-extension CommunityStatisticPeriod {
     public var orderedGroups: [CommunityStatisticGroup] {
         CommunityGroupID.allCases.compactMap { id in groups.first { $0.id == id } }
     }
 
-    fileprivate func isValid(threshold: Int) -> Bool {
-        installations >= threshold && groups.count == CommunityGroupID.allCases.count
+    fileprivate func isValid(endingOn date: Date) -> Bool {
+        guard through == UsageDay.identifier(at: date),
+              let start = UsageDay.calendar.date(byAdding: .day, value: 1 - days, to: date),
+              from == UsageDay.identifier(at: start) else { return false }
+        if installations == 0 { return groups.isEmpty }
+        return installations > 0 && groups.count == CommunityGroupID.allCases.count
             && Set(groups.map(\.id)).count == groups.count
-            && groups.allSatisfy { $0.isValid(installations: installations, threshold: threshold) }
+            && groups.allSatisfy { $0.isValid(installations: installations) }
     }
 }
 
-public struct CommunityStatisticMonth: CommunityStatisticPeriod {
-    public let month: String
-    public let installations: Int
-    public let groups: [CommunityStatisticGroup]
-    public var id: String { month }
+public struct CommunityStatistics: Sendable {
+    public let week: CommunityWindow
+    public let month: CommunityWindow
+    public let generatedDate: Date
 
-    fileprivate var validMonth: Bool {
-        month.range(of: "^[0-9]{4}-(0[1-9]|1[0-2])$", options: .regularExpression).map {
-            $0.lowerBound == month.startIndex && $0.upperBound == month.endIndex
-        } == true
-    }
-}
-
-public struct CommunityStatisticWeek: CommunityStatisticPeriod {
-    public let week: String
-    public let installations: Int
-    public let groups: [CommunityStatisticGroup]
-    public var id: String { week }
-
-    fileprivate var validWeek: Bool {
-        guard let date = UsageDay.date(week) else { return false }
-        return UsageDay.calendar.component(.weekday, from: date) == 2
-    }
-}
-
-public struct CommunityStatistics: Decodable, Sendable {
-    public let generatedAt: String?
-    public let threshold: Int
-    public let months: [CommunityStatisticMonth]
-    public let weeks: [CommunityStatisticWeek]
-
-    private enum CodingKeys: CodingKey { case generatedAt, threshold, months, weeks }
-
-    public init(from decoder: Decoder) throws {
-        let fields = try decoder.container(keyedBy: CodingKeys.self)
-        generatedAt = try fields.decodeIfPresent(String.self, forKey: .generatedAt)
-        threshold = try fields.decode(Int.self, forKey: .threshold)
-        months = try fields.decode([CommunityStatisticMonth].self, forKey: .months)
-        // Earlier publications had only monthly statistics.
-        weeks = try fields.decodeIfPresent([CommunityStatisticWeek].self, forKey: .weeks) ?? []
-    }
-
-    public var generatedDate: Date? {
-        guard let generatedAt else { return nil }
-        let formatter = ISO8601DateFormatter()
-        formatter.formatOptions = generatedAt.contains(".") ? [.withInternetDateTime, .withFractionalSeconds] : [.withInternetDateTime]
-        return formatter.date(from: generatedAt)
+    private struct Response: Decodable {
+        let generatedAt: String
+        let threshold: Int
+        let windows: [CommunityWindow]
     }
 
     static func decode(_ data: Data) throws -> Self {
-        let result = try JSONDecoder().decode(Self.self, from: data)
-        guard result.threshold == 1 || result.threshold == 5,
-              result.months.count <= 1_200, result.weeks.count <= 5_300,
-              Set(result.months.map(\.month)).count == result.months.count,
-              Set(result.weeks.map(\.week)).count == result.weeks.count,
-              result.generatedAt == nil || result.generatedDate != nil,
-              result.months.allSatisfy({ $0.validMonth && $0.isValid(threshold: result.threshold) }),
-              result.weeks.allSatisfy({ $0.validWeek && $0.isValid(threshold: result.threshold) })
+        let result = try JSONDecoder().decode(Response.self, from: data)
+        let formatter = ISO8601DateFormatter()
+        if result.generatedAt.contains(".") { formatter.formatOptions.insert(.withFractionalSeconds) }
+        guard result.threshold == 1, result.windows.count == 2,
+              let date = formatter.date(from: result.generatedAt),
+              let week = result.windows.first(where: { $0.days == 7 }),
+              let month = result.windows.first(where: { $0.days == 30 }),
+              week.isValid(endingOn: date), month.isValid(endingOn: date),
+              week.installations <= month.installations
         else { throw CommunityError.invalidResponse }
-        return result
+        return Self(week: week, month: month, generatedDate: date)
     }
 }
 
