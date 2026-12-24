@@ -83,6 +83,10 @@ public struct InterfaceField: Codable, Equatable, Sendable, Identifiable {
     public let meaning: String?
     public let isCounter: Bool
     public let evidence: [InterfaceEvidence]
+    /// A family inferred from a key alone leaves its physical purpose open.
+    public var needsInterpretation: Bool {
+        meaning == nil || (!evidence.isEmpty && evidence.allSatisfy { $0.kind == .fieldName })
+    }
     public init(id: String, nodeID: String, key: String, parentKey: String? = nil, value: InterfaceValue,
                 unit: String? = nil, source: String, meaning: String? = nil, isCounter: Bool = false,
                 evidence: [InterfaceEvidence] = []) {
@@ -107,8 +111,12 @@ public struct FieldObservation: Codable, Equatable, Sendable {
     public let value: Double
     public let date: Date
     public let phase: String
-    public init(fieldID: String, value: Double, date: Date = Date(), phase: String = "history") {
+    public let loadKind: LoadKind?
+    public let experimentID: UUID?
+    public init(fieldID: String, value: Double, date: Date = Date(), phase: String = "history",
+                loadKind: LoadKind? = nil, experimentID: UUID? = nil) {
         self.fieldID = fieldID; self.value = value; self.date = date; self.phase = phase
+        self.loadKind = loadKind; self.experimentID = experimentID
     }
 }
 public struct ReferenceMeasurement: Codable, Equatable, Sendable, Identifiable {
@@ -137,13 +145,22 @@ public struct InterfaceSnapshot: Codable, Sendable, Identifiable {
     public let nodes: [InterfaceNode]
     public let fields: [InterfaceField]
     public let notices: [String]
+    /// Only known built-in names from a completed walk. Legacy captures provide no negative evidence.
+    public let absentProbes: [InterfaceProbe]?
     public var observations: [FieldObservation]
     public var references: [ReferenceMeasurement]
+    /// Live, boot-local continuity only. Registry identifiers must never enter a document.
+    package var liveEntryIDs: [String: UInt64] = [:]
+    private enum CodingKeys: String, CodingKey {
+        case schemaVersion, id, capturedAt, context, title, nodes, fields, notices, absentProbes, observations, references
+    }
     public init(id: UUID = UUID(), capturedAt: Date = Date(), context: InterfaceContext, title: String = "Interface capture",
                 nodes: [InterfaceNode], fields: [InterfaceField], notices: [String] = [],
-                observations: [FieldObservation] = [], references: [ReferenceMeasurement] = []) {
+                observations: [FieldObservation] = [], references: [ReferenceMeasurement] = [],
+                absentProbes: [InterfaceProbe]? = nil) {
         schemaVersion = 1; self.id = id; self.capturedAt = capturedAt; self.context = context; self.title = title
         self.nodes = nodes; self.fields = fields; self.notices = notices; self.observations = observations; self.references = references
+        self.absentProbes = absentProbes
     }
     public func jsonData() throws -> Data {
         try validate()
@@ -166,6 +183,13 @@ public struct InterfaceSnapshot: Codable, Sendable, Identifiable {
         }
         try InterfacePrivacy.check([title, context.model, context.chip, context.osVersion, context.build].compactMap { $0 } + notices)
         let nodeIDs = Set(nodes.map(\.id)), fieldIDs = Set(fields.map(\.id))
+        if let absentProbes {
+            guard Set(absentProbes).count == absentProbes.count,
+                  absentProbes.allSatisfy({ InterfaceExplorer.knownProperties[$0] != nil }),
+                  absentProbes.count == missingProperties.count else {
+                throw InterfaceError.invalid("Invalid field or value.")
+            }
+        }
         for node in nodes { try InterfacePrivacy.check([node.id, node.service, node.registryClass, node.scope] + node.ancestry) }
         for field in fields {
             guard nodeIDs.contains(field.nodeID), InterfacePrivacy.safeKey(field.key),

@@ -23,7 +23,7 @@ struct DriveTestView: View {
                 }
                 if compact {
                     Label(tr("Choose Use Window to select a drive and start a test."), systemImage: "macwindow")
-                        .font(.callout).padding(10).background(.teal.opacity(0.10), in: RoundedRectangle(cornerRadius: 9))
+                        .font(.callout).padding(10).background(Palette.accent.opacity(0.10), in: RoundedRectangle(cornerRadius: 9))
                 } else {
                     setup
                 }
@@ -113,7 +113,7 @@ struct DriveTestView: View {
             Text(tr("Keep the drive connected. Cancellation waits for the current I/O call and then removes this test's files. You can change pages while it runs."))
                 .font(.caption).foregroundStyle(.secondary)
         }
-        .padding(12).background(.teal.opacity(0.10), in: RoundedRectangle(cornerRadius: 10))
+        .padding(12).background(Palette.accent.opacity(0.10), in: RoundedRectangle(cornerRadius: 10))
     }
 
     @ViewBuilder private var comparison: some View {

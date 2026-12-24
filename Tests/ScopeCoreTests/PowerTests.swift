@@ -67,3 +67,16 @@ import Testing
     #expect(readings.last?.fixedContractVolts == nil)
     #expect(readings.last?.volts == 0)
 }
+
+@Test func desktopChargeShowsPowerEnteringThePackAndPreservesAbsentSamples() {
+    func charging(_ value: Double?) -> Double? {
+        let channel = PowerChannel(id: "battery-net", title: "", direction: "", source: "",
+                                   volts: nil, amps: nil, watts: value)
+        return Power(source: nil, batteryPercent: nil, isCharging: nil, adapterWatts: 100,
+                     charger: nil, battery: nil, channels: [channel], portPower: [], soleInputPortID: nil).chargingWatts
+    }
+    #expect(charging(nil) == nil)
+    #expect(charging(-10) == 0)
+    #expect(charging(0) == 0)
+    #expect(charging(31.5) == 31.5)
+}

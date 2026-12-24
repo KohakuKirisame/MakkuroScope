@@ -22,6 +22,13 @@ public struct Power: Encodable, Sendable {
     public let portPower: [PortPower]
     public let soleInputPortID: String?
 
+    /// The positive component of measured battery flow. A discharging pack
+    /// receives zero charging power. A missing fuel-gauge sample is unknown.
+    public var chargingWatts: Double? {
+        guard let net = channels.first(where: { $0.id == "battery-net" })?.watts, net.isFinite else { return nil }
+        return max(0, net)
+    }
+
     static func capture(smc: EnergySMC?) -> Self? {
         guard let info = IOPSCopyPowerSourcesInfo()?.takeRetainedValue() else { return nil }
         let source: Source?

@@ -10,12 +10,12 @@ struct ExplorerView: View {
     let compact: Bool
     let sharing: InterfaceSharingModel
     @State private var showEditor = false
-    @State private var model = ExplorerModel()
+    @Bindable private var model = ExplorerModel.shared
+    @State private var inspecting = false
     @State private var page = "Explore"
     @State private var probeService = InterfaceExplorer.allowedServices[0]
     @State private var probeKey = ""
-    @State private var duration = 10
-    @State private var confirmLoad = false
+    @State private var draft: MeaningDraft?
     @State private var beforeID: UUID?
     @State private var afterID: UUID?
     @State private var deleteCaptureID: UUID?
@@ -27,42 +27,15 @@ struct ExplorerView: View {
     var body: some View {
         Group {
             if compact {
-                VStack(alignment: .leading, spacing: 10) {
-                    Label(tr("Hardware explorer"), systemImage: "point.3.connected.trianglepath.dotted").font(.headline)
-                    Text(tr("Inspect hardware properties, compare system builds and manage compatibility evidence."))
-                        .font(.caption).foregroundStyle(.secondary)
-                    Text(tr("Use Window to open the explorer.")).font(.caption.weight(.medium))
-                }.padding()
+                compactExplorer
             } else {
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 16) {
-                        header
-                        Picker(tr("Workspace"), selection: $page) {
-                            ForEach(["Explore", "Captures & differences", "Compatibility"], id: \.self) { Text(translated($0)).tag($0) }
-                        }.pickerStyle(.segmented)
-                        if let message = model.message {
-                            HStack(alignment: .top) {
-                                Image(systemName: "info.circle")
-                                Text(translated(message)).font(.caption).textSelection(.enabled)
-                                Spacer()
-                                Button { model.message = nil } label: { Image(systemName: "xmark") }.buttonStyle(.plain)
-                            }.padding(10).background(.quaternary, in: RoundedRectangle(cornerRadius: 8))
-                        }
-                        switch page {
-                        case "Captures & differences": capturePage
-                        case "Compatibility": compatibilityPage
-                        default: explorePage
-                        }
-                    }.padding(18)
+                ScrollViewReader { reader in
+                    workspace.onChange(of: model.revealRequest) {
+                        reader.scrollTo("fields", anchor: .top)
+                    }
                 }
-                .task { await model.readLibrary(); if model.current == nil { model.refresh(snapshot) } }
+                .sheet(item: $draft) { item in MeaningEditor(model: model, draft: item) }
                 .onDisappear { model.cancelExperiment() }
-                .confirmationDialog(tr("Run a single-worker CPU experiment?"), isPresented: $confirmLoad, titleVisibility: .visible) {
-                    Button(tr("Start {0}-second CPU load", duration)) { model.beginExperiment(seconds: duration) }
-                    Button(tr("Cancel"), role: .cancel) {}
-                } message: {
-                    Text(tr("This uses one CPU worker for {0} seconds, plus 3 seconds of baseline and 3 seconds of recovery. The Mac may warm up. Cancel at any time; elevated thermal pressure stops the experiment.", duration))
-                }
                 .confirmationDialog(tr("Delete this saved capture?"), isPresented: Binding(get: { deleteCaptureID != nil }, set: { if !$0 { deleteCaptureID = nil } })) {
                     Button(tr("Delete capture"), role: .destructive) { if let id = deleteCaptureID { model.delete(id) }; deleteCaptureID = nil }
                 }
@@ -71,7 +44,72 @@ struct ExplorerView: View {
                 }
             }
         }
+        .onChange(of: Presentation.shared.language) { model.applyFilters() }
+        .task {
+            if model.current == nil {
+                await model.readMeanings()
+                if model.current == nil { model.refresh(snapshot) }
+            }
+            if !compact { await model.readLibrary() }
+        }
     }
+
+    private var compactExplorer: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 8) {
+                if let draft {
+                    MeaningEditor(model: model, draft: draft) { self.draft = nil }
+                } else if inspecting {
+                    Button { inspecting = false } label: { Label(tr("Back to fields"), systemImage: "chevron.left") }
+                    fieldDetail
+                } else {
+                    HStack {
+                        Text(tr("Hardware explorer")).font(.headline)
+                        Spacer()
+                        Button { model.refresh(snapshot) } label: {
+                            Label(model.busy ? tr("Reading…") : tr("Capture this Mac"), systemImage: "arrow.clockwise")
+                        }.disabled(model.busy || model.experimentRunning)
+                    }
+                    if let current = model.current {
+                        Text(localDate(current.capturedAt) + " · " + translated(current.context.label))
+                            .font(.caption2).foregroundStyle(.secondary)
+                    }
+                    if let message = model.message { Text(translated(message)).font(.caption) }
+                    TextField(tr("Search properties, meaning or source"), text: $model.search).textFieldStyle(.roundedBorder)
+                    Picker(tr("Service"), selection: $model.service) {
+                        ForEach(model.services, id: \.self) { Text(translated($0)).tag($0) }
+                    }
+                    MeaningFilters(model: model)
+                    MeaningBrowser(model: model) { inspecting = true }
+                    Text(tr("Use Window for experiments and saved captures.")).font(.caption).foregroundStyle(.secondary)
+                }
+            }.padding(12).frame(maxWidth: .infinity, alignment: .leading)
+        }.controlSize(.small)
+    }
+    private var workspace: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                header
+                Picker(tr("Workspace"), selection: $page) {
+                    ForEach(["Explore", "Captures & differences", "Compatibility"], id: \.self) { Text(translated($0)).tag($0) }
+                }.pickerStyle(.segmented)
+                if let message = model.message {
+                    HStack(alignment: .top) {
+                        Image(systemName: "info.circle")
+                        Text(translated(message)).font(.caption).textSelection(.enabled)
+                        Spacer()
+                        Button { model.message = nil } label: { Image(systemName: "xmark") }.buttonStyle(.plain)
+                    }.padding(10).background(.quaternary, in: RoundedRectangle(cornerRadius: 8))
+                }
+                switch page {
+                case "Captures & differences": capturePage
+                case "Compatibility": compatibilityPage
+                default: explorePage
+                }
+            }.padding(18)
+        }
+    }
+
     private var header: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
@@ -96,13 +134,13 @@ struct ExplorerView: View {
             HStack {
                 TextField(tr("Search properties, meaning or source"), text: $model.search).textFieldStyle(.roundedBorder)
                 Picker(tr("Service"), selection: $model.service) { ForEach(model.services, id: \.self) { Text(translated($0)).tag($0) } }.labelsHidden().frame(maxWidth: 240)
-                Toggle(tr("Unknown"), isOn: $model.unknownOnly).toggleStyle(.checkbox)
-            }
+            }.id("fields")
+            MeaningFilters(model: model)
             HStack(alignment: .top, spacing: 16) {
-                fieldBrowser.frame(minWidth: 220, maxWidth: 290)
+                MeaningBrowser(model: model).frame(minWidth: 220, maxWidth: 290)
                 fieldDetail.frame(maxWidth: .infinity, alignment: .leading)
             }
-            experimentSection
+            ExperimentPanel(model: model)
             DisclosureGroup(tr("Additional named property")) {
                 VStack(alignment: .leading, spacing: 8) {
                     Text(tr("Query a known property name on a permitted hardware service. Numeric members and types are retained; identifying fields are excluded."))
@@ -136,35 +174,12 @@ struct ExplorerView: View {
             saveBar
         }
     }
-    private var fieldBrowser: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text(tr("{0} matching fields", model.filteredFields.count)).font(.caption).foregroundStyle(.secondary)
-            ScrollView {
-                LazyVStack(alignment: .leading, spacing: 3) {
-                    ForEach(model.filteredFields) { field in
-                        Button { model.selectedFieldID = field.id } label: {
-                            VStack(alignment: .leading, spacing: 3) {
-                                HStack(alignment: .top) {
-                                    Text(field.key).font(.system(.caption, design: .monospaced)).lineLimit(3)
-                                    Spacer(minLength: 4)
-                                    if field.meaning == nil { Image(systemName: "questionmark.circle").foregroundStyle(.secondary) }
-                                    if model.comparison?.changes.contains(where: { $0.fieldID == field.id && $0.kind == .added }) == true {
-                                        Text(tr("New")).font(.system(size: 9, weight: .bold)).foregroundStyle(.green)
-                                    }
-                                }
-                                Text(translated(field.value.label) + (field.unit.map { " " + $0 } ?? "")).font(.caption2).foregroundStyle(.secondary).lineLimit(2)
-                            }.frame(maxWidth: .infinity, alignment: .leading).padding(7)
-                                .background(model.selectedFieldID == field.id ? Color.accentColor.opacity(0.13) : Color.clear,
-                                            in: RoundedRectangle(cornerRadius: 6))
-                        }.buttonStyle(.plain)
-                    }
-                }
-            }.frame(height: 340)
-        }
-    }
     private var fieldDetail: some View {
         VStack(alignment: .leading, spacing: 10) {
-            if let field = model.selectedField, let current = model.current {
+            if let missing = model.selectedRow?.missing {
+                MissingPropertyDetail(property: missing)
+            } else if let row = model.selectedRow, let field = row.field, let current = model.current {
+                let candidates = model.candidates
                 Text(field.key).font(.headline).textSelection(.enabled)
                 Text(translated(field.value.label)).font(.system(.title3, design: .monospaced)).textSelection(.enabled)
                 detailLine(tr("Type"), field.value.kind.rawValue)
@@ -181,21 +196,35 @@ struct ExplorerView: View {
                     }
                 }
                 Divider()
-                Text(tr("Interpretation & evidence")).font(.subheadline.bold())
-                if model.candidates.isEmpty {
+                if let schema = row.schema {
+                    MeaningSummary(label: row.label) {
+                        draft = MeaningDraft(schema: schema, label: row.label)
+                    }
+                }
+                if !candidates.isEmpty || row.label == nil {
+                    Text(tr("Interpretation & evidence")).font(.subheadline.bold())
+                }
+                if candidates.isEmpty && row.label == nil {
                     Text(tr("Unknown. The available observations do not support a semantic candidate.")).font(.caption).foregroundStyle(.secondary)
                 }
-                ForEach(model.candidates) { candidate in
+                ForEach(Array(candidates.enumerated()), id: \.offset) { _, candidate in
                     VStack(alignment: .leading, spacing: 4) {
                         Text(translated(candidate.meaning) + " · " + tr("Confidence") + " · " + translated(candidate.confidence.rawValue)).font(.caption.bold())
                         Text(tr("Unit: ") + (candidate.unit ?? tr("Unknown"))).font(.caption)
                         ForEach(Array(candidate.evidence.enumerated()), id: \.offset) { _, evidence in
                             Text(translated(evidence.detail) + tr(" Source: ") + translated(evidence.source)).font(.caption).foregroundStyle(.secondary).textSelection(.enabled)
                         }
+                        if let schema = row.schema {
+                            Button(tr("Use suggestion…")) {
+                                draft = MeaningDraft(schema: schema, label: row.label, candidate: candidate)
+                            }.controlSize(.small)
+                        }
                     }.padding(8).frame(maxWidth: .infinity, alignment: .leading).background(.quaternary, in: RoundedRectangle(cornerRadius: 6))
                 }
-                DisclosureGroup(tr("Pair with a reference measurement")) { referenceEditor(field) }
-                Button(tr("Add compatibility evidence")) { model.prepareRecord(); showEditor = true; page = "Compatibility" }
+                if !compact {
+                    DisclosureGroup(tr("Pair with a reference measurement")) { referenceEditor(field) }
+                    Button(tr("Add compatibility evidence")) { model.prepareRecord(); showEditor = true; page = "Compatibility" }
+                }
             } else {
                 Text(tr("Select a property to inspect its type, scope and supporting evidence.")).foregroundStyle(.secondary)
             }
@@ -227,27 +256,6 @@ struct ExplorerView: View {
             }
         }.textFieldStyle(.roundedBorder).padding(.top, 8)
     }
-    private var experimentSection: some View {
-        GroupBox(tr("Controlled CPU response")) {
-            VStack(alignment: .leading, spacing: 8) {
-                Text(tr("Capture a baseline, one CPU worker and recovery. Evidence describes observed responses; exact meanings require independent reference measurements."))
-                    .font(.caption).foregroundStyle(.secondary)
-                HStack {
-                    Stepper(tr("{0} seconds of load", duration), value: $duration, in: 5...30, step: 5)
-                        .disabled(model.experimentRunning).frame(maxWidth: 230)
-                    Spacer()
-                    if model.experimentRunning {
-                        if let progress = model.progress {
-                            Text("\(translated(progress.phase)) · \(progress.elapsedSeconds)/\(progress.totalSeconds)s").font(.caption)
-                        }
-                        Button(tr("Cancel"), role: .cancel) { model.cancelExperiment() }
-                    } else {
-                        Button(tr("Start experiment…")) { confirmLoad = true }.disabled(model.busy)
-                    }
-                }
-            }.padding(5)
-        }
-    }
     private var saveBar: some View {
         HStack {
             TextField(tr("Capture name"), text: $model.title).textFieldStyle(.roundedBorder)
@@ -260,7 +268,7 @@ struct ExplorerView: View {
             HStack {
                 Text(tr("Saved interface captures")).font(.headline)
                 Spacer()
-                Button(tr("Import JSON…")) { model.importDocument() }
+                Button(tr("Import JSON…")) { model.importDocument() }.disabled(model.experimentRunning || model.busy)
                 Button(tr("Refresh library")) { Task { await model.readLibrary() } }
             }
             saveBar
@@ -273,7 +281,7 @@ struct ExplorerView: View {
                         Text(tr("{0} · {1} fields", localDate(capture.capturedAt), capture.fieldCount)).font(.caption2).foregroundStyle(.secondary)
                     }
                     Spacer()
-                    Button(tr("Open")) { model.load(capture.id); page = "Explore" }
+                    Button(tr("Open")) { model.load(capture.id); page = "Explore" }.disabled(model.experimentRunning || model.busy)
                     Button(tr("Delete"), role: .destructive) { deleteCaptureID = capture.id }
                 }.padding(10).background(.quaternary, in: RoundedRectangle(cornerRadius: 8))
             }

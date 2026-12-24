@@ -29,6 +29,7 @@ final class Monitor {
         }
     }
     var appActive = false
+    var settingsPane: SettingsPane = .appearance
     var inspectorVisible = false {
         didSet {
             if page == .processes && inspectorVisible != oldValue { refresh(inventory: false) }
@@ -79,9 +80,9 @@ final class Monitor {
         let expected = generation
         let includeProcesses = wantsProcesses
         let source = sampler
-        let pins = windowPins + panelPins + statusPins
+        let pins = windowPins + panelPins + statusPins + Array(PetPreferences.shared.activePins)
         let sensorKeys: Set<String>? = inspectorVisible || flight.needsTemperatures ? nil : Set(pins.compactMap {
-            $0.hasPrefix("smc.") ? String($0.dropFirst(4)) : nil
+            $0 == "system.consumption.watts" ? "PSTR" : $0.hasPrefix("smc.") ? String($0.dropFirst(4)) : nil
         })
         Task {
             let reading = await source.capture(inventory: inventory, includeProcesses: includeProcesses,

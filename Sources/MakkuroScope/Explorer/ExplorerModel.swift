@@ -5,12 +5,21 @@ import Observation
 import UniformTypeIdentifiers
 import ScopeCore
 import Sibyl
+import Susuwatari
 import Rebellion
 
 @MainActor @Observable
 final class ExplorerModel {
-    var current: InterfaceSnapshot?
-    var selectedFieldID: String?
+    static let shared = ExplorerModel()
+    static private(set) var activeExperiment: ExplorerModel?
+    var current: InterfaceSnapshot? { didSet { rebuildRows() } }
+    var selection: MeaningRow.ID?
+    private(set) var revealRequest = 0
+    private var meanings: [FieldSchema: FieldMeaning] = [:]
+    private var rows: [MeaningRow] = []
+    private(set) var counts: [MeaningFilter: Int] = [:]
+    private(set) var visibleRows: [MeaningRow] = []
+    private(set) var services = ["All services"]
     var captures: [InterfaceSnapshotSummary] = []
     var records: [CompatibilityRecord] = []
     var comparison: InterfaceComparison?
@@ -22,9 +31,9 @@ final class ExplorerModel {
     var progress: LoadExperimentProgress?
     var message: String?
     var title = "Interface capture"
-    var search = ""
-    var service = "All services"
-    var unknownOnly = false
+    var search = "" { didSet { applyFilters() } }
+    var service = "All services" { didSet { applyFilters() } }
+    var filter = MeaningFilter.all { didSet { applyFilters() } }
     var referenceValue = ""
     var referenceUnit = ""
     var referenceMeaning = ""
@@ -37,21 +46,54 @@ final class ExplorerModel {
     private let store = RebellionStore()
     private var experiment: Task<Void, Never>?
 
-    var selectedField: InterfaceField? { current?.fields.first { $0.id == selectedFieldID } }
-    var services: [String] { ["All services"] + Array(Set(current?.nodes.map(\.service) ?? [])).sorted() }
-    var filteredFields: [InterfaceField] {
-        guard let current else { return [] }
+    var selectedRow: MeaningRow? { visibleRows.first { $0.id == selection } }
+    var selectedField: InterfaceField? { selectedRow?.field }
+
+    private func rebuildRows() {
+        guard let current else { return }
         let nodes = Dictionary(uniqueKeysWithValues: current.nodes.map { ($0.id, $0) })
-        return current.fields.filter { field in
-            (!unknownOnly || field.meaning == nil) &&
-            (service == "All services" || nodes[field.nodeID]?.service == service) &&
-            (search.isEmpty || [field.key, field.meaning.map { translated($0) } ?? "", translated(field.source)].contains { $0.localizedCaseInsensitiveContains(search) })
+        rows = current.fields.compactMap { field in
+            guard let node = nodes[field.nodeID] else { return nil }
+            return MeaningRow(field: field, node: node, context: current.context, meanings: meanings)
         }
+        rows += current.missingProperties.map(MeaningRow.init)
+        services = ["All services"] + Set(rows.map(\.service)).union(current.nodes.map(\.service)).sorted()
+        if !services.contains(service) { service = "All services" }
+        applyFilters()
     }
+
+    func applyFilters() {
+        var totals: [MeaningFilter: Int] = [:]
+        visibleRows = rows.filter { row in
+            guard (service == "All services" || service == row.service), row.matches(search) else { return false }
+            totals[.all, default: 0] += 1
+            if let status = row.status { totals[status, default: 0] += 1 }
+            return filter == .all || filter == row.status
+        }
+        counts = totals
+        if !visibleRows.contains(where: { $0.id == selection }) { selection = visibleRows.first?.id }
+    }
+
+    func revealField(_ fieldID: String) {
+        search = ""; service = "All services"; filter = .all
+        selection = .observed(fieldID)
+        revealRequest += 1
+    }
+
+    func setMeaning(_ meaning: FieldMeaning?, for schema: FieldSchema) async throws {
+        let target = selection
+        meanings = try await store.setMeaning(meaning, for: schema)
+        rebuildRows()
+        if filter == .unknown || filter == .labeled {
+            filter = meaning == nil ? .unknown : .labeled
+        }
+        if visibleRows.contains(where: { $0.id == target }) { selection = target }
+    }
+
     var candidates: [SemanticCandidate] {
         guard let field = selectedField, let current else { return [] }
         var history = current.observations
-        if let before = comparisonBefore, before.context == current.context,
+        if let before = comparisonBefore, before.id != current.id, current.continuousFieldIDs(with: before).contains(field.id),
            let previous = before.fields.first(where: { $0.id == field.id }), let value = previous.value.numeric {
             history.append(.init(fieldID: field.id, value: value, date: before.capturedAt))
         }
@@ -66,11 +108,14 @@ final class ExplorerModel {
             do {
                 let result = try await Task.detached(priority: .utility) { try InterfaceExplorer.capture(snapshot: snapshot, extraProbes: named) }.value
                 adopt(result)
-                if !result.fields.contains(where: { $0.id == selectedFieldID }) { selectedFieldID = result.fields.first?.id }
                 title = result.title
             } catch { message = error.localizedDescription }
             busy = false
         }
+    }
+    func readMeanings() async {
+        do { meanings = try await store.meanings(); rebuildRows() }
+        catch { message = error.localizedDescription }
     }
     func readLibrary() async {
         do { captures = try await store.list(); records = try await store.compatibility() }
@@ -88,10 +133,14 @@ final class ExplorerModel {
         Task {
             do {
                 let snapshot = try await store.load(id)
-                current = snapshot; title = snapshot.title; selectedFieldID = snapshot.fields.first?.id
+                open(snapshot)
                 message = "Saved capture opened. Refresh to collect this Mac."
             } catch { message = error.localizedDescription }
         }
+    }
+    private func open(_ snapshot: InterfaceSnapshot) {
+        search = ""; service = "All services"; filter = .all; selection = nil
+        current = snapshot; title = snapshot.title
     }
     func delete(_ id: UUID) {
         Task {
@@ -123,7 +172,7 @@ final class ExplorerModel {
                     message = "Imported \(count) compatibility records."
                 } else {
                     let snapshot = try await store.importSnapshot(data)
-                    current = snapshot; title = snapshot.title; selectedFieldID = snapshot.fields.first?.id
+                    open(snapshot)
                     message = "Snapshot imported locally."
                 }
                 await readLibrary()
@@ -158,39 +207,46 @@ final class ExplorerModel {
         } catch { message = error.localizedDescription }
     }
     func removeReference(_ id: UUID) { current?.references.removeAll { $0.id == id } }
-    func beginExperiment(seconds: Int) {
-        guard !experimentRunning else { return }
+    func beginExperiment(kind: LoadKind, seconds: Int, volume: DriveVolume?) {
+        guard !busy, !experimentRunning, Self.activeExperiment == nil, !DriveTestModel.shared.running else {
+            message = "Wait for the running test to finish before starting another."; return
+        }
+        Self.activeExperiment = self
         experimentRunning = true; message = nil; progress = nil
         let named = probes
         experiment = Task { [self] in
             do {
-                let result = try await LoadExperiment.run(seconds: seconds, confirmed: true, extraProbes: named) { [weak self] value in
+                let result = try await LoadExperiment.run(kind: kind, seconds: seconds, confirmed: true, volume: volume, extraProbes: named) { [weak self] value in
                     await self?.updateProgress(value)
                 }
                 adopt(result); title = result.title
-                if !result.fields.contains(where: { $0.id == selectedFieldID }) { selectedFieldID = result.fields.first?.id }
                 message = "Experiment complete. Inspect field evidence and save the capture to retain the observations."
-            } catch is CancellationError { message = "CPU experiment cancelled." }
+            } catch is CancellationError { message = "Experiment cancelled." }
             catch { message = error.localizedDescription }
-            experimentRunning = false; progress = nil; experiment = nil
+            experimentRunning = false; progress = nil; experiment = nil; Self.activeExperiment = nil
         }
     }
     private func updateProgress(_ value: LoadExperimentProgress) { progress = value }
     private func adopt(_ snapshot: InterfaceSnapshot) {
         var result = snapshot
         if let prior = current, prior.context == result.context {
-            let ids = Set(result.fields.map(\.id))
-            result.references = (prior.references + result.references).filter { ids.contains($0.fieldID) }
+            let ids = result.continuousFieldIDs(with: prior)
+            result.references += prior.references.filter { ids.contains($0.fieldID) }
             let observations = prior.fields.compactMap { field -> FieldObservation? in
                 guard let value = field.value.numeric, ids.contains(field.id) else { return nil }
                 return .init(fieldID: field.id, value: value, date: prior.capturedAt)
             }
-            result.observations = Array((prior.observations + observations + result.observations)
-                .filter { ids.contains($0.fieldID) }.suffix(120_000))
+            let history = prior.observations.filter { ids.contains($0.fieldID) } + observations
+            result.observations = history.suffix(max(0, 120_000 - result.observations.count)) + result.observations
+            if let selectedField, !ids.contains(selectedField.id) { selection = nil }
         }
         current = result
     }
     func cancelExperiment() { experiment?.cancel() }
+    func stopExperimentForTermination() async {
+        experiment?.cancel()
+        await experiment?.value
+    }
     func prepareRecord(_ record: CompatibilityRecord? = nil) {
         editingRecord = record
         draftCapability = record?.capability ?? selectedField?.id ?? ""

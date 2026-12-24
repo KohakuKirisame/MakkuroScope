@@ -32,7 +32,7 @@ final class DriveTestModel {
     var selected: DriveVolume? { volumes.first { $0.id == selectedID } }
     var canStart: Bool {
         guard let selected else { return false }
-        return !stopping && !running && !refreshing && historyIssue == nil && DriveTest.hasSpace(available: selected.availableBytes,
+        return ExplorerModel.activeExperiment == nil && !stopping && !running && !refreshing && historyIssue == nil && DriveTest.hasSpace(available: selected.availableBytes,
             bytes: bytes, reserve: DriveTest.reserveBytes(capacity: selected.capacityBytes))
     }
     var comparison: DriveTestComparison? {

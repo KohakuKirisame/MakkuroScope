@@ -70,7 +70,29 @@ public enum DriveTest {
     public static func run(volume: DriveVolume, bytes: UInt64, cancellation: DriveTestCancellation,
                            progress: @escaping @Sendable (DriveTestProgress) -> Void) throws -> DriveTestResult {
         guard allowedSizes.contains(bytes) else { throw DriveTestError("Choose a supported test size: 256 MiB, 1 GiB or 4 GiB.") }
+        return try run(volume: volume, bytes: bytes, cancellation: cancellation, progress: progress,
+                       readUntil: nil, check: {})
+    }
+
+    public static let readLoadBytes: UInt64 = 8 * 1_024 * 1_024
+
+    /// One private block is written and synchronized once. Each uncached pass
+    /// verifies the same data. The experiment never produces a throughput record.
+    public static func runReadLoad(volume: DriveVolume, confirmed: Bool, until deadline: ContinuousClock.Instant,
+                                   check: () throws -> Void) throws {
+        guard confirmed else { throw DriveTestError("Confirm the selected workload before starting.") }
+        guard deadline > .now, deadline <= ContinuousClock.now.advanced(by: .seconds(30)) else {
+            throw DriveTestError("The load interval expired before sampling finished.")
+        }
+        _ = try run(volume: volume, bytes: readLoadBytes, cancellation: .init(), progress: { _ in },
+                    readUntil: deadline, check: check)
+    }
+
+    private static func run(volume: DriveVolume, bytes: UInt64, cancellation: DriveTestCancellation,
+                            progress: @escaping @Sendable (DriveTestProgress) -> Void,
+                            readUntil: ContinuousClock.Instant?, check: () throws -> Void) throws -> DriveTestResult {
         try cancellation.check()
+        try check()
         progress(.init(phase: .preparing, completedBytes: 0, totalBytes: bytes))
         let root = open(volume.mountPath, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC)
         guard root >= 0 else { throw DriveTestError("The selected volume is no longer accessible. Refresh the volume list.") }
@@ -78,10 +100,17 @@ public enum DriveTest {
         try DriveVolumes.validate(volume, root: root)
         let reserve = reserveBytes(capacity: volume.capacityBytes)
         try requireSpace(root: root, bytes: bytes, reserve: reserve)
+        try cancellation.check()
+        try check()
+        if let readUntil, ContinuousClock.now >= readUntil {
+            throw DriveTestError("The load interval expired before sampling finished.")
+        }
         let identity = UUID()
         let directory = try DriveTestDirectory(root: root, name: ".makkuroscope-test-" + identity.uuidString)
         do {
-            let timings = try perform(directory: directory, bytes: bytes, cancellation: cancellation, progress: progress) {
+            let timings = try perform(directory: directory, bytes: bytes, cancellation: cancellation,
+                                      progress: progress, readUntil: readUntil) {
+                try check()
                 try DriveVolumes.validatePinned(volume, root: root)
                 try requireSpace(root: root, bytes: min(bytes, 8 * 1_024 * 1_024), reserve: reserve)
             }
@@ -113,6 +142,7 @@ public enum DriveTest {
     /// strict physical-volume validator above, and cannot opt out of uncached I/O.
     static func perform(directory: DriveTestDirectory, bytes: UInt64, cancellation: DriveTestCancellation,
                         progress: @escaping @Sendable (DriveTestProgress) -> Void,
+                        readUntil: ContinuousClock.Instant? = nil,
                         validate: () throws -> Void) throws -> (write: Double, sync: Double, read: Double) {
         let blockSize = 8 * 1_024 * 1_024
         let block = UnsafeMutableRawPointer.allocate(byteCount: blockSize, alignment: 4_096)
@@ -132,6 +162,9 @@ public enum DriveTest {
         while completed < bytes {
             try cancellation.check()
             try validate()
+            if let readUntil, ContinuousClock.now >= readUntil {
+                throw DriveTestError("The load interval expired before sampling finished.")
+            }
             let count = Int(min(UInt64(blockSize), bytes - completed))
             block.storeBytes(of: completed, as: UInt64.self)
             var offset = 0
@@ -165,6 +198,9 @@ public enum DriveTest {
         completed = 0
         progress(.init(phase: .reading, completedBytes: 0, totalBytes: bytes))
         let readStart = ContinuousClock.now
+        if let readUntil, readStart >= readUntil {
+            throw DriveTestError("The load interval expired before sampling finished.")
+        }
         while completed < bytes {
             try cancellation.check()
             try validate()
@@ -183,6 +219,10 @@ public enum DriveTest {
             if previousReport.duration(to: .now) >= .milliseconds(100) || completed == bytes {
                 progress(.init(phase: .reading, completedBytes: completed, totalBytes: bytes))
                 previousReport = .now
+            }
+            if completed == bytes, let readUntil, ContinuousClock.now < readUntil {
+                guard lseek(reader, 0, SEEK_SET) == 0 else { throw drivePOSIX("Rewind test file") }
+                completed = 0
             }
         }
         let readSeconds = seconds(readStart.duration(to: .now))

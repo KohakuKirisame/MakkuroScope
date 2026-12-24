@@ -24,6 +24,17 @@ public enum AppLanguage: String, CaseIterable, Sendable {
     }
 
     public var locale: Locale { Locale(identifier: rawValue) }
+
+    /// Honor the primary system language. English is the default for an
+    /// unsupported language even when a secondary preference is supported.
+    public static func system(_ preferred: [String] = Locale.preferredLanguages) -> Self {
+        guard let identifier = preferred.first else { return .english }
+        let language = Locale.Language(identifier: identifier)
+        if language.languageCode?.identifier == "zh" {
+            return language.script?.identifier == "Hant" ? .traditional : .simplified
+        }
+        return language.languageCode.flatMap { Self(rawValue: $0.identifier) } ?? .english
+    }
 }
 
 public enum AppAppearance: String, CaseIterable, Sendable {
@@ -38,8 +49,8 @@ public enum AppAppearance: String, CaseIterable, Sendable {
     }
 }
 
-/// Read the chosen localization directly so changing the OS language never changes
-/// the user's app preference. Machine-readable data stays in its original form.
+/// Read the resolved localization independently of the bundle's fallback chain.
+/// Machine-readable data stays in its original form.
 public struct Catalog: Sendable {
     public let language: AppLanguage
     public let strings: [String: String]

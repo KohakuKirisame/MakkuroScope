@@ -32,11 +32,17 @@ The app starts in a window. Choose **Use Menu Bar** for an icon-only app, then c
 
 In **Customize**, pin and reorder readings separately for the window and popover. Choose up to three values to appear beside the menu bar icon. Remove them to keep just the icon. The app samples every two seconds and updates the USB tree on hotplug. With the panel closed, the app reads pinned sensors and power data. Recording and temperature alerts keep temperature monitoring active. Press **⌘R** for a full scan.
 
-## Language, appearance and Makkuro
+## Language, appearance and desktop pet
 
-Open **Settings** in the sidebar or the menu bar panel. Press **⌘,** in the window for quick access. English is the default. Choose 简体中文, 繁體中文, Français, Deutsch, 日本語 or Español to switch immediately. **Follow System** tracks macOS appearance changes. **Light** and **Dark** stay fixed until you change them.
+Open **Settings** in the sidebar or menu bar panel, or press **⌘,** in the window. The interface follows the primary system language by default. Choose English, 简体中文, 繁體中文, Français, Deutsch, 日本語 or Español to override it. Unsupported system languages use English.
+
+Choose **Follow System**, **Light** or **Dark** for appearance. Pick one of five palettes or set background and highlight colors separately for light and dark mode. Drop a JPEG, PNG, TIFF, HEIC, AVIF, AV1 still picture or WebP image into the background area and adjust its opacity. The app keeps a local copy up to 4,096 pixels on the long side.
 
 Makkuro’s pose and badge reflect charging, recording, drive tests, inspection and other activity. Click the mascot in the top left for an original pop-culture riff. Click again or choose **Another line** to draw a new one. The 75 lines play in shuffled order without repeats until the deck is exhausted. Press **Esc** to dismiss the card.
+
+In **Settings → Desktop pet**, enable a floating companion that stays visible while you work. Drag it to move, click for a line or right-click for options. Random lines appear every 8–20 minutes and can be turned off. Choose up to six readings. The defaults show power entering the battery and the AppleSMC system power reading (PSTR). Missing measurements display a dash.
+
+Use **Import** to select a locally installed Codex or Petdex pet, a folder containing `pet.json`, a ZIP package or a PNG/WebP sprite sheet. The importer supports 1,536 × 1,872 and 1,536 × 2,288 sheets. Imported pets stay on your Mac.
 
 ## Investigate a problem
 
@@ -51,7 +57,11 @@ Makkuro’s pose and badge reflect charging, recording, drive tests, inspection 
 
 Open **Interfaces** to capture the current model, chip, operating system, build and available readings. Search by property or service and filter unknown fields. Save two captures to compare additions, removals, possible renames, structure changes and potential unit changes. A candidate rename keeps both original records.
 
-Pair a numeric field with reference measurements or explicitly start a cancellable, single-worker CPU experiment. The explorer compares baseline, load and recovery. Each interpretation includes its scope and supporting evidence. Manage verified, inferred, failed, unverified and unavailable capabilities under **Compatibility**. Captures and matrix files stay local.
+**Unknown meaning** highlights observed fields without an interpretation. **Not found** lists known properties missing from a completed scan. **Unavailable** identifies readings without a current value. Choose **Assign meaning** to select a quantity, add an optional unit or enter a custom interpretation. **My labels** lets you edit or clear those local labels. They apply to matching field structures on the same Mac model, chip and OS build.
+
+Pair a numeric field with reference measurements or confirm a 5–30 second **Controlled load experiment**. Choose one CPU worker, Metal GPU compute, 64 MiB of memory traffic or an eligible external storage volume. Storage experiments write one temporary 8 MiB file and repeatedly read and verify it before cleanup. Each run adds three seconds of baseline and three seconds of recovery. Cancel at any time.
+
+Select a responsive field to see its measurements, possible interpretation and confidence. Agreement with a known metric does not establish a unit. Save the capture to retain its observations. Manage verified, inferred, failed, unverified and unavailable capabilities under **Compatibility**. Captures, personal labels and matrix files stay local.
 
 ## Community and privacy
 
@@ -93,7 +103,7 @@ dist/makkuro interface-diff before.json after.json --format text
 dist/makkuro compatibility --format csv > compatibility.csv
 ```
 
-The CLI defaults to English independently of the app. Use `--language` with `en`, `zh-Hans`, `zh-Hant`, `fr`, `de`, `ja` or `es` for terminal messages. Keep `MakkuroScope_Kotodama.bundle` beside the standalone executable. Metric IDs, structured output and exported reports retain their original format.
+The CLI follows the primary system language independently of the app, using English when unsupported. Use `--language` with `system`, `en`, `zh-Hans`, `zh-Hant`, `fr`, `de`, `ja` or `es` for terminal messages. Keep `MakkuroScope_Kotodama.bundle` beside the standalone executable. Metric IDs, structured output and exported reports retain their original format.
 
 `--inspect cables` selects active connections. Use `--inspect ports` to include empty slots and inactive links. Ethernet numbers use the macOS interface unit plus one and can change when adapters are replaced. Look up per-port metrics such as `sdxc.1.read` and `ethernet.1.in` with `--list-metrics`. Pin them in **Customize** or pass them to `--live --metrics`.
 

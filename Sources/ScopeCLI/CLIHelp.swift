@@ -11,7 +11,7 @@ enum CLIHelp {
         }
         note("Usage: makkuro [options]")
         note("With no options, print a full hardware and monitoring report.")
-        option("--language CODE", "Output language: en, zh-Hans, zh-Hant, fr, de, ja, es. Default: en.")
+        option("--language CODE", "Output language: system (default), en, zh-Hans, zh-Hant, fr, de, ja, es.")
         note("Language applies only to readable CLI output; exports and GUI settings are unchanged.")
         lines.append("")
         note("Reports and recorded history:")

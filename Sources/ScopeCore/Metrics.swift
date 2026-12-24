@@ -15,6 +15,8 @@ public struct Metric: Identifiable, Encodable, Sendable {
         case power = "W"
         case voltage = "V"
         case fans = "RPM"
+        case capacity = "mAh"
+        case cycles = "cycles"
 
         public func formatted(_ amount: Double?, compact: Bool = false) -> String {
             guard let amount, amount.isFinite else { return "—" }
@@ -29,7 +31,8 @@ public struct Metric: Identifiable, Encodable, Sendable {
             case .percent: return String(format: compact ? "%.0f%%" : "%.1f%%", amount)
             case .temperature: return String(format: compact ? "%.0f°" : "%.1f °C", amount)
             case .power, .voltage: return String(format: compact ? "%.1f" : "%.2f", amount) + space + rawValue
-            case .frequency, .fans: return String(format: "%.0f", amount) + space + rawValue
+            case .frequency, .fans, .capacity: return String(format: "%.0f", amount) + space + rawValue
+            case .cycles: return String(format: "%.0f", amount)
             }
         }
     }
@@ -106,6 +109,15 @@ extension Snapshot {
         add("Network", "network.out", "Network sent", "↑", .throughput, system.sentBps)
         items += (ports ?? []).flatMap(\.trafficMetrics)
         add("Power", "battery", "Battery level", "Bat", .percent, power?.batteryPercent.map { Double($0) })
+        add("Power", "battery.charge.watts", "Battery charging power", "Charge", .power, power?.chargingWatts)
+        if let pack = power?.battery, pack.installed == true {
+            add("Power", "battery.health", "Full / design capacity", "Health", .percent, pack.healthPercent)
+            add("Power", "battery.cycles", "Cycles", "Cycles", .cycles, pack.cycleCount.map(Double.init))
+            add("Power", "battery.full", "Full charge capacity", "Full", .capacity, pack.fullChargeCapacityMAh.map(Double.init))
+            add("Power", "battery.remaining", "Remaining capacity", "Remaining", .capacity, pack.remainingCapacityMAh.map(Double.init))
+        }
+        let total = sensors?.first { $0.key == "PSTR" && $0.kind == .power }?.value
+        add("Power", "system.consumption.watts", "System power", "System", .power, total)
         for channel in power?.channels ?? [] {
             add("Power", "power." + channel.id.replacingOccurrences(of: " ", with: "-"), channel.title,
                 channel.id == "battery-net" ? "Bat" : channel.id == "system-input" ? "DC" : channel.title,

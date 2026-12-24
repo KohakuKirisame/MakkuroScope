@@ -20,7 +20,7 @@ extension CompanionMood {
         }
     }
 
-    var tint: Color {
+    @MainActor var tint: Color {
         switch self {
         case .hot, .recording: .red
         case .charging: .green

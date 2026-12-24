@@ -46,6 +46,22 @@ public actor RebellionStore {
         try save(snapshot); return snapshot
     }
     public func exportSnapshot(_ id: UUID) throws -> Data { try load(id).jsonData() }
+    // Kept outside both the capture and compatibility export pipelines.
+    private var meaningsURL: URL { directory.appendingPathComponent("field-meanings.json") }
+    public func meanings() throws -> [FieldSchema: FieldMeaning] {
+        guard FileManager.default.fileExists(atPath: meaningsURL.path) else { return [:] }
+        return try JSONDecoder().decode([FieldSchema: FieldMeaning].self, from: boundedData(meaningsURL, limit: 8_000_000))
+    }
+    @discardableResult
+    public func setMeaning(_ meaning: FieldMeaning?, for schema: FieldSchema) throws -> [FieldSchema: FieldMeaning] {
+        var records = try meanings()
+        records[schema] = meaning
+        let data = try JSONEncoder().encode(records)
+        guard data.count <= 8_000_000 else { throw InterfaceError.invalid("The local meaning library is full.") }
+        try prepare()
+        try data.write(to: meaningsURL, options: .atomic)
+        return records
+    }
     public func compatibility() throws -> [CompatibilityRecord] {
         let file = directory.appendingPathComponent("compatibility.json")
         guard FileManager.default.fileExists(atPath: file.path) else { return [] }

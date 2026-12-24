@@ -45,6 +45,13 @@ public enum InterfaceExplorer {
         return groups.flatMap { service, keys in keys.map { InterfaceProbe(service: service, key: $0) } }
     }()
 
+    // Scope a name to its driver. A user probe with the same spelling on another
+    // service must not inherit the built-in meaning or contribute negative evidence.
+    static let knownProperties: [InterfaceProbe: (meaning: String, unit: String?, evidence: String)] =
+        Dictionary(uniqueKeysWithValues: defaultProbes.compactMap { probe in
+            interpretation(service: probe.service, key: probe.key).map { (probe, $0) }
+        })
+
     /// Call off the main actor. Handles and property objects never escape this call.
     public static func capture(snapshot: Snapshot, extraProbes: [InterfaceProbe] = []) throws -> InterfaceSnapshot {
         guard extraProbes.count <= 64 else { throw InterfaceError.invalid("Use at most 64 named probes.") }
@@ -56,30 +63,42 @@ public enum InterfaceExplorer {
             }
         }
         var nodes: [InterfaceNode] = [], fields: [InterfaceField] = [], notices: [String] = []
+        var absentProbes: [InterfaceProbe] = [], liveEntryIDs: [String: UInt64] = [:]
         let probes = Dictionary(grouping: Set(defaultProbes + extraProbes), by: \.service)
         for service in probes.keys.sorted() {
             var ordinal = 0
+            let names = (probes[service] ?? []).sorted { $0.key < $1.key }
+            var missing = Set(names.filter { knownProperties[$0] != nil })
+            var truncated = false
             let firstNode = nodes.count, firstField = fields.count
             let result: [Bool]? = SibylRegistryEntry.collect(service) { entry in
-                guard ordinal < 128 else { return nil }
+                guard ordinal < 128 else { truncated = true; return nil }
                 ordinal += 1
                 let id = "registry." + service + "." + String(ordinal)
+                var registryID: UInt64 = 0
+                if IORegistryEntryGetRegistryEntryID(entry.handle, &registryID) == KERN_SUCCESS {
+                    liveEntryIDs[id] = registryID
+                }
                 let className = registryClass(entry.handle)
                 let ancestry = ancestors(entry.handle)
                 nodes.append(.init(id: id, service: service, registryClass: className, ancestry: ancestry,
                                    scope: "Service instance \(ordinal); instance order is local to this capture"))
-                for probe in (probes[service] ?? []).sorted(by: { $0.key < $1.key }) {
+                for probe in names {
                     guard let property = entry.property(probe.key) else { continue }
+                    missing.remove(probe)
                     append(property, key: probe.key, parent: nil, node: id, service: service, depth: 0, into: &fields)
                 }
                 return true
             }
             if result == nil {
+                for node in nodes[firstNode...] { liveEntryIDs[node.id] = nil }
                 nodes.removeSubrange(firstNode...)
                 fields.removeSubrange(firstField...)
                 notices.append(service + ": registry enumeration unavailable or changed during capture")
+            } else if !truncated {
+                absentProbes += names.filter { missing.contains($0) }
+                if ordinal == 0 { notices.append(service + ": no matching service") }
             }
-            else if ordinal == 0 { notices.append(service + ": no matching service") }
         }
         nodes.append(.init(id: "measurements", service: "MakkuroScope", registryClass: "Typed readings",
                            scope: "Existing collectors; units and missing values retained"))
@@ -135,7 +154,9 @@ public enum InterfaceExplorer {
         }
         notices.append("Coverage: named properties on permitted services, numeric dictionary members, typed measurements and class ancestry. Unqueried properties are outside this capture.")
         notices.append("String contents, raw bytes, serial numbers, hardware identifiers, device names, network identifiers and registry paths are excluded.")
-        let result = InterfaceSnapshot(capturedAt: snapshot.capturedAt, context: .current, nodes: nodes, fields: fields, notices: notices)
+        var result = InterfaceSnapshot(capturedAt: snapshot.capturedAt, context: .current, nodes: nodes, fields: fields,
+                                       notices: notices, absentProbes: absentProbes)
+        result.liveEntryIDs = liveEntryIDs
         try result.validate()
         return result
     }
@@ -175,10 +196,10 @@ public enum InterfaceExplorer {
         else if let data = raw as? Data { value = .init(kind: .data, count: data.count) }
         else if raw is String { value = .init(kind: .string) }
         else { return }
-        let known = interpretation(service: service, key: key)
+        let known = knownProperties[InterfaceProbe(service: service, key: key)]
         fields.append(.init(id: node + "." + key, nodeID: node, key: key, parentKey: parent, value: value,
                             unit: known?.1, source: "IORegistry " + service, meaning: known?.0,
-                            isCounter: key.lowercased().contains("count") || key.lowercased().contains("bytes"),
+                            isCounter: Self.isCounter(service: service, key: key),
                             evidence: known.map { [.init(kind: .documented, detail: $0.2, source: "Named driver property")] } ?? []))
         if let dictionary = raw as? [String: Any] {
             for child in dictionary.keys.sorted().prefix(256) where InterfacePrivacy.safeKey(child) {
@@ -190,6 +211,17 @@ public enum InterfaceExplorer {
             }
         }
     }
+    // A lane count and an allocated byte count are levels, not cumulative counters.
+    static func isCounter(service: String, key: String) -> Bool {
+        if service == "IOBlockStorageDriver", key.hasPrefix("Statistics.") {
+            return ["Bytes", "Operations", "Errors", "Retries", "Latency Time", "Total Time"].contains {
+                key.hasPrefix("Statistics." + $0 + " (")
+            }
+        }
+        return ["ConnectionCount", "Plug Event Count", "Error Count", "Reset Count",
+                "Unexpected Disconnect Count", "Overcurrent Count", "CycleCount"].contains(key)
+    }
+
     private static func interpretation(service: String, key: String) -> (String, String?, String)? {
         let names: [String: (String, String?, String)] = [
             "ConnectionCount": ("Connection counter", "count", "Driver-reported connection counter; reset scope is undocumented."),
@@ -208,7 +240,33 @@ public enum InterfaceExplorer {
             "ConnectionActive": ("Connection active", nil, "Driver-reported boolean connection state.")
         ]
         if service == "AppleSmartBattery", key == "Voltage" { return ("Battery voltage", "mV", "AppleSmartBattery Voltage is reported in millivolts.") }
-        return names[key]
+        if let item = names[key] { return item }
+        // Scope these driver terms to the explicit (service, key) pairs above.
+        // Do not guess scales for raw capacity, temperature or speed codes.
+        let labels: [String: String] = [
+            "BuiltIn": "Built-in", "PortNumber": "Port number", "PortType": "Port type code",
+            "Plug Event Count": "Plug events (reported total)", "Unexpected Disconnect Count": "Unexpected disconnects",
+            "PlugOrientation": "Orientation", "LDCM_LiquidDetected": "Liquid detected",
+            "Pin Configuration": "Pin configuration", "Active": "Active", "Tunneled": "Tunneled",
+            "Specification Revision": "Specification revision", "SinkCount": "Display sinks",
+            "AuthorizationPending": "Authorization pending", "Speed Class": "Speed class code",
+            "Card Type": "Card type code", "TRM_TransportRestricted": "Transport restricted",
+            "Amperage": "Amperage", "InstantAmperage": "Instantaneous battery current",
+            "Temperature": "Battery temperature", "CurrentCapacity": "Remaining capacity",
+            "MaxCapacity": "Full charge capacity", "DesignCapacity": "Design capacity",
+            "ExternalConnected": "External supply connected", "IsCharging": "Charging", "FullyCharged": "Fully charged",
+            "PortControllerInfo": "Port controller information", "Statistics": "Storage counters",
+            "PerformanceStatistics": "Accelerator statistics", "idVendor": "Vendor ID",
+            "idProduct": "Product ID", "bDeviceClass": "Device class", "bDeviceSubClass": "Device subclass",
+            "bDeviceProtocol": "Protocol", "bcdUSB": "USB revision (BCD)", "bNumConfigurations": "USB configuration count",
+            "Device Speed": "USB speed code"
+        ]
+        let unit: String? = switch key {
+        case "Amperage", "InstantAmperage": "mA"
+        case "Plug Event Count", "Unexpected Disconnect Count", "SinkCount", "bNumConfigurations": "count"
+        default: nil
+        }
+        return labels[key].map { ($0, unit, service + " · " + key) }
     }
 }
 

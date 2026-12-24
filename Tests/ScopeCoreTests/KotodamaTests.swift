@@ -65,3 +65,16 @@ import Kotodama
     #expect(state(active: false) == .rest)
     #expect(state(cpu: 3, dark: true) == .rest)
 }
+
+@Test func systemLanguageUsesOnlyThePrimaryChoiceAndRespectsChineseScripts() {
+    #expect(AppLanguage.system(["zh-HK"]) == .traditional)
+    #expect(AppLanguage.system(["zh-Hant-NL"]) == .traditional)
+    #expect(AppLanguage.system(["zh-Hans-TW"]) == .simplified)
+    #expect(AppLanguage.system(["zh_CN"]) == .simplified)
+    #expect(AppLanguage.system(["fr-CA"]) == .french)
+    #expect(AppLanguage.system(["es-MX"]) == .spanish)
+    #expect(AppLanguage.system(["de-AT"]) == .german)
+    #expect(AppLanguage.system(["ja-JP"]) == .japanese)
+    #expect(AppLanguage.system(["nl-NL", "fr-FR"]) == .english)
+    #expect(AppLanguage.system([]) == .english)
+}

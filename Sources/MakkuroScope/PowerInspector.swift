@@ -28,6 +28,10 @@ struct PowerInspector: View {
     }
 
     var body: some View {
+        MetricTiles(monitor: monitor, ids: ["battery.charge.watts", "system.consumption.watts"], compact: compact)
+        if power.battery?.installed == true {
+            MetricTiles(monitor: monitor, ids: ["battery.health", "battery.cycles", "battery.full", "battery.remaining"], compact: compact)
+        }
         VStack(alignment: .leading, spacing: 10) {
             HStack {
                 Text(tr("Live power")).font(.headline)

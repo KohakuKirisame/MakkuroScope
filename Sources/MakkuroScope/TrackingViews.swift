@@ -45,6 +45,7 @@ private struct Sparkline: View {
     let fixedScale: Bool
 
     var body: some View {
+        let accent = Palette.accent
         Canvas { context, size in
             let recent = points.suffix(90)
             guard let start = recent.first, let end = recent.last else { return }
@@ -60,7 +61,7 @@ private struct Sparkline: View {
                 if segment == sample.segment { line.addLine(to: point) } else { line.move(to: point) }
                 segment = sample.segment
             }
-            context.stroke(line, with: .color(.teal), style: StrokeStyle(lineWidth: 1.6, lineCap: .round, lineJoin: .round))
+            context.stroke(line, with: .color(accent), style: StrokeStyle(lineWidth: 1.6, lineCap: .round, lineJoin: .round))
         }
         .accessibilityHidden(true)
     }

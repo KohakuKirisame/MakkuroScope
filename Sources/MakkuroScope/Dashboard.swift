@@ -61,7 +61,7 @@ struct Dashboard: View {
                 footer
             }
         }
-        .background(Palette.canvas)
+        .background { DashboardBackground() }
         .overlay(alignment: .topLeading) {
             if let lineID {
                 Color.black.opacity(0.09)
@@ -164,7 +164,7 @@ struct Dashboard: View {
         case .sensors:
             SensorsView(monitor: monitor, compact: compact)
         case .settings:
-            PreferencesView(compact: compact)
+            PreferencesView(monitor: monitor, compact: compact)
         case .customize:
             CustomizeMetrics(monitor: monitor, compact: compact)
         default:

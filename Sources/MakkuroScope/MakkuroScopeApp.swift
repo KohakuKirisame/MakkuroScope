@@ -9,6 +9,11 @@ import ScopeCore
 @MainActor
 final class MakkuroScopeApp: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPopoverDelegate {
     private let monitor = Monitor()
+    private lazy var desktopPet = DesktopPetController(monitor: monitor) { [weak self] in
+        self?.monitor.settingsPane = .pet
+        self?.settings()
+        NSApp.activate()
+    }
     private lazy var events = HardwareEvents(monitor: monitor)
     private var window: NSWindow?
     private var statusItem: NSStatusItem?
@@ -28,6 +33,8 @@ final class MakkuroScopeApp: NSObject, NSApplicationDelegate, NSWindowDelegate, 
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         Presentation.shared.applyAppearance()
+        NotificationCenter.default.addObserver(self, selector: #selector(systemLanguageChanged),
+                                               name: NSLocale.currentLocaleDidChangeNotification, object: nil)
         // A visible status-item popover can retain the appearance of its anchor.
         // Keep it in sync with both the app preference and live macOS changes.
         appearanceObservation = NSApp.observe(\.effectiveAppearance, options: [.initial, .new]) { [weak self] _, _ in
@@ -48,6 +55,7 @@ final class MakkuroScopeApp: NSObject, NSApplicationDelegate, NSWindowDelegate, 
         panel.delegate = self
         monitor.flight.didStart = { [weak self] in self?.monitor.refresh(inventory: false) }
         monitor.updateStatus = { [weak self] in self?.updateStatus() }
+        desktopPet.start()
         if UserDefaults.standard.bool(forKey: preference) {
             enterMenuBar()
             monitor.refresh()
@@ -56,7 +64,11 @@ final class MakkuroScopeApp: NSObject, NSApplicationDelegate, NSWindowDelegate, 
         }
     }
 
-    func applicationDidBecomeActive(_ notification: Notification) { monitor.appActive = true }
+    @objc private func systemLanguageChanged() { Presentation.shared.resolveLanguage() }
+    func applicationDidBecomeActive(_ notification: Notification) {
+        monitor.appActive = true
+        systemLanguageChanged()
+    }
     func applicationDidResignActive(_ notification: Notification) { monitor.appActive = false }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
@@ -65,16 +77,18 @@ final class MakkuroScopeApp: NSObject, NSApplicationDelegate, NSWindowDelegate, 
         case .cleaning: return .terminateCancel
         case .idle: break
         }
+        desktopPet.stop()
         events.stop()
         monitor.usage.shutdown()
         monitor.interfaceSharing.shutdown()
-        guard monitor.flight.active != nil || monitor.flight.busy || DriveTestModel.shared.running else {
+        guard monitor.flight.active != nil || monitor.flight.busy || DriveTestModel.shared.running || ExplorerModel.activeExperiment != nil else {
             return .terminateNow
         }
         // The modal quit loop can block main-actor work. Complete the app's own tasks
         // on the regular run loop before making the final termination request.
         termination = .cleaning
         Task {
+            await ExplorerModel.activeExperiment?.stopExperimentForTermination()
             await DriveTestModel.shared.stopForTermination()
             await monitor.flight.shutdown()
             termination = .ready
@@ -86,7 +100,7 @@ final class MakkuroScopeApp: NSObject, NSApplicationDelegate, NSWindowDelegate, 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
         if let button = statusItem?.button {
             if !panel.isShown { togglePanel(button) }
-        } else if !hasVisibleWindows {
+        } else if window?.isVisible != true {
             showWindow()
         }
         return true
