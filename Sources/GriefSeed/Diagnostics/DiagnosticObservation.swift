@@ -63,19 +63,26 @@ public struct DiagnosticObservation: Sendable {
                 contract.map { DiagnosticContractReading(portID: port.portID, kind: key,
                     source: $0.source, volts: $0.volts, amps: $0.amps, watts: $0.watts) }
             }
-        } }, power: snapshot.power.map { power in
-            // The attributed input channel duplicates system-input. Keep the direct
-            // meter once and attach its explicitly established connector association.
-            power.channels.filter { $0.id == "system-input" || !$0.id.hasSuffix("-input") }.map { channel in
-                let portID = channel.id == "system-input" ? power.soleInputPortID :
-                    supplies.first(where: { $0.output?.id == channel.id })?.portID
-                let fixed = portID.flatMap { id in supplies.first { $0.portID == id }?.fixedContractVolts }
-                return DiagnosticPowerReading(metricID: "power." + channel.id.replacingOccurrences(of: " ", with: "-"),
-                    name: channel.title, portID: portID, watts: channel.watts,
-                    volts: channel.volts, fixedContractVolts: fixed,
-                    voltageMetricID: channel.id == "system-input" ? "smc.VD0R" : nil)
-            }
-        }, temperatures: readings, thermalState: snapshot.thermalState)
+        } }, power: snapshot.power.map(Self.powerReadings), temperatures: readings, thermalState: snapshot.thermalState)
+    }
+
+    static func powerReadings(_ power: Power) -> [DiagnosticPowerReading] {
+        let supplies = power.portPower
+        // The attributed input channel duplicates system-input. Keep the direct
+        // meter once and attach its explicitly established connector association.
+        return power.channels.filter { $0.id == "system-input" || !$0.id.hasSuffix("-input") }.map { channel in
+            let portID = channel.id == "system-input" ? power.soleInputPortID :
+                supplies.first(where: { $0.output?.id == channel.id })?.portID
+            // A sink PDO is an input contract. The same connector's output rail
+            // can read zero while the Mac is receiving power.
+            let fixed = channel.id == "system-input" ? portID.flatMap { id in
+                supplies.first { $0.portID == id }?.fixedContractVolts
+            } : nil
+            return DiagnosticPowerReading(metricID: "power." + channel.id.replacingOccurrences(of: " ", with: "-"),
+                name: channel.title, portID: portID, watts: channel.watts,
+                volts: channel.volts, fixedContractVolts: fixed,
+                voltageMetricID: channel.id == "system-input" ? "smc.VD0R" : nil)
+        }
     }
 }
 

@@ -2,6 +2,7 @@
 import Foundation
 import Testing
 @testable import Calcifer
+@testable import GriefSeed
 
 @Test func powerZeroAndMissingAreDistinct() {
     let battery = EnergyReader.battery(["CycleCount": 0, "ChargerData": ["ChargingCurrent": 0]], temperatureCelsius: 0)
@@ -49,4 +50,20 @@ import Testing
     #expect(EnergyReader.uniqueMeter(identity: identity, portIdentities: [identity, identity], meters: [meter]) == nil)
     #expect(EnergyReader.uniqueMeter(identity: identity, portIdentities: [identity], meters: [meter, meter]) == nil)
     #expect(EnergyReader.uniqueMeter(identity: nil, portIdentities: [nil], meters: [meter]) == nil)
+}
+
+@Test func aSinkContractNeverAppliesToTheDormantOutputMeter() {
+    let input = PowerChannel(id: "system-input", title: "Input", direction: "In", source: "SMC",
+                             volts: 20, amps: 1, watts: 20)
+    let output = PowerChannel(id: "port-USB-C 1-output", title: "Output", direction: "Out", source: "SMC",
+                              volts: 0, amps: 0, watts: 0)
+    let contract = PowerContract(volts: 20, amps: 3, watts: 60, source: "PD", fixedVoltage: true)
+    let port = PortPower(portID: "USB-C 1", role: "Sink", connected: true, advertisedOptions: [contract],
+                         selectedContract: contract, controllerContract: nil, output: output)
+    let power = Power(source: .ac, batteryPercent: nil, isCharging: true, adapterWatts: 60,
+                      charger: nil, battery: nil, channels: [input, output], portPower: [port], soleInputPortID: port.portID)
+    let readings = DiagnosticObservation.powerReadings(power)
+    #expect(readings.first?.fixedContractVolts == 20)
+    #expect(readings.last?.fixedContractVolts == nil)
+    #expect(readings.last?.volts == 0)
 }
