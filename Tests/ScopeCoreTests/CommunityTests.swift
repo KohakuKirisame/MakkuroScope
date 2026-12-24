@@ -8,6 +8,7 @@ import Testing
     let statistics = try CommunityStatistics.decode(communityStatisticsFixture())
     #expect(statistics.generatedDate != nil)
     #expect(statistics.threshold == 5)
+    #expect(statistics.weeks.isEmpty)
     let month = try #require(statistics.months.first)
     #expect(month.orderedGroups.map(\.id) == CommunityGroupID.allCases)
     let model = try #require(month.groups.first { $0.id == .model })
@@ -19,9 +20,37 @@ import Testing
     #expect(month.groups.first { $0.id == .charging }?.basis == .samples)
 }
 
+@Test func communityWeeksUseUTCMondaysAndSeparateValidTotals() throws {
+    let data = try communityStatisticsFixture(weeks: ["2026-01-05", "2025-12-29"])
+    let statistics = try CommunityStatistics.decode(data)
+    #expect(statistics.weeks.map(\.id) == ["2026-01-05", "2025-12-29"])
+    #expect(statistics.months.map(\.id) == ["2026-11"])
+    let week = try #require(statistics.weeks.last)
+    #expect(week.orderedGroups.map(\.id) == CommunityGroupID.allCases)
+    let model = try #require(week.groups.first { $0.id == .model })
+    #expect(model.basis == .installations && model.valid == 10 && model.suppressed)
+    #expect(model.items.first?.percent == 60)
+    let charging = try #require(week.groups.first { $0.id == .charging })
+    #expect(charging.basis == .samples && charging.valid == 30 && charging.suppressed)
+    #expect(charging.items.first?.count == 20 && charging.items.first?.percent == 66.67)
+    let link = try #require(week.groups.first { $0.id == .link })
+    #expect(link.valid == 0 && link.items.isEmpty && link.suppressed)
+}
+
+@Test func communityRejectsInvalidWeeklyDatesAndUnsafeAggregates() throws {
+    for weeks in [["2026-01-04"], ["2026-02-30"], ["2026-1-05"], ["2026-01-05", "2026-01-05"]] {
+        let data = try communityStatisticsFixture(weeks: weeks)
+        #expect(throws: CommunityError.self) { try CommunityStatistics.decode(data) }
+    }
+    let small = try communityStatisticsFixture(weeks: ["2026-01-05"], installations: 4)
+    #expect(throws: CommunityError.self) { try CommunityStatistics.decode(small) }
+    let wrong = try communityStatisticsFixture(weeks: ["2026-01-05"], chargingPercent: 100)
+    #expect(throws: CommunityError.self) { try CommunityStatistics.decode(wrong) }
+}
+
 @Test func communityStatisticsSupportEmptyPublicationAndRejectWrongBasis() throws {
-    let empty = try CommunityStatistics.decode(Data(#"{"generatedAt":null,"threshold":5,"months":[]}"#.utf8))
-    #expect(empty.months.isEmpty && empty.generatedAt == nil)
+    let empty = try CommunityStatistics.decode(Data(#"{"generatedAt":null,"threshold":5,"months":[],"weeks":[]}"#.utf8))
+    #expect(empty.months.isEmpty && empty.weeks.isEmpty && empty.generatedAt == nil)
     let wrong = try communityStatisticsFixture(chargingBasis: "installations")
     #expect(throws: CommunityError.self) { try CommunityStatistics.decode(wrong) }
     let unsafe = Data(#"{"generatedAt":null,"threshold":1,"months":[]}"#.utf8)
@@ -64,7 +93,8 @@ import Testing
     #expect(!configured.loading)
 }
 
-private func communityStatisticsFixture(chargingBasis: String = "samples") throws -> Data {
+private func communityStatisticsFixture(chargingBasis: String = "samples", weeks: [String]? = nil,
+                                        installations: Int = 10, chargingPercent: Double = 66.67) throws -> Data {
     let groups: [[String: Any]] = CommunityGroupID.allCases.map { id in
         ["id": id.rawValue,
          "basis": id == .charging ? chargingBasis : id.basis.rawValue,
@@ -72,10 +102,22 @@ private func communityStatisticsFixture(chargingBasis: String = "samples") throw
          "suppressed": id == .model,
          "items": id == .model ? [["label": "Mac14,2", "count": 6, "percent": 60]] : []]
     }
-    return try JSONSerialization.data(withJSONObject: [
+    var output: [String: Any] = [
         "generatedAt": "2026-12-01T10:00:00.000Z", "threshold": 5,
         "months": [["month": "2026-11", "installations": 10, "groups": groups]]
-    ])
+    ]
+    if let weeks {
+        var weeklyGroups = groups
+        if let index = CommunityGroupID.allCases.firstIndex(of: .charging) {
+            weeklyGroups[index] = [
+                "id": "charging", "basis": "samples", "valid": 30, "suppressed": true,
+                "items": [["label": "0–<5 W", "count": 20, "percent": chargingPercent]]
+            ]
+        }
+        if let index = CommunityGroupID.allCases.firstIndex(of: .link) { weeklyGroups[index]["suppressed"] = true }
+        output["weeks"] = weeks.map { ["week": $0, "installations": installations, "groups": weeklyGroups] as [String: Any] }
+    }
+    return try JSONSerialization.data(withJSONObject: output)
 }
 
 private func communityCatalogFixture(verification: String = "reviewed", reports: Int = 7) throws -> Data {

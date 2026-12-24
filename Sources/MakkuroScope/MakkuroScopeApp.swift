@@ -67,6 +67,7 @@ final class MakkuroScopeApp: NSObject, NSApplicationDelegate, NSWindowDelegate, 
         }
         events.stop()
         monitor.usage.shutdown()
+        monitor.interfaceSharing.shutdown()
         guard monitor.flight.active != nil || monitor.flight.busy || DriveTestModel.shared.running else {
             return .terminateNow
         }

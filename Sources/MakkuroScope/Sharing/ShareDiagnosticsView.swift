@@ -10,6 +10,7 @@ import GriefSeed
 struct ShareDiagnosticsView: View {
     @Bindable var center: FlightCenter
     let compact: Bool
+    let sharing: InterfaceSharingModel
     @State private var manager = DiagnoseManager.shared
     @State private var section = "Prepare"
     @State private var source = "Live finding"
@@ -28,6 +29,10 @@ struct ShareDiagnosticsView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 header
+                if section == "Prepare" && manager.draft == nil {
+                    CompatibilitySharingView(model: sharing, compact: compact)
+                    Divider()
+                }
                 Picker(tr("Diagnostic sharing"), selection: $section) {
                     Text(tr("Prepare")).tag("Prepare")
                     Text(tr("My reports ({0})", manager.reports.count)).tag("Reports")
@@ -171,6 +176,7 @@ struct ShareDiagnosticsView: View {
             }
             .frame(height: compact ? 170 : 230)
             .background(Palette.surface, in: RoundedRectangle(cornerRadius: 8))
+            Text(tr("Cloudflare keeps request logs that may include your IP address.")).font(.caption).foregroundStyle(.secondary)
             Toggle(tr("Allow verified compatibility findings to contribute to the community database"), isOn: Binding(
                 get: { manager.draft?.contribute ?? false },
                 set: { value in do { try manager.setContribution(value) } catch { selectionError = error.localizedDescription } }

@@ -2,6 +2,8 @@
 import { env, exports } from "cloudflare:workers";
 import { expect, it } from "vite-plus/test";
 import ddl from "../migrations/0001_hikaridama.sql?raw";
+import dailyDDL from "../migrations/0002_daily.sql?raw";
+import interfaceDDL from "../migrations/0003_interfaces.sql?raw";
 import { publish } from "../src/publication.ts";
 
 const origin = "https://example.com";
@@ -54,7 +56,8 @@ function call(method: string, route: string, body?: unknown, token?: string) {
 }
 async function initialize() {
 	await env.DB.exec(
-		ddl
+		[ddl, dailyDDL, interfaceDDL]
+			.join("\n")
 			.split("\n")
 			.filter((l) => l.startsWith("CREATE "))
 			.map((l) =>
@@ -65,7 +68,7 @@ async function initialize() {
 			.join("\n"),
 	);
 	await env.DB.exec(
-		"DELETE FROM reports; DELETE FROM usage_totals; DELETE FROM usage_receipts; DELETE FROM published;",
+		"DELETE FROM reports; DELETE FROM usage_totals; DELETE FROM usage_receipts; DELETE FROM published; DELETE FROM usage_v2_receipts; DELETE FROM usage_period_totals; DELETE FROM interface_receipts; DELETE FROM interface_totals;",
 	);
 }
 it("rejects extra attributes, units and arbitrary identifiers", async () => {
@@ -143,4 +146,72 @@ it("counts each month token once and suppresses small samples", async () => {
 		expect(text).not.toContain(secret);
 	}
 	expect(await env.DB.prepare("SELECT COUNT(*) FROM reports").first("COUNT(*)")).toBe(0);
+});
+
+it("accepts only scoped interface presence, deduplicates installs and separates missing from unavailable", async () => {
+	await initialize();
+	const { publishInterfaces } = await import("../src/interfaces.ts");
+	const path = "/v2/interfaces";
+	const base = {
+		schema: 1,
+		probeSet: 1,
+		model: "Mac16,1",
+		osVersion: "15.9.0",
+		requestID: id,
+		groups: [{ family: "IOPort", keys: ["2", "6"] }],
+	};
+	for (const invalid of [
+		{ ...base, path: "/Users/name" },
+		{ ...base, groups: [{ family: "AppleSDXCSlot", keys: ["Serial Number"] }] },
+		{ ...base, groups: [{ family: "IOPort", keys: ["id-12"] }] },
+		{ ...base, groups: [...base.groups, ...base.groups] },
+	]) {
+		expect((await call("POST", path, invalid)).status).toBe(400);
+	}
+	for (let index = 0; index < 5; index++) {
+		const requestID = index.toString().repeat(32);
+		for (const body of [
+			{ ...base, requestID },
+			{
+				...base,
+				requestID,
+				osVersion: "15.10.0",
+				groups: [{ family: "IOPort", keys: ["2", "11", "88"] }],
+			},
+			{
+				...base,
+				requestID,
+				osVersion: "15.11.0",
+				groups: [{ family: "AppleSDXCSlot", keys: ["Card Present"] }],
+			},
+		]) {
+			expect((await call("POST", path, body)).status).toBe(200);
+		}
+		if (index === 3) {
+			expect((await call("POST", path, { ...base, requestID })).status).toBe(200);
+			expect((await publishInterfaces(env.DB)).items).toEqual([]);
+		}
+	}
+	const data = await publishInterfaces(env.DB);
+	expect(data.items).toHaveLength(3);
+	expect(data.items).toContainEqual(
+		expect.objectContaining({
+			kind: "missing",
+			interface: "IOPort · HDMI",
+			previousVersion: "15.9.0",
+			previousEligible: 5,
+			observed: 0,
+			eligible: 5,
+		}),
+	);
+	expect(data.items).toContainEqual(
+		expect.objectContaining({ kind: "new", interface: "IOPort · SD card", observed: 5 }),
+	);
+	expect(data.items).toContainEqual(
+		expect.objectContaining({ kind: "unrecognized", interface: "IOPort · type 88", observed: 5 }),
+	);
+	const response = await (await call("GET", path)).text();
+	expect(response).toContain("unrecognized");
+	expect(response).not.toContain("requestID");
+	expect(response).not.toContain("15.11.0");
 });

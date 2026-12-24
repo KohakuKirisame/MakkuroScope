@@ -16,7 +16,7 @@ This rule governs official collaboration. The software license is AGPL-3.0-only.
 
 - Swift 6, macOS 14+, SwiftPM. Run `make app` for the local app bundle and CLI in `dist/`. Use `swift test` for the focused core tests.
 - Every feature module must use its assigned codename in SwiftPM, source directories, and implementation. When responsibilities change, adjust names or module count and update the local development plan and code together. Never omit codenames or add empty targets.
-- Susuwatari collects ports, displays, memory, storage, network and process readings and performs explicit external-drive tests. Calcifer handles Apple Silicon performance, energy, battery, thermal, voltage and fan readings. Dango builds device topology. Homura owns recording, replay, drive comparisons and report export. GriefSeed correlates events, diagnoses faults and deduplicates alerts. Hikaridama handles community reports and monthly usage summaries. Sibyl discovers fields and evaluates semantic evidence. Rebellion manages interface snapshots, comparisons and compatibility records.
+- Susuwatari collects ports, displays, memory, storage, network and process readings and performs explicit external-drive tests. Calcifer handles Apple Silicon performance, energy, battery, thermal, voltage and fan readings. Dango builds device topology. Homura owns recording, replay, drive comparisons and report export. GriefSeed correlates events, diagnoses faults and deduplicates alerts. Hikaridama handles private reports, interface coverage and daily usage summaries. Sibyl discovers fields and evaluates semantic evidence. Rebellion manages interface snapshots, comparisons and compatibility records.
 - Kotodama owns the English-first UI catalogs, appearance choices, mascot states and original one-liners. Keep labels separate from stable identifiers and wire formats.
 - `Sources/ScopeCore/` assembles typed snapshots and JSON. Keep registry handles scoped to collection. Read named properties only.
 - `Sources/MakkuroScope/` hosts SwiftUI in a window or a menu bar popover. Keep mode selection persistent and share the snapshot. Collect off the main thread.
@@ -26,8 +26,8 @@ This rule governs official collaboration. The software license is AGPL-3.0-only.
 
 - Use the `cf` CLI for Cloudflare unless a project has a Wrangler configuration. The Worker in `Hikaridama/` uses `cloudflare.config.ts`. Preserve the D1 binding and opt-in boundaries.
 - Keep the diagnostic schema and histogram contract aligned across Swift and the Worker. Only synthetic submissions belong in tests. Never publish live reports as fixtures.
-- The production environment is restricted to main. Credentials belong in protected Actions secrets. Never log request bodies, authorization headers, link secrets or IP addresses.
-- Check interface changes with local captures. Never send a raw capture or compatibility document to the community service.
+- The production environment is restricted to main. Credentials belong in protected Actions secrets. Keep Cloudflare invocation logging enabled with query string redaction. Request metadata can include IP addresses. Never write application logs containing request bodies, headers, link secrets or IP addresses.
+- Use Sibyl’s dedicated coverage scan for automatic interface contributions. Keep probe sets versioned and aligned with the Worker. Never send raw captures, custom probes or local compatibility documents to the community service.
 
 ## Data and repository boundaries
 

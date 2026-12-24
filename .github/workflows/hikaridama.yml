@@ -40,6 +40,17 @@ jobs:
       - run: npm run check
       - run: npm test -- --run
       - run: npm run build
+      - name: Check invocation logging in the deployable Worker
+        run: |
+          node --input-type=module <<'JS'
+          import { readFileSync } from "node:fs";
+          const {observability: o} = JSON.parse(readFileSync(".cloudflare/output/v1/workers/default/worker.config.json"));
+          if (!o?.logs?.enabled || o.logs.headSamplingRate !== 1 || !o.logs.invocationLogs ||
+              !o.logs.persist || !o.redactQueryString || o.traces?.enabled !== false ||
+              o.traces.headSamplingRate !== 1 || !o.traces.persist || o.issues?.enabled !== false) {
+            throw new Error("Worker observability configuration differs from the release settings");
+          }
+          JS
       - name: Apply migrations and deploy the tested Worker
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -78,7 +89,8 @@ jobs:
           let ready = false;
           for (let i = 0; i < 10; i++) {
             const response = await fetch(service + "/v1/health", {redirect: "error"}).catch(() => undefined);
-            if (response?.ok && (await response.json()).service === "Hikaridama") { ready = true; break; }
+            const health = response?.ok ? await response.json() : null;
+            if (health?.service === "Hikaridama" && health.dailyUsage === 2 && health.interfaceSurvey === 1) { ready = true; break; }
             await sleep(5000);
           }
           if (!ready) throw new Error("Worker not ready");
@@ -87,17 +99,19 @@ jobs:
           });
           if (!response.ok) throw new Error("Publication failed: HTTP "+response.status);
           const data = await response.json();
-          if (data.threshold !== 5 || !Array.isArray(data.months)) throw new Error("Invalid publication");
+          if (data.threshold !== 5 || !Array.isArray(data.months) || !Array.isArray(data.weeks) ||
+              data.interfaces?.threshold !== 5 || !Array.isArray(data.interfaces.items)) throw new Error("Invalid publication");
           await writeFile("statistics.json",JSON.stringify(data,null,2));
           let text = "## [MakkuroScope community data]("+service+"/)\n\n[Public JSON]("+service+"/v1/statistics) · Groups require at least five contributors.\n\n";
-          for (const month of data.months.slice(0,1)) {
-            text += "### "+month.month+" · "+month.installations+" installations\n\n";
-            for(const g of month.groups) {
+          text += "[Interface changes]("+service+"/#interfaces) · "+data.interfaces.items.length+" published signals\n\n";
+          for (const period of [...data.weeks.slice(0,1), ...data.months.slice(0,1)]) {
+            text += "### "+(period.week ? "Week of "+period.week : period.month)+" · "+period.installations+" installations\n\n";
+            for(const g of period.groups) {
               text += "#### "+g.id+" · "+g.valid+" valid "+g.basis+"\n\n";
               for(const row of g.items.slice(0,25)) text += "- "+row.label+" "+("█".repeat(Math.round(row.percent/5)))+" "+row.percent+"% ("+row.count+")\n";
             }
           }
-          if (!data.months.length) text+="No month meets the publication threshold yet.\n";
+          if (!data.weeks.length && !data.months.length) text+="No period meets the publication threshold yet.\n";
           await writeFile(process.env.GITHUB_STEP_SUMMARY,text);
           JS
       - uses: actions/upload-artifact@v6

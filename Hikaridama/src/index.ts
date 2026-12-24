@@ -3,6 +3,9 @@ import { env } from "cloudflare:workers";
 import { community, digest, publish, randomToken, recordUsage, threshold } from "./publication.ts";
 import { HttpError, linkSchema, receive, reportSchema, usageSchema } from "./schema.ts";
 import { page } from "./page.ts";
+import { z } from "zod";
+import { recordDailyUsage } from "./daily.ts";
+import { interfaceSchema, publishInterfaces, recordInterfaces } from "./interfaces.ts";
 
 const common = {
 	"Cache-Control": "no-store",
@@ -103,7 +106,7 @@ async function route(req: Request): Promise<Response> {
 	const path = new URL(req.url).pathname;
 	if (path === "/v1/health" && req.method === "GET") {
 		await env.DB.prepare("SELECT 1 FROM published LIMIT 1").first();
-		return json({ service: "Hikaridama", schema: 1 });
+		return json({ service: "Hikaridama", schema: 1, dailyUsage: 2, interfaceSurvey: 1 });
 	}
 	await rateLimit(req);
 	if (req.method === "GET" && (path === "/" || path === "/share")) {
@@ -124,18 +127,34 @@ async function route(req: Request): Promise<Response> {
 	}
 	if (path === "/v1/maintenance" && req.method === "POST") {
 		await authorizeMaintenance(req);
-		return json(await publish(env.DB));
+		const interfaces = await publishInterfaces(env.DB);
+		return json({ ...(await publish(env.DB)), interfaces });
+	}
+	if (path === "/v2/usage" && req.method === "POST") {
+		await recordDailyUsage(env.DB, await receive(req, z.unknown(), 2048));
+		return json({ accepted: true });
+	}
+	if (path === "/v2/interfaces" && req.method === "POST") {
+		await recordInterfaces(env.DB, await receive(req, interfaceSchema, 16_384));
+		return json({ accepted: true });
 	}
 	if (path === "/v1/usage" && req.method === "POST") {
 		await recordUsage(env.DB, await receive(req, usageSchema, 2048));
 		return json({ accepted: true });
 	}
-	if (path === "/v1/statistics" && req.method === "GET") {
-		const row = await env.DB.prepare("SELECT payload FROM published WHERE name='usage'").first<{
-			payload: string;
-		}>();
+	if ((path === "/v1/statistics" || path === "/v2/interfaces") && req.method === "GET") {
+		const survey = path === "/v2/interfaces";
+		const row = await env.DB.prepare("SELECT payload FROM published WHERE name=?")
+			.bind(survey ? "interfaces" : "usage")
+			.first<{
+				payload: string;
+			}>();
 		if (!row) {
-			return json({ generatedAt: null, threshold, months: [] });
+			return json(
+				survey
+					? { generatedAt: null, threshold, items: [] }
+					: { generatedAt: null, threshold, months: [], weeks: [] },
+			);
 		}
 		return new Response(row.payload, {
 			headers: { ...common, "Content-Type": "application/json" },

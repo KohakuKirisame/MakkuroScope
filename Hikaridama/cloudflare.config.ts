@@ -8,11 +8,10 @@ export default defineConfig({
 		entrypoint,
 		workersDev: true,
 		previewUrls: false,
-		// No invocation logging, request tracing or exception payload collection.
 		observability: {
-			enabled: false,
-			logs: { enabled: false },
-			traces: { enabled: false },
+			redactQueryString: true,
+			logs: { enabled: true, headSamplingRate: 1, invocationLogs: true, persist: true },
+			traces: { enabled: false, headSamplingRate: 1, persist: true },
 			issues: { enabled: false },
 		},
 		placement: { region: "aws:eu-central-1" },

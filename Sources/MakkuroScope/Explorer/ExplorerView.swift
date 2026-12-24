@@ -2,11 +2,14 @@
 import SwiftUI
 import ScopeCore
 import Sibyl
+import Hikaridama
 import Rebellion
 
 struct ExplorerView: View {
     let snapshot: Snapshot
     let compact: Bool
+    let sharing: InterfaceSharingModel
+    @State private var showEditor = false
     @State private var model = ExplorerModel()
     @State private var page = "Explore"
     @State private var probeService = InterfaceExplorer.allowedServices[0]
@@ -192,7 +195,7 @@ struct ExplorerView: View {
                     }.padding(8).frame(maxWidth: .infinity, alignment: .leading).background(.quaternary, in: RoundedRectangle(cornerRadius: 6))
                 }
                 DisclosureGroup(tr("Pair with a reference measurement")) { referenceEditor(field) }
-                Button(tr("Add compatibility evidence")) { model.prepareRecord(); page = "Compatibility" }
+                Button(tr("Add compatibility evidence")) { model.prepareRecord(); showEditor = true; page = "Compatibility" }
             } else {
                 Text(tr("Select a property to inspect its type, scope and supporting evidence.")).foregroundStyle(.secondary)
             }
@@ -318,6 +321,8 @@ struct ExplorerView: View {
     }
     private var compatibilityPage: some View {
         VStack(alignment: .leading, spacing: 12) {
+            CompatibilitySharingView(model: sharing, compact: compact)
+            Text(tr("Local evidence")).font(.headline)
             HStack {
                 TextField(tr("Search capability, model, build or evidence"), text: $matrixSearch).textFieldStyle(.roundedBorder)
                 Picker(tr("State"), selection: $statusFilter) {
@@ -337,7 +342,7 @@ struct ExplorerView: View {
                         Text(record.capability).font(.system(.subheadline, design: .monospaced)).bold()
                         Spacer()
                         Text(translated(record.status.rawValue)).font(.caption.bold()).foregroundStyle(record.status == .failed ? .red : .primary)
-                        Button(tr("Edit")) { model.prepareRecord(record) }
+                        Button(tr("Edit")) { model.prepareRecord(record); showEditor = true }
                         Button(tr("Delete"), role: .destructive) { deleteRecordID = record.id }
                     }
                     Text(translated(record.context.label)).font(.caption).foregroundStyle(.secondary)
@@ -346,7 +351,7 @@ struct ExplorerView: View {
                 }.padding(10).background(.quaternary, in: RoundedRectangle(cornerRadius: 8))
             }
             if matrixRows.isEmpty { Text(tr("No matching compatibility records. Add evidence for the current capture below.")).foregroundStyle(.secondary).font(.caption) }
-            GroupBox(model.editingRecord == nil ? tr("Add compatibility evidence") : tr("Edit compatibility evidence")) {
+            DisclosureGroup(model.editingRecord == nil ? tr("Add compatibility evidence") : tr("Edit compatibility evidence"), isExpanded: $showEditor) {
                 VStack(alignment: .leading, spacing: 9) {
                     Text(model.editingRecord?.context.label ?? model.current?.context.label ?? tr("Capture or import a snapshot first."))
                         .font(.caption).foregroundStyle(.secondary)

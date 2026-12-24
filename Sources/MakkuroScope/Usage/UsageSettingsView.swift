@@ -6,6 +6,7 @@ import Hikaridama
 struct UsageSettingsView: View {
     let model: UsageModel
     let compact: Bool
+    let sharing: InterfaceSharingModel
     @State private var confirmingEnable = false
     @State private var preview: UsageSummary?
     @State private var showFields = false
@@ -13,20 +14,24 @@ struct UsageSettingsView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                VStack(alignment: .leading, spacing: 5) {
-                    Label(tr("Usage statistics"), systemImage: "chart.bar.xaxis").font(.title2.bold())
-                    Text(tr("Hikaridama · voluntary monthly participation"))
-                        .font(.caption).foregroundStyle(.secondary)
-                }
-                Toggle(tr("Contribute monthly usage statistics"), isOn: Binding(
+                CompatibilitySharingView(model: sharing, compact: compact)
+                Divider()
+                Label(tr("Usage statistics"), systemImage: "chart.bar.xaxis")
+                    .font(compact ? .headline : .title2.bold())
+                Toggle(tr("Share daily usage statistics"), isOn: Binding(
                     get: { model.enabled },
                     set: { if $0 { confirmingEnable = true } else { model.setEnabled(false) } }
                 ))
                 .toggleStyle(.switch)
                 .disabled(model.storageIssue != nil && !model.enabled)
 
-                Text(tr("One summary per active installation per UTC calendar month. This permission is separate from diagnostic sharing and Flight Recorder."))
+                Text(tr("The service combines daily summaries into weekly and monthly statistics. This choice is independent of compatibility sharing, diagnostics and Flight Recorder."))
                     .font(.callout).foregroundStyle(.secondary)
+                if model.hasLegacyData && !model.enabled {
+                    Text(tr("Previous monthly data stays on this Mac. Daily sharing requires new consent."))
+                        .font(.caption).foregroundStyle(.secondary)
+                    Button(tr("Clear previous monthly data"), role: .destructive) { model.setEnabled(false) }
+                }
                 Label(translated(model.status), systemImage: model.enabled ? "chart.bar" : "pause.circle")
                     .font(.callout).fixedSize(horizontal: false, vertical: true)
                 if model.sending { ProgressView().controlSize(.small) }
@@ -50,7 +55,7 @@ struct UsageSettingsView: View {
                 Divider()
                 DisclosureGroup(tr("Fields and sampling"), isExpanded: $showFields) {
                     VStack(alignment: .leading, spacing: 9) {
-                        Text(tr("UTC month, a fresh random monthly request ID, Mac model, macOS version, MakkuroScope version, and five independent sets of seven histogram counters."))
+                        Text(tr("Each UTC day has a random request ID. Two independent random IDs group contributions by week and month. They change on Mondays and on the first of each month at 00:00 UTC."))
                         ForEach(UsageMetric.allCases) { metric in
                             VStack(alignment: .leading, spacing: 3) {
                                 Text(translated(metric.title) + " · " + metric.unit).fontWeight(.medium)
@@ -59,33 +64,27 @@ struct UsageSettingsView: View {
                             }
                         }
                         Text(tr("Live measurements are sampled at most once per minute. Charging power requires an active charge state. Each active link and selected PD contract is one observation. Each new, verified test contributes its read and write throughput. Statistics never start a test or read test history."))
-                        Text(tr("Missing and invalid readings are excluded. Real zeroes count. Ratings, contracts, measured charging and throughput stay separate. Model and version fields describe the month's first active observation. Unavailable fields are omitted."))
-                        Text(tr("The monthly summary excludes serial numbers, hardware UUIDs, paths, network identifiers, raw logs and free text. The service uses a fresh ID each month and stores the aggregate counts in the EU."))
+                        Text(tr("Each metric uses seven counters. Zeroes count. Missing or invalid readings are skipped. The first observation of the day provides the Mac model, macOS version and app version when available."))
+                        Text(tr("Summaries exclude serial numbers, hardware UUIDs, paths, network identifiers, logs and free text."))
                     }
                     .font(.caption).padding(.top, 8)
                 }
 
                 VStack(alignment: .leading, spacing: 10) {
                     Text(tr("Local summary previews")).font(.headline)
-                    if model.previews.isEmpty {
-                        Text(model.enabled ? tr("A new live observation creates this month's summary.") : tr("Enable statistics to begin collecting new observations."))
+                    if model.previews.isEmpty && (!model.enabled || !model.currentDayClosed) {
+                        Text(model.enabled ? tr("A new live observation starts a daily summary.") : tr("Enable statistics to begin collecting new observations."))
                             .font(.callout).foregroundStyle(.secondary)
                     }
                     ForEach(model.previews) { summary in
-                        VStack(alignment: .leading, spacing: 7) {
-                            HStack {
-                                Text(summary.month + " · UTC").font(.headline)
-                                Spacer(minLength: 4)
-                                Button(tr("Preview")) { preview = summary }
+                        HStack {
+                            VStack(alignment: .leading) {
+                                Text(summary.day + " · UTC").font(.headline)
+                                Text(summary.id == model.currentSummary?.id ? tr("Collecting locally") : tr("Frozen for sending or retry"))
+                                    .font(.caption).foregroundStyle(.secondary)
                             }
-                            Text(summary.id == model.currentSummary?.id ? tr("Collecting locally") : tr("Frozen for sending or retry"))
-                                .font(.caption).foregroundStyle(.secondary)
-                            ForEach(UsageMetric.allCases) { metric in
-                                LabeledContent(metric.title, value: summary.bins[metric].reduce(0, +).formatted())
-                                    .font(.caption)
-                            }
-                            Text(tr("Counts are valid observations for each metric."))
-                                .font(.caption2).foregroundStyle(.secondary)
+                            Spacer(minLength: 4)
+                            Button(tr("Preview")) { preview = summary }
                         }
                         .padding(12)
                         .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 10))
@@ -95,17 +94,18 @@ struct UsageSettingsView: View {
                             .disabled(!model.canRetry)
                     }
                 }
-                Text(tr("After the UTC month ends, its summary is sealed and sent on the next active run. Offline retries retain the exact summary and request ID for up to 12 past months. Turning this off stops sending and clears every local pending summary. Accepted aggregate counts cannot be withdrawn."))
+                Text(tr("After each UTC day, the app sends its summary when active. Retries reuse the exact summary for up to 35 days. Turning this off stops uploads and clears pending data. Accepted counts cannot be withdrawn."))
                     .font(.caption).foregroundStyle(.secondary)
             }
             .padding(compact ? 14 : 20)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .confirmationDialog(tr("Enable monthly usage statistics?"), isPresented: $confirmingEnable, titleVisibility: .visible) {
+        .confirmationDialog(tr("Enable daily usage statistics?"), isPresented: $confirmingEnable, titleVisibility: .visible) {
             Button(tr("Enable usage statistics")) { model.setEnabled(true) }
             Button(tr("Cancel"), role: .cancel) {}
         } message: {
-            Text(tr("Collect only new observations while enabled and send one summary per UTC month. Review the fields and intervals below. You can turn this off at any time to stop sending and clear pending data."))
+            Text(tr("Send one summary per active UTC day using only new observations. It includes counts, available model and version details, and random IDs for the day, week and month.")
+                + "\n\n" + tr("Cloudflare keeps request logs that may include your IP address. Accepted aggregate counts cannot be withdrawn."))
         }
         .sheet(item: $preview) { summary in
             UsagePreviewSheet(summary: summary, model: model, compact: compact)
@@ -120,28 +120,34 @@ private struct UsagePreviewSheet: View {
     @Environment(\.dismiss) private var dismiss
     @State private var showJSON = false
 
+    private func identifier(_ label: String, _ id: String) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(label).foregroundStyle(.secondary)
+            Text(id).font(.system(.caption, design: .monospaced)).textSelection(.enabled)
+        }
+    }
+
     private var isCurrent: Bool { model.currentSummary?.requestID == summary.requestID }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
-                Text(tr("Summary · ") + summary.month).font(.headline)
+                Text(tr("Summary · ") + summary.day).font(.headline)
                 Spacer()
                 Button(tr("Done")) { dismiss() }
             }
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
-                    Text(tr("This is the complete payload for this month. No additional device fields are attached."))
+                    Text(tr("This preview includes every field sent for this UTC day."))
                         .font(.callout).foregroundStyle(.secondary)
                     LabeledContent(tr("Schema"), value: String(summary.schema))
-                    LabeledContent(tr("Month"), value: summary.month + " UTC")
+                    LabeledContent(tr("UTC day"), value: summary.day)
                     LabeledContent(tr("Mac model"), value: summary.model ?? tr("Omitted · unavailable"))
                     LabeledContent("macOS", value: summary.osVersion ?? tr("Omitted · unavailable"))
                     LabeledContent("MakkuroScope", value: summary.appVersion ?? tr("Omitted · unavailable"))
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(tr("Random monthly request ID")).foregroundStyle(.secondary)
-                        Text(summary.requestID).font(.system(.caption, design: .monospaced)).textSelection(.enabled)
-                    }
+                    identifier(tr("Daily request ID"), summary.requestID)
+                    identifier(tr("Weekly ID"), summary.weekID)
+                    identifier(tr("Monthly ID"), summary.monthID)
                     ForEach(UsageMetric.allCases) { metric in
                         VStack(alignment: .leading, spacing: 5) {
                             Text(translated(metric.title) + " · " + metric.unit).font(.headline)
@@ -162,13 +168,13 @@ private struct UsagePreviewSheet: View {
                         }
                     }
                     if isCurrent {
-                        Text(tr("Sending now freezes exactly this preview and ends this month's contribution. Further observations are excluded until next month."))
+                        Text(tr("Sending this preview ends collection for the day. Collection resumes at 00:00 UTC."))
                             .font(.caption).foregroundStyle(.secondary)
                     }
                 }
             }
             if isCurrent {
-                Button(tr("Send this month's summary")) {
+                Button(tr("Send this daily summary")) {
                     model.submitCurrent(preview: summary)
                     dismiss()
                 }

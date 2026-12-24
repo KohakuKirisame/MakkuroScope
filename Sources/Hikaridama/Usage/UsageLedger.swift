@@ -13,43 +13,86 @@ struct UsageQueued: Codable, Sendable {
     var nextAttemptAt: Date?
 }
 
-/// Consent, month boundaries and retry payloads are committed together before
-/// a request starts. A submitted month can never acquire a second request ID.
+/// Only the active week and month need tokens. Frozen retries carry their own copies.
+private struct UsageToken: Codable, Sendable {
+    let start: Date
+    let id: String
+
+    init(start: Date) {
+        self.start = start
+        id = UsageSummary.randomID()
+    }
+}
+
+/// Consent, day boundaries and retry payloads are committed together before a request starts.
 struct UsageLedger: Codable, Sendable {
-    var consentSince: Date?
-    var draft: UsageDraft?
-    var pending: [UsageQueued] = []
-    var attemptedMonths: [String] = []
-    var sentMonths: [String] = []
+    private(set) var version = 2
+    private(set) var consentSince: Date?
+    private(set) var draft: UsageDraft?
+    private(set) var pending: [UsageQueued] = []
+    private(set) var lastAttemptedDay: String?
+    private(set) var lastSentDay: String?
+    private var week: UsageToken?
+    private var month: UsageToken?
     var enabled: Bool { consentSince != nil }
 
     var valid: Bool {
-        (draft?.summary.valid ?? true) && pending.allSatisfy {
-            $0.summary.valid && (0...1_000_000).contains($0.attempts)
-        } && attemptedMonths.allSatisfy(UsageMonth.valid) && sentMonths.allSatisfy(UsageMonth.valid)
-            && Set(pending.map { $0.summary.month }).count == pending.count
-            && !pending.contains(where: { $0.summary.month == draft?.summary.month })
-            && (!enabled ? draft == nil && pending.isEmpty : true)
+        let summaries = pending.map(\.summary) + [draft?.summary].compactMap { $0 }
+        guard version == 2, summaries.count <= 36, summaries.allSatisfy(\.valid),
+              Set(summaries.map(\.day)).count == summaries.count,
+              Set(summaries.map(\.requestID)).count == summaries.count,
+              pending.allSatisfy({ (0...1_000_000).contains($0.attempts) }),
+              [lastAttemptedDay, lastSentDay].compactMap({ $0 }).allSatisfy(UsageDay.valid),
+              [week, month].compactMap({ $0 }).allSatisfy({ UsageSummary.validID($0.id) })
+        else { return false }
+        if let summary = draft?.summary {
+            guard summary.weekID == week?.id, summary.monthID == month?.id,
+                  summary.day > (lastAttemptedDay ?? "") else { return false }
+        }
+        return enabled || (summaries.isEmpty && week == nil && month == nil && lastSentDay == nil)
     }
 
     mutating func setEnabled(_ enabled: Bool, at date: Date) {
         if enabled {
             if consentSince == nil { consentSince = date }
         } else {
+            // Keep a date alone to avoid issuing a second request after re-enabling.
             consentSince = nil
             draft = nil
             pending.removeAll()
+            week = nil
+            month = nil
+            lastSentDay = nil
         }
-        prune(at: date)
+        advance(at: date)
+    }
+
+    /// Also runs at launch, even if a fresh live reading is not available yet.
+    @discardableResult
+    mutating func advance(at date: Date) -> Bool {
+        let earliest = UsageDay.earliest(at: date)
+        let today = UsageDay.identifier(at: date)
+        let count = pending.count
+        pending.removeAll { $0.summary.day < earliest }
+        var changed = count != pending.count
+        if let current = draft, current.summary.day < today {
+            if current.summary.day >= earliest { pending.append(UsageQueued(summary: current.summary)) }
+            draft = nil
+            changed = true
+        }
+        if let week, week.start < periodStart(.weekOfYear, at: date) { self.week = nil; changed = true }
+        if let month, month.start < periodStart(.month, at: date) { self.month = nil; changed = true }
+        if let lastAttemptedDay, lastAttemptedDay < earliest { self.lastAttemptedDay = nil; changed = true }
+        if let lastSentDay, lastSentDay < today { self.lastSentDay = nil; changed = true }
+        return changed
     }
 
     @discardableResult
     mutating func observe(_ observation: UsageObservation, dimensions: UsageDimensions, now: Date) -> Bool {
-        guard let consentSince, observation.capturedAt >= consentSince, observation.capturedAt <= now,
-              UsageMonth.identifier(at: observation.capturedAt) == UsageMonth.identifier(at: now) else { return false }
-        let changedMonth = prepareMonth(at: observation.capturedAt, dimensions: dimensions)
-        guard var current = draft, current.summary.month == UsageMonth.identifier(at: observation.capturedAt) else { return changedMonth }
-        if let last = current.lastSampleAt, observation.capturedAt.timeIntervalSince(last) < 60 { return changedMonth }
+        let changed = advance(at: now)
+        guard var current = draftForObservation(at: observation.capturedAt, dimensions: dimensions, now: now)
+        else { return changed }
+        if let last = current.lastSampleAt, observation.capturedAt.timeIntervalSince(last) < 60 { return changed }
         current.lastSampleAt = observation.capturedAt
         current.summary.bins.record(observation.charging, for: .charging)
         observation.links.forEach { current.summary.bins.record($0, for: .link) }
@@ -62,51 +105,51 @@ struct UsageLedger: Codable, Sendable {
     @discardableResult
     mutating func observeTest(at date: Date, readMBps: Double, writeMBps: Double,
                               dimensions: UsageDimensions, now: Date) -> Bool {
-        guard let consentSince, date >= consentSince, date <= now,
-              UsageMonth.identifier(at: date) == UsageMonth.identifier(at: now) else { return false }
-        let changedMonth = prepareMonth(at: date, dimensions: dimensions)
-        guard var current = draft, current.summary.month == UsageMonth.identifier(at: date) else { return changedMonth }
+        let changed = advance(at: now)
+        guard var current = draftForObservation(at: date, dimensions: dimensions, now: now) else { return changed }
         current.summary.bins.record(readMBps, for: .throughput)
         current.summary.bins.record(writeMBps, for: .throughput)
         draft = current
         return true
     }
 
-    @discardableResult
-    private mutating func prepareMonth(at date: Date, dimensions: UsageDimensions) -> Bool {
-        var changed = prune(at: date)
-        let month = UsageMonth.identifier(at: date)
-        if let current = draft, current.summary.month < month {
-            pending.append(UsageQueued(summary: current.summary))
-            draft = nil
-            changed = true
-        }
-        // A backward clock change cannot reopen a month or move a draft back.
-        if draft == nil, !attemptedMonths.contains(month), !pending.contains(where: { $0.summary.month == month }) {
-            draft = UsageDraft(summary: UsageSummary(month: month, dimensions: dimensions))
-            changed = true
-        }
-        return changed
+    private func periodStart(_ unit: Calendar.Component, at date: Date) -> Date {
+        UsageDay.calendar.dateInterval(of: unit, for: date)!.start
+    }
+
+    private mutating func draftForObservation(at date: Date, dimensions: UsageDimensions, now: Date) -> UsageDraft? {
+        guard let consentSince, date >= consentSince, date <= now, UsageDay.calendar.isDate(date, inSameDayAs: now)
+        else { return nil }
+        let day = UsageDay.identifier(at: date)
+        if let draft { return draft.summary.day == day ? draft : nil }
+        guard day > (lastAttemptedDay ?? ""), !pending.contains(where: { $0.summary.day >= day }) else { return nil }
+        let weekStart = periodStart(.weekOfYear, at: date)
+        let monthStart = periodStart(.month, at: date)
+        if week == nil { week = UsageToken(start: weekStart) }
+        if month == nil { month = UsageToken(start: monthStart) }
+        guard let week, week.start == weekStart, let month, month.start == monthStart else { return nil }
+        return UsageDraft(summary: UsageSummary(day: day, dimensions: dimensions, weekID: week.id, monthID: month.id))
     }
 
     mutating func freezeCurrent(preview: UsageSummary, at date: Date) throws {
         guard enabled, let current = draft?.summary, current.requestID == preview.requestID,
-              preview.month == UsageMonth.identifier(at: date), current.month == preview.month,
+              preview.day == UsageDay.identifier(at: date), current.day == preview.day,
+              current.weekID == preview.weekID, current.monthID == preview.monthID,
               current.model == preview.model, current.osVersion == preview.osVersion,
               current.appVersion == preview.appVersion, preview.valid,
               UsageMetric.allCases.allSatisfy({ metric in zip(preview.bins[metric], current.bins[metric]).allSatisfy { $0 <= $1 } })
         else { throw UsageError.invalidState }
-        // Freeze exactly the preview the user confirmed, even if another live
-        // sample arrived while the preview was open.
+        // A live sample may have arrived while the preview was open.
         pending.append(UsageQueued(summary: preview))
         draft = nil
     }
 
-    func next(at date: Date, force: Bool) -> UsageSummary? {
-        guard enabled else { return nil }
-        return pending.sorted { $0.summary.month < $1.summary.month }.first {
-            $0.summary.month >= UsageMonth.earliest(at: date) && $0.summary.month <= UsageMonth.identifier(at: date)
-                && (force || $0.nextAttemptAt == nil || $0.nextAttemptAt! <= date)
+    func next(at date: Date, force: Bool, requestID: String? = nil) -> UsageSummary? {
+        guard enabled, !pending.isEmpty else { return nil }
+        let range = UsageDay.earliest(at: date)...UsageDay.identifier(at: date)
+        return pending.first {
+            range.contains($0.summary.day) && (requestID == nil || requestID == $0.summary.requestID)
+                && (force || ($0.nextAttemptAt ?? .distantPast) <= date)
         }?.summary
     }
 
@@ -115,32 +158,20 @@ struct UsageLedger: Codable, Sendable {
         pending[index].attempts = min(1_000_000, pending[index].attempts + 1)
         let delay = min(21_600, 900 * pow(2, Double(min(5, pending[index].attempts - 1))))
         pending[index].nextAttemptAt = date.addingTimeInterval(delay)
-        let month = pending[index].summary.month
-        if !attemptedMonths.contains(month) { attemptedMonths.append(month) }
+        lastAttemptedDay = max(lastAttemptedDay ?? "", pending[index].summary.day)
     }
 
     mutating func accepted(_ id: String) {
         guard enabled, let item = pending.first(where: { $0.summary.requestID == id }) else { return }
-        if !sentMonths.contains(item.summary.month) { sentMonths.append(item.summary.month) }
+        lastSentDay = max(lastSentDay ?? "", item.summary.day)
         pending.removeAll { $0.summary.requestID == id }
-    }
-
-    @discardableResult
-    mutating func prune(at date: Date) -> Bool {
-        let before = (pending.count, draft?.summary.month, attemptedMonths.count, sentMonths.count)
-        let earliest = UsageMonth.earliest(at: date)
-        pending.removeAll { $0.summary.month < earliest }
-        if let draft, draft.summary.month < earliest { self.draft = nil }
-        // These local month labels contain no identity or observations. They
-        // remain after opt-out to prevent a second contribution upon re-enabling.
-        attemptedMonths.removeAll { $0 < earliest }
-        sentMonths.removeAll { $0 < earliest }
-        return before != (pending.count, draft?.summary.month, attemptedMonths.count, sentMonths.count)
     }
 }
 
 @MainActor
 protocol UsageStorage {
+    var hasLegacyData: Bool { get }
+    func clearLegacy() throws
     func load() throws -> UsageLedger
     func save(_ value: UsageLedger) throws
 }
@@ -150,7 +181,19 @@ struct UsageFileStorage: UsageStorage {
 
     init(url: URL? = nil) {
         self.url = url ?? FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("MakkuroScope/Usage/monthly-v1.json")
+            .appendingPathComponent("MakkuroScope/Usage/daily-v2.json")
+    }
+
+    private var legacyURL: URL { url.deletingLastPathComponent().appendingPathComponent("monthly-v1.json") }
+
+    var hasLegacyData: Bool {
+        var directory: ObjCBool = false
+        return FileManager.default.fileExists(atPath: legacyURL.path, isDirectory: &directory) && !directory.boolValue
+    }
+
+    // Never open the former monthly ledger or inherit its consent.
+    func clearLegacy() throws {
+        if hasLegacyData { try FileManager.default.removeItem(at: legacyURL) }
     }
 
     func load() throws -> UsageLedger {

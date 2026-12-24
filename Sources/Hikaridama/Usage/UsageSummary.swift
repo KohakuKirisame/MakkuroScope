@@ -106,19 +106,32 @@ public struct UsageDimensions: Sendable, Equatable {
 
 public struct UsageSummary: Codable, Equatable, Identifiable, Sendable {
     public let schema: Int
-    public let month: String
+    public let day: String
     public let requestID: String
+    public let weekID: String
+    public let monthID: String
     public let model: String?
     public let osVersion: String?
     public let appVersion: String?
     public internal(set) var bins: UsageBins
     public var id: String { requestID }
 
-    init(month: String, dimensions: UsageDimensions, requestID: String = UUID().uuidString.replacingOccurrences(of: "-", with: "").lowercased()) {
-        schema = 1
-        self.month = month; self.requestID = requestID
+    init(day: String, dimensions: UsageDimensions, weekID: String, monthID: String) {
+        schema = 2
+        self.day = day
+        requestID = Self.randomID()
+        self.weekID = weekID
+        self.monthID = monthID
         model = dimensions.model; osVersion = dimensions.osVersion; appVersion = dimensions.appVersion
         bins = UsageBins()
+    }
+
+    static func randomID() -> String {
+        String(format: "%016llx%016llx", UInt64.random(in: .min ... .max), UInt64.random(in: .min ... .max))
+    }
+
+    static func validID(_ value: String) -> Bool {
+        value.utf8.count == 32 && value.utf8.allSatisfy { (48...57).contains($0) || (97...102).contains($0) }
     }
 
     public func json() throws -> String {
@@ -134,8 +147,8 @@ public struct UsageSummary: Codable, Equatable, Identifiable, Sendable {
 
     var valid: Bool {
         let dimensions = UsageDimensions(model: model, osVersion: osVersion, appVersion: appVersion)
-        return schema == 1 && UsageMonth.valid(month) && requestID.count == 32
-            && requestID.allSatisfy { ("0"..."9").contains($0) || ("a"..."f").contains($0) }
+        let ids = [requestID, weekID, monthID]
+        return schema == 2 && UsageDay.valid(day) && Set(ids).count == 3 && ids.allSatisfy(Self.validID)
             && dimensions.model == model && dimensions.osVersion == osVersion && dimensions.appVersion == appVersion && bins.valid
     }
 }
@@ -166,23 +179,31 @@ struct UsageObservation: Sendable {
     }
 }
 
-enum UsageMonth {
-    static var calendar: Calendar {
-        var calendar = Calendar(identifier: .gregorian)
+enum UsageDay {
+    static let calendar: Calendar = {
+        var calendar = Calendar(identifier: .iso8601)
         calendar.timeZone = TimeZone(secondsFromGMT: 0)!
         return calendar
-    }
+    }()
+
     static func identifier(at date: Date) -> String {
-        let values = calendar.dateComponents([.year, .month], from: date)
-        return String(format: "%04d-%02d", values.year!, values.month!)
+        let values = calendar.dateComponents([.year, .month, .day], from: date)
+        return String(format: "%04d-%02d-%02d", values.year!, values.month!, values.day!)
     }
+
     static func earliest(at date: Date) -> String {
-        identifier(at: calendar.date(byAdding: .month, value: -12, to: date)!)
+        identifier(at: calendar.date(byAdding: .day, value: -35, to: date)!)
     }
-    static func valid(_ value: String) -> Bool {
-        value.range(of: "^[0-9]{4}-(0[1-9]|1[0-2])$", options: .regularExpression).map {
-            $0.lowerBound == value.startIndex && $0.upperBound == value.endIndex
-        } == true
+
+    static func valid(_ value: String) -> Bool { date(value) != nil }
+
+    static func date(_ value: String) -> Date? {
+        guard value.utf8.count == 10, value.hasPrefix("20") else { return nil }
+        let parts = value.split(separator: "-").compactMap { Int($0) }
+        guard parts.count == 3,
+              let date = calendar.date(from: DateComponents(year: parts[0], month: parts[1], day: parts[2]))
+        else { return nil }
+        return identifier(at: date) == value ? date : nil
     }
 }
 

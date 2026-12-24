@@ -39,7 +39,8 @@ public struct CommunityClient: Sendable {
     /// One ephemeral connection per explicit operation. No redirects, cookies, URL cache or credentials.
     public func request(_ method: String, path: String, body: Data? = nil, bearer: String? = nil) async throws -> Data {
         guard let endpoint else { throw CommunityError.unconfigured }
-        guard path.hasPrefix("/v1/"), !path.contains(".."), !path.contains("#"),
+        let allowed = path.hasPrefix("/v1/") || (method == "POST" && ["/v2/usage", "/v2/interfaces"].contains(path))
+        guard allowed, !path.contains(".."), !path.contains("#"),
               let url = URL(string: path, relativeTo: endpoint)?.absoluteURL, url.host == endpoint.host,
               url.scheme == endpoint.scheme, url.port == nil, (body?.count ?? 0) <= 32_768,
               ["GET", "POST", "PUT", "DELETE"].contains(method) else { throw CommunityError.badRequest }

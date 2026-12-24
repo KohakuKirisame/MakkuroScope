@@ -7,15 +7,17 @@ import Hikaridama
 struct CommunityView: View {
     let compact: Bool
     @State private var model = CommunityModel()
-    @State private var page = CommunityPage.statistics
+    @State private var page: CommunityPage?
+    @State private var weekID = ""
     @State private var monthID = ""
     @State private var query = ""
     @State private var category: CommunityCategory?
     @State private var compatibility: CommunityCompatibility?
 
-    private var selectedMonth: CommunityStatisticMonth? {
-        guard let months = model.statistics?.months else { return nil }
-        return months.first { $0.month == monthID } ?? months.first
+    private var selectedPage: CommunityPage {
+        if let page { return page }
+        if let statistics = model.statistics, statistics.weeks.isEmpty, !statistics.months.isEmpty { return .month }
+        return .week
     }
 
     var body: some View {
@@ -49,13 +51,20 @@ struct CommunityView: View {
                     Text(tr("Loaded ") + localDate(loaded, date: .abbreviated, time: .shortened))
                         .font(.caption2).foregroundStyle(.secondary)
                 }
-                Picker(tr("Community data"), selection: $page) {
-                    Text(tr("Monthly statistics")).tag(CommunityPage.statistics)
+                if let endpoint = model.endpoint, let link = URL(string: "/#interfaces", relativeTo: endpoint) {
+                    Link(destination: link.absoluteURL) {
+                        Label(tr("View interface changes on the web"), systemImage: "arrow.up.right.square")
+                    }
+                    .font(.callout)
+                }
+                Picker(tr("Community data"), selection: Binding<CommunityPage>(get: { selectedPage }, set: { page = $0 })) {
+                    Text(tr("Week")).tag(CommunityPage.week)
+                    Text(tr("Month")).tag(CommunityPage.month)
                     Text(tr("Compatibility")).tag(CommunityPage.compatibility)
                 }
-                .pickerStyle(.segmented)
-                switch page {
-                case .statistics: statistics
+                .pickerStyle(.segmented).labelsHidden()
+                switch selectedPage {
+                case .week, .month: statistics
                 case .compatibility: library
                 }
             }
@@ -68,9 +77,18 @@ struct CommunityView: View {
     @ViewBuilder private var statistics: some View {
         if let issue = model.statisticsIssue { Text(translated(issue)).font(.callout).foregroundStyle(.orange) }
         if let statistics = model.statistics {
+            if selectedPage == .week {
+                distributions(statistics.weeks, selection: $weekID, label: tr("Week starting Monday (UTC)"),
+                              empty: tr("No published week meets the participation threshold yet."))
+            } else {
+                distributions(statistics.months, selection: $monthID, label: tr("UTC month"),
+                              empty: tr("No published month meets the participation threshold yet."))
+            }
             VStack(alignment: .leading, spacing: 7) {
                 Text(tr("Voluntary participation")).font(.headline)
-                Text(tr("These distributions describe installations that opted in and contributed a monthly summary. They do not represent all Macs or all MakkuroScope users. Diagnostic shares are excluded from usage counts."))
+                Text(tr("Only installations that opted in contribute to these statistics. Each counts once per UTC week or calendar month, even with multiple daily summaries. Shared diagnostics are excluded."))
+                    .font(.caption).foregroundStyle(.secondary)
+                Text(tr("For each model or version field, the first value received per installation counts. Power and speed use each metric’s valid samples. Missing readings are excluded."))
                     .font(.caption).foregroundStyle(.secondary)
                 Text(tr("Groups contributed by fewer than {0} installations are hidden. Visible percentages use each metric's valid total, including hidden groups; displayed bars may sum to less than 100%. A fully hidden metric withholds its valid total.", statistics.threshold))
                     .font(.caption).foregroundStyle(.secondary)
@@ -79,28 +97,28 @@ struct CommunityView: View {
                         .font(.caption2).foregroundStyle(.secondary)
                 }
             }
-            if let month = selectedMonth {
-                Picker(tr("UTC month"), selection: Binding(
-                    get: { selectedMonth?.month ?? "" }, set: { monthID = $0 }
-                )) {
-                    ForEach(statistics.months) { item in Text(item.month).tag(item.month) }
-                }
-                Text(tr("{0} participating installation summaries", month.installations.formatted()))
-                    .font(.callout)
-                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), alignment: .top), count: compact ? 1 : 2),
-                          alignment: .leading, spacing: 14) {
-                    ForEach(month.orderedGroups) { group in
-                        CommunityDistribution(group: group)
-                    }
-                }
-                Text(tr("Model and version shares count valid installation summaries. Power and speed distributions count their own valid observations. Missing readings are excluded; charging, negotiated rates, tested throughput, adapter ratings and PD contracts remain separate."))
-                    .font(.caption).foregroundStyle(.secondary)
-            } else {
-                Text(tr("No published month meets the participation threshold yet."))
-                    .font(.callout).foregroundStyle(.secondary)
-            }
         } else if !model.loading {
-            Text(tr("Load public data to view monthly statistics.")).foregroundStyle(.secondary)
+            Text(tr("Load public data to view weekly and monthly statistics.")).foregroundStyle(.secondary)
+        }
+    }
+
+    @ViewBuilder private func distributions<Period: CommunityStatisticPeriod>(
+        _ periods: [Period], selection: Binding<String>, label: String, empty: String
+    ) -> some View {
+        if let period = periods.first(where: { $0.id == selection.wrappedValue }) ?? periods.first {
+            Picker(label, selection: Binding(get: { period.id }, set: { selection.wrappedValue = $0 })) {
+                ForEach(periods) { item in Text(item.id).tag(item.id) }
+            }
+            Text(tr("{0} participating installations", period.installations.formatted())).font(.callout)
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), alignment: .top), count: compact ? 1 : 2),
+                      alignment: .leading, spacing: 14) {
+                ForEach(period.orderedGroups) { group in
+                    CommunityDistribution(group: group)
+                }
+            }
+            .id(period.id)
+        } else {
+            Text(empty).font(.callout).foregroundStyle(.secondary)
         }
     }
 
@@ -155,7 +173,7 @@ struct CommunityView: View {
     }
 }
 
-private enum CommunityPage: Hashable { case statistics, compatibility }
+private enum CommunityPage: Hashable { case week, month, compatibility }
 
 private struct CommunityDistribution: View {
     let group: CommunityStatisticGroup
@@ -168,7 +186,7 @@ private struct CommunityDistribution: View {
             Text(group.items.isEmpty && group.suppressed ? tr("Valid total withheld") : "\(group.valid.formatted()) \(translated(group.basis.label))")
                 .font(.caption).foregroundStyle(.secondary)
             if visible.isEmpty {
-                Text(group.suppressed ? tr("All groups are below the publication threshold.") : tr("No valid observations in this month."))
+                Text(group.suppressed ? tr("All groups are below the publication threshold.") : tr("No valid observations in this period."))
                     .font(.caption).foregroundStyle(.secondary)
                     .frame(minHeight: 75, alignment: .topLeading)
             } else {

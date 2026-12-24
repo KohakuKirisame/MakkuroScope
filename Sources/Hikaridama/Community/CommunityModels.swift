@@ -27,7 +27,7 @@ public enum CommunityGroupID: String, Codable, CaseIterable, Identifiable, Senda
 
 public enum CommunityBasis: String, Codable, Sendable {
     case installations, samples
-    public var label: String { self == .installations ? "valid installation summaries" : "valid observation samples" }
+    public var label: String { self == .installations ? "valid installations" : "valid observation samples" }
 }
 
 public struct CommunityStatisticItem: Decodable, Identifiable, Sendable {
@@ -44,31 +44,61 @@ public struct CommunityStatisticGroup: Decodable, Identifiable, Sendable {
     public let suppressed: Bool
     public let items: [CommunityStatisticItem]
 
-    var isValid: Bool {
-        basis == id.basis && valid >= 0 && items.count <= 5_000
-            && Set(items.map(\.label)).count == items.count
-            && items.allSatisfy {
-                !$0.label.isEmpty && $0.label.utf8.count <= 128 && $0.count >= 0 && $0.count <= valid
-                    && $0.percent.isFinite && (0...100).contains($0.percent)
-            }
+    func isValid(installations: Int, threshold: Int) -> Bool {
+        guard basis == id.basis, valid >= 0, basis == .samples || valid <= installations,
+              items.count <= 5_000, Set(items.map(\.label)).count == items.count else { return false }
+        if items.isEmpty { return valid == 0 }
+        var remaining = valid
+        for item in items {
+            guard !item.label.isEmpty, item.label.utf8.count <= 128,
+                  item.count >= threshold, item.count <= remaining,
+                  (0...100).contains(item.percent),
+                  abs(item.percent - 100 * Double(item.count) / Double(valid)) <= 0.005_001 else { return false }
+            remaining -= item.count
+        }
+        return suppressed == (remaining > 0)
     }
 }
 
-public struct CommunityStatisticMonth: Decodable, Identifiable, Sendable {
+public protocol CommunityStatisticPeriod: Decodable, Identifiable, Sendable where ID == String {
+    var installations: Int { get }
+    var groups: [CommunityStatisticGroup] { get }
+}
+
+extension CommunityStatisticPeriod {
+    public var orderedGroups: [CommunityStatisticGroup] {
+        CommunityGroupID.allCases.compactMap { id in groups.first { $0.id == id } }
+    }
+
+    fileprivate func isValid(threshold: Int) -> Bool {
+        installations >= threshold && groups.count == CommunityGroupID.allCases.count
+            && Set(groups.map(\.id)).count == groups.count
+            && groups.allSatisfy { $0.isValid(installations: installations, threshold: threshold) }
+    }
+}
+
+public struct CommunityStatisticMonth: CommunityStatisticPeriod {
     public let month: String
     public let installations: Int
     public let groups: [CommunityStatisticGroup]
     public var id: String { month }
 
-    public var orderedGroups: [CommunityStatisticGroup] {
-        CommunityGroupID.allCases.compactMap { id in groups.first { $0.id == id } }
-    }
-
-    var isValid: Bool {
+    fileprivate var validMonth: Bool {
         month.range(of: "^[0-9]{4}-(0[1-9]|1[0-2])$", options: .regularExpression).map {
             $0.lowerBound == month.startIndex && $0.upperBound == month.endIndex
-        } == true && installations >= 5 && groups.count == CommunityGroupID.allCases.count
-            && Set(groups.map(\.id)).count == groups.count && groups.allSatisfy(\.isValid)
+        } == true
+    }
+}
+
+public struct CommunityStatisticWeek: CommunityStatisticPeriod {
+    public let week: String
+    public let installations: Int
+    public let groups: [CommunityStatisticGroup]
+    public var id: String { week }
+
+    fileprivate var validWeek: Bool {
+        guard let date = UsageDay.date(week) else { return false }
+        return UsageDay.calendar.component(.weekday, from: date) == 2
     }
 }
 
@@ -76,6 +106,18 @@ public struct CommunityStatistics: Decodable, Sendable {
     public let generatedAt: String?
     public let threshold: Int
     public let months: [CommunityStatisticMonth]
+    public let weeks: [CommunityStatisticWeek]
+
+    private enum CodingKeys: CodingKey { case generatedAt, threshold, months, weeks }
+
+    public init(from decoder: Decoder) throws {
+        let fields = try decoder.container(keyedBy: CodingKeys.self)
+        generatedAt = try fields.decodeIfPresent(String.self, forKey: .generatedAt)
+        threshold = try fields.decode(Int.self, forKey: .threshold)
+        months = try fields.decode([CommunityStatisticMonth].self, forKey: .months)
+        // Earlier publications had only monthly statistics.
+        weeks = try fields.decodeIfPresent([CommunityStatisticWeek].self, forKey: .weeks) ?? []
+    }
 
     public var generatedDate: Date? {
         guard let generatedAt else { return nil }
@@ -86,10 +128,13 @@ public struct CommunityStatistics: Decodable, Sendable {
 
     static func decode(_ data: Data) throws -> Self {
         let result = try JSONDecoder().decode(Self.self, from: data)
-        guard result.threshold == 5, result.months.count <= 1_200,
+        guard result.threshold == 5, result.months.count <= 1_200, result.weeks.count <= 5_300,
               Set(result.months.map(\.month)).count == result.months.count,
+              Set(result.weeks.map(\.week)).count == result.weeks.count,
               result.generatedAt == nil || result.generatedDate != nil,
-              result.months.allSatisfy(\.isValid) else { throw CommunityError.invalidResponse }
+              result.months.allSatisfy({ $0.validMonth && $0.isValid(threshold: result.threshold) }),
+              result.weeks.allSatisfy({ $0.validWeek && $0.isValid(threshold: result.threshold) })
+        else { throw CommunityError.invalidResponse }
         return result
     }
 }

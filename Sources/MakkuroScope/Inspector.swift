@@ -20,7 +20,7 @@ enum InspectorPage: String, CaseIterable, Identifiable {
     case speedTest = "Drive test"
     case explorer = "Interfaces"
     case share = "Share report"
-    case statistics = "Usage statistics"
+    case statistics = "Data sharing"
     case community = "Community"
     case customize = "Customize"
     case settings = "Settings"
@@ -29,7 +29,6 @@ enum InspectorPage: String, CaseIterable, Identifiable {
     @MainActor var sidebarTitle: String {
         switch self {
         case .power: tr("Power & battery")
-        case .statistics: tr("Usage")
         default: tr(rawValue)
         }
     }

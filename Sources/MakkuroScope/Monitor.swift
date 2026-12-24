@@ -12,6 +12,7 @@ import ScopeCore
 final class Monitor {
     let flight = FlightCenter()
     let usage = UsageModel()
+    let interfaceSharing = InterfaceSharingModel()
     private(set) var snapshot: Snapshot?
     private(set) var refreshing = false
     private(set) var copyLabel = "Copy JSON"
@@ -118,6 +119,7 @@ final class Monitor {
         let selected = Set(windowPins + panelPins + statusPins)
         flight.observe(reading, pins: selected)
         usage.observe(reading)
+        interfaceSharing.observe()
         let tracked = metrics.filter { !$0.id.hasPrefix("smc.") || selected.contains($0.id) }
         let active = Set(tracked.map(\.id))
         for key in Array(tracks.keys) where !active.contains(key) { tracks[key] = nil }

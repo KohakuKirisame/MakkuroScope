@@ -22,7 +22,7 @@ let package = Package(
         .target(name: "ScopeCore", dependencies: ["Susuwatari", "Calcifer", "Dango"]),
         .target(name: "Sibyl", dependencies: ["ScopeCore", "Susuwatari", "Calcifer", "Dango"]),
         .target(name: "Rebellion", dependencies: ["Sibyl", "ScopeCore"]),
-        .target(name: "Hikaridama", dependencies: ["ScopeCore", "Susuwatari", "Calcifer", "Dango", "Homura", "GriefSeed"]),
+        .target(name: "Hikaridama", dependencies: ["ScopeCore", "Susuwatari", "Calcifer", "Dango", "Homura", "GriefSeed", "Sibyl"]),
         .executableTarget(name: "MakkuroScope", dependencies: features + ["ScopeCore", "Kotodama"]),
         .executableTarget(name: "ScopeCLI", dependencies: features + ["ScopeCore", "Kotodama"]),
         .testTarget(name: "ScopeCoreTests", dependencies: features + ["ScopeCore", "Kotodama"]),

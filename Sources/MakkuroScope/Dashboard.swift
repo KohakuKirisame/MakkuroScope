@@ -146,11 +146,11 @@ struct Dashboard: View {
         case .devices where !compact && s.topology != nil:
             if let topology = s.topology { TopologyView(topology: topology) }
         case .explorer:
-            ExplorerView(snapshot: s, compact: compact)
+            ExplorerView(snapshot: s, compact: compact, sharing: monitor.interfaceSharing)
         case .share:
-            ShareDiagnosticsView(center: monitor.flight, compact: compact)
+            ShareDiagnosticsView(center: monitor.flight, compact: compact, sharing: monitor.interfaceSharing)
         case .statistics:
-            UsageSettingsView(model: monitor.usage, compact: compact)
+            UsageSettingsView(model: monitor.usage, compact: compact, sharing: monitor.interfaceSharing)
         case .community:
             CommunityView(compact: compact)
         case .history:

@@ -20,6 +20,9 @@ const buckets = {
 	link: [0.48, 5, 10, 20, 40, 80],
 	throughput: [100, 250, 500, 1000, 2000, 4000],
 };
+export function isHistogram(dimension: string): dimension is keyof typeof buckets {
+	return Object.hasOwn(buckets, dimension);
+}
 function labels(key: keyof typeof buckets, index: number) {
 	const edges = buckets[key];
 	const unit = key === "link" ? "Gb/s" : key === "throughput" ? "MB/s" : "W";
@@ -40,11 +43,10 @@ function cutoff(now: Date) {
 		.toISOString()
 		.slice(0, 7);
 }
-export async function recordUsage(db: D1Database, data: Usage) {
-	const now = new Date();
-	if (data.month < cutoff(now) || data.month > now.toISOString().slice(0, 7)) {
-		throw new HttpError(422);
-	}
+export function earliestUsageDay(now: Date) {
+	return new Date(now.getTime() - 35 * 86_400_000).toISOString().slice(0, 10);
+}
+export function usageRows(data: Pick<Usage, "model" | "osVersion" | "appVersion" | "bins">) {
 	const rows: Array<[string, string, number]> = [["installs", "all", 1]];
 	for (const key of ["model", "osVersion", "appVersion"] as const) {
 		const item = data[key];
@@ -59,6 +61,14 @@ export async function recordUsage(db: D1Database, data: Usage) {
 			}
 		}
 	}
+	return rows;
+}
+export async function recordUsage(db: D1Database, data: Usage) {
+	const now = new Date();
+	if (data.month < cutoff(now) || data.month > now.toISOString().slice(0, 7)) {
+		throw new HttpError(422);
+	}
+	const rows = usageRows(data);
 	const id = await digest("usage/" + data.month + "/" + data.requestID);
 	const nonce = randomToken();
 	// D1 batch is atomic. Only the successful receipt insertion owns this transaction.
@@ -77,19 +87,19 @@ export async function recordUsage(db: D1Database, data: Usage) {
 			.bind(data.month, JSON.stringify(rows), id, nonce),
 	]);
 }
-type Total = {
-	month: string;
+type Total = ({ period: string } | { month: string }) & {
 	dimension: string;
 	bucket: string;
 	samples: number;
 	contributors: number;
 };
-export function buildSummary(rows: Array<Total>, time: Date) {
-	const months = Array.from(new Set(rows.map((r) => r.month)))
+function periods(rows: Array<Total>) {
+	const grouped = Map.groupBy(rows, (row) => ("period" in row ? row.period : row.month));
+	return Array.from(grouped.keys())
 		.sort()
 		.reverse()
-		.flatMap((month) => {
-			const current = rows.filter((r) => r.month === month);
+		.flatMap((period) => {
+			const current = grouped.get(period) ?? [];
 			const installations = current.find((r) => r.dimension === "installs")?.samples ?? 0;
 			if (installations < threshold) {
 				return [];
@@ -97,7 +107,7 @@ export function buildSummary(rows: Array<Total>, time: Date) {
 			const groups = dimensions.map((id) => {
 				const all = current.filter((r) => r.dimension === id);
 				const visible = all.filter((r) => r.contributors >= threshold);
-				const sampleBased = id !== "model" && id !== "osVersion" && id !== "appVersion";
+				const sampleBased = isHistogram(id);
 				const valid = visible.length ? all.reduce((n, r) => n + r.samples, 0) : 0;
 				const items = visible
 					.sort((a, b) =>
@@ -116,9 +126,18 @@ export function buildSummary(rows: Array<Total>, time: Date) {
 					items,
 				};
 			});
-			return [{ month, installations, groups }];
+			return [{ period, installations, groups }];
 		});
-	return { generatedAt: time.toISOString(), threshold, months };
+}
+export function buildSummary(rows: Array<Total>, time: Date) {
+	const visible = periods(rows);
+	const months = visible
+		.filter((r) => r.period.length === 7)
+		.map(({ period, ...rest }) => ({ month: period, ...rest }));
+	const weeks = visible
+		.filter((r) => r.period.length === 10)
+		.map(({ period, ...rest }) => ({ week: period, ...rest }));
+	return { generatedAt: time.toISOString(), threshold, months, weeks };
 }
 
 export async function publish(db: D1Database) {
@@ -128,9 +147,16 @@ export async function publish(db: D1Database) {
 		db.prepare("DELETE FROM reports WHERE expires<=?").bind(t),
 		db.prepare("UPDATE reports SET link_digest=NULL,link_until=NULL WHERE link_until<=?").bind(t),
 		db.prepare("DELETE FROM usage_receipts WHERE month<?").bind(cutoff(now)),
+		db.prepare("DELETE FROM usage_v2_receipts WHERE valid_through<?").bind(earliestUsageDay(now)),
 	]);
+	// Legacy summaries only contribute to months. Never infer weekly data from them.
 	const totals = await db
-		.prepare("SELECT * FROM usage_totals ORDER BY month DESC,dimension,bucket")
+		.prepare(`SELECT period, dimension, bucket, SUM(samples) AS samples, SUM(contributors) AS contributors
+      FROM (
+        SELECT month AS period, dimension, bucket, samples, contributors FROM usage_totals
+        UNION ALL
+        SELECT period, dimension, bucket, samples, contributors FROM usage_period_totals
+      ) GROUP BY period, dimension, bucket ORDER BY period DESC, dimension, bucket`)
 		.all<Total>();
 	const summary = buildSummary(totals.results, now);
 	await db
