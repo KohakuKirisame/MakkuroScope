@@ -81,7 +81,6 @@ struct MascotView: View {
 
     var body: some View {
         let lines = Presentation.shared.labels.catalog.lines
-        let theme = lineID.split(separator: ".").dropFirst().first.map(String.init) ?? ""
         VStack(spacing: 14) {
             HStack {
                 Text("Makkuro").font(.headline)
@@ -97,15 +96,12 @@ struct MascotView: View {
                 .font(.subheadline.weight(.semibold))
                 .foregroundStyle(mood.tint)
             Divider()
-            VStack(spacing: 7) {
-                Text(tr("A nod to {0}", tr(theme))).font(.caption.weight(.medium)).foregroundStyle(.secondary)
-                Text(verbatim: lines[lineID] ?? "")
-                    .font(.system(size: 15, weight: .medium, design: .rounded))
-                    .multilineTextAlignment(.center)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .textSelection(.enabled)
-                    .accessibilityIdentifier("mascot-caption")
-            }
+            Text(verbatim: lines[lineID] ?? "")
+                .font(.system(size: 15, weight: .medium, design: .rounded))
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+                .textSelection(.enabled)
+                .accessibilityIdentifier("mascot-caption")
             Button(action: again) { Label(tr("Another line"), systemImage: "shuffle") }
                 .controlSize(.large)
         }

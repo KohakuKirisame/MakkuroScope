@@ -1450,16 +1450,6 @@
 "{0} · {1} · route {2} · parent {3}" = "{0} · {1} · 路徑 {2} · 上層項目 {3}";
 "{0}: {1}/{2} readable" = "{0}：{1}/{2} 可讀取";
 "… {0} more lines; use --metrics or --limit to focus" = "… 另有 {0} 行；使用 --metrics 或 --limit 縮小範圍";
-"Lord of Dawn" = "黎明卿";
-"Nagisa Shiota" = "潮田渚";
-"Kiriko Kamori" = "家守霧子";
-"Gen Urobuchi" = "虛淵玄";
-"Jun Maeda" = "麻枝准";
-"Akihito Tsukushi" = "土筆章人";
-"Hayao Miyazaki" = "宮崎駿";
-"Monster Hunter" = "魔物獵人";
-"Overwatch" = "鬥陣特攻";
-"Touhou Project" = "東方 Project";
 "New" = "新增";
 "OK" = "好";
 "below" = "低於";
@@ -1495,7 +1485,6 @@
 "Export Snapshot" = "匯出快照";
 "Export Session" = "匯出工作階段";
 "Export Findings" = "匯出診斷結果";
-"A nod to {0}" = "致敬 · {0}";
 "Pressure" = "壓力";
 "Quick settings" = "快速設定";
 "Not Required" = "不需授權";

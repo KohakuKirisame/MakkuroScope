@@ -1450,16 +1450,6 @@
 "{0} · {1} · route {2} · parent {3}" = "{0} · {1} · Pfad {2} · übergeordnet {3}";
 "{0}: {1}/{2} readable" = "{0}: {1}/{2} lesbar";
 "… {0} more lines; use --metrics or --limit to focus" = "… {0} weitere Zeilen; mit --metrics oder --limit eingrenzen";
-"Lord of Dawn" = "Herr der Morgenröte";
-"Nagisa Shiota" = "Nagisa Shiota";
-"Kiriko Kamori" = "Kiriko Kamori";
-"Gen Urobuchi" = "Gen Urobuchi";
-"Jun Maeda" = "Jun Maeda";
-"Akihito Tsukushi" = "Akihito Tsukushi";
-"Hayao Miyazaki" = "Hayao Miyazaki";
-"Monster Hunter" = "Monster Hunter";
-"Overwatch" = "Overwatch";
-"Touhou Project" = "Touhou Project";
 "New" = "Neu";
 "OK" = "OK";
 "below" = "unter";
@@ -1495,7 +1485,6 @@
 "Export Snapshot" = "Momentaufnahme exportieren";
 "Export Session" = "Sitzung exportieren";
 "Export Findings" = "Befunde exportieren";
-"A nod to {0}" = "Hommage an {0}";
 "Pressure" = "Druck";
 "Quick settings" = "Schnelleinstellungen";
 "Not Required" = "Nicht erforderlich";

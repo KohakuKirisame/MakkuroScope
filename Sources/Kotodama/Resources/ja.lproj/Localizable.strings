@@ -1450,16 +1450,6 @@
 "{0} · {1} · route {2} · parent {3}" = "{0} · {1} · 経路 {2} · 親 {3}";
 "{0}: {1}/{2} readable" = "{0}：{1}/{2} 読み取り可能";
 "… {0} more lines; use --metrics or --limit to focus" = "… 残り {0} 行。--metrics または --limit で表示を絞り込めます";
-"Lord of Dawn" = "黎明卿";
-"Nagisa Shiota" = "潮田渚";
-"Kiriko Kamori" = "家守霧子";
-"Gen Urobuchi" = "虚淵玄";
-"Jun Maeda" = "麻枝准";
-"Akihito Tsukushi" = "つくしあきひと";
-"Hayao Miyazaki" = "宮﨑駿";
-"Monster Hunter" = "モンスターハンター";
-"Overwatch" = "オーバーウォッチ";
-"Touhou Project" = "東方Project";
 "New" = "新規";
 "OK" = "OK";
 "below" = "未満";
@@ -1495,7 +1485,6 @@
 "Export Snapshot" = "スナップショットを書き出す";
 "Export Session" = "セッションを書き出す";
 "Export Findings" = "検出結果を書き出す";
-"A nod to {0}" = "{0} にちなんで";
 "Pressure" = "負荷";
 "Quick settings" = "クイック設定";
 "Not Required" = "不要";
