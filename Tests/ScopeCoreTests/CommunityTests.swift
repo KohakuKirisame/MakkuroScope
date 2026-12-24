@@ -4,6 +4,24 @@ import Foundation
 import Testing
 @testable import Hikaridama
 
+@Test func communityShowsOneInstallationInBothPeriods() throws {
+    let groups: [[String: Any]] = CommunityGroupID.allCases.map { id in
+        let label = [CommunityGroupID.model: "Mac16,1", .osVersion: "15.5", .charging: "0–<5 W"][id]
+        let items: [[String: Any]] = label.map { [["label": $0, "count": 1, "percent": 100]] } ?? []
+        return ["id": id.rawValue, "basis": id.basis.rawValue, "valid": items.count,
+                "suppressed": false, "items": items]
+    }
+    let data = try JSONSerialization.data(withJSONObject: [
+        "threshold": 1,
+        "weeks": [["week": "2026-01-05", "installations": 1, "groups": groups]],
+        "months": [["month": "2026-01", "installations": 1, "groups": groups]]
+    ])
+    let stats = try CommunityStatistics.decode(data)
+    #expect(stats.weeks.first?.installations == 1 && stats.months.first?.installations == 1)
+    #expect(stats.weeks.first?.orderedGroups.first?.items.first?.percent == 100)
+    #expect(stats.months.first?.orderedGroups.first?.items.first?.count == 1)
+}
+
 @Test func communityStatisticsKeepSuppressedDenominatorsAndEightGroups() throws {
     let statistics = try CommunityStatistics.decode(communityStatisticsFixture())
     #expect(statistics.generatedDate != nil)
@@ -53,7 +71,7 @@ import Testing
     #expect(empty.months.isEmpty && empty.weeks.isEmpty && empty.generatedAt == nil)
     let wrong = try communityStatisticsFixture(chargingBasis: "installations")
     #expect(throws: CommunityError.self) { try CommunityStatistics.decode(wrong) }
-    let unsafe = Data(#"{"generatedAt":null,"threshold":1,"months":[]}"#.utf8)
+    let unsafe = Data(#"{"generatedAt":null,"threshold":0,"months":[]}"#.utf8)
     #expect(throws: CommunityError.self) { try CommunityStatistics.decode(unsafe) }
 }
 
@@ -88,7 +106,7 @@ import Testing
     #expect(!unconfigured.loading)
     configured.load()
     await probe.receivedBoth()
-    #expect(await probe.paths.sorted() == ["/v1/community", "/v1/statistics"])
+    #expect(await probe.paths.sorted() == ["/v1/community", "/v2/statistics"])
     configured.cancel()
     #expect(!configured.loading)
 }
@@ -138,7 +156,7 @@ private actor CommunityRequestProbe {
         paths.append(path)
         if paths.count == 2 { waiting?.resume(); waiting = nil }
         switch path {
-        case "/v1/statistics": return try communityStatisticsFixture()
+        case "/v2/statistics": return try communityStatisticsFixture()
         case "/v1/community": return try communityCatalogFixture()
         default: throw CommunityError.badRequest
         }

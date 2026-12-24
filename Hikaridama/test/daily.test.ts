@@ -109,7 +109,36 @@ it("deduplicates retries by any daily ID and counts distinct installations in ea
 			bins: { ...initial.bins, adapter: [0, 1, 0, 0, 0, 0, 0] },
 		});
 	}
-	expect(await publish(env.DB)).toMatchObject({ months: [], weeks: [] });
+	const single = await publish(env.DB);
+	expect(single.threshold).toBe(1);
+	for (const period of [single.months[0], single.weeks[0]]) {
+		expect(period.installations).toBe(1);
+		expect(period.groups.slice(0, 3)).toMatchObject(
+			["Mac16,1", "15.5", "0.1.0"].map((label) => ({
+				valid: 1,
+				suppressed: false,
+				items: [{ label, count: 1, percent: 100 }],
+			})),
+		);
+		expect(period.groups.find((g) => g.id === "charging")).toMatchObject({
+			valid: 15,
+			suppressed: false,
+			items: [
+				{ count: 10, percent: 66.67 },
+				{ count: 5, percent: 33.33 },
+			],
+		});
+	}
+	expect(await (await exports.default.fetch("https://example.com/v2/statistics")).json()).toEqual(
+		single,
+	);
+	expect(
+		await (await exports.default.fetch("https://example.com/v1/statistics")).json(),
+	).toMatchObject({
+		threshold: 5,
+		months: [],
+		weeks: [],
+	});
 	for (let i = 2; i <= 5; i++) {
 		const item = usage(initial.day, i);
 		item.bins.adapter = [0, 1, 0, 0, 0, 0, 0];
@@ -129,15 +158,18 @@ it("deduplicates retries by any daily ID and counts distinct installations in ea
 		expect(groups.find((g) => g.id === "charging")).toMatchObject({
 			basis: "samples",
 			valid: 19,
-			suppressed: true,
-			items: [{ label: "0–<5 W", count: 14, percent: 73.68 }],
+			suppressed: false,
+			items: [
+				{ label: "0–<5 W", count: 14, percent: 73.68 },
+				{ label: "5–<15 W", count: 5, percent: 26.32 },
+			],
 		});
 		expect(groups.find((g) => g.id === "adapter")).toMatchObject({
 			valid: 8,
 			items: [{ count: 8, percent: 100 }],
 		});
 	}
-	const payload = await (await exports.default.fetch("https://example.com/v1/statistics")).text();
+	const payload = await (await exports.default.fetch("https://example.com/v2/statistics")).text();
 	expect(JSON.parse(payload)).toEqual(summary);
 	const receipts = (await env.DB.prepare("SELECT * FROM usage_v2_receipts").all()).results;
 	for (const row of receipts) {

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { z } from "zod";
-import { digest, randomToken, threshold } from "./publication.ts";
+import { digest, randomToken, diagnosticThreshold as threshold } from "./publication.ts";
 
 // Sibyl probe set 1. Never accept user-defined names, values, evidence or a raw capture.
 const probes = new Map<string, Array<string>>([

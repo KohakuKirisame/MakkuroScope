@@ -2,7 +2,10 @@
 import { HttpError } from "./schema.ts";
 import type { Usage } from "./schema.ts";
 
-export const threshold = 5;
+export const usageThreshold = 1;
+export const diagnosticThreshold = 5;
+// The shipped 1.0.0 app rejects /v1/statistics unless its threshold is exactly five.
+export const legacyUsageThreshold = 5;
 export const dimensions = [
 	"model",
 	"osVersion",
@@ -93,7 +96,7 @@ type Total = ({ period: string } | { month: string }) & {
 	samples: number;
 	contributors: number;
 };
-function periods(rows: Array<Total>) {
+function periods(rows: Array<Total>, threshold: number) {
 	const grouped = Map.groupBy(rows, (row) => ("period" in row ? row.period : row.month));
 	return Array.from(grouped.keys())
 		.sort()
@@ -129,8 +132,8 @@ function periods(rows: Array<Total>) {
 			return [{ period, installations, groups }];
 		});
 }
-export function buildSummary(rows: Array<Total>, time: Date) {
-	const visible = periods(rows);
+export function buildSummary(rows: Array<Total>, time: Date, threshold = usageThreshold) {
+	const visible = periods(rows, threshold);
 	const months = visible
 		.filter((r) => r.period.length === 7)
 		.map(({ period, ...rest }) => ({ month: period, ...rest }));
@@ -159,9 +162,10 @@ export async function publish(db: D1Database) {
       ) GROUP BY period, dimension, bucket ORDER BY period DESC, dimension, bucket`)
 		.all<Total>();
 	const summary = buildSummary(totals.results, now);
+	const legacy = buildSummary(totals.results, now, legacyUsageThreshold);
 	await db
-		.prepare("INSERT OR REPLACE INTO published(name,payload) VALUES('usage',?)")
-		.bind(JSON.stringify(summary))
+		.prepare("INSERT OR REPLACE INTO published(name,payload) VALUES('usage_v2',?),('usage',?)")
+		.bind(JSON.stringify(summary), JSON.stringify(legacy))
 		.run();
 	return summary;
 }
@@ -188,7 +192,7 @@ export async function community(db: D1Database) {
 		(SELECT count(DISTINCT id) FROM visible) AS reportCount,
 		(SELECT count(DISTINCT model) FROM visible) AS modelCount
 	FROM visible ORDER BY reports DESC,category,label,model,osVersion,status LIMIT 1000`;
-	const { results } = await db.prepare(query).bind(threshold).all<{
+	const { results } = await db.prepare(query).bind(diagnosticThreshold).all<{
 		model: string | null;
 		osVersion: string;
 		status: string;

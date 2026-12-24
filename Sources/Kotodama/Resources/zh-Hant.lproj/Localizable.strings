@@ -131,7 +131,7 @@
 "UTC month" = "UTC 月份";
 "{0} participating installation summaries" = "{0} 份參與安裝個體摘要";
 "Model and version shares count valid installation summaries. Power and speed distributions count their own valid observations. Missing readings are excluded; charging, negotiated rates, tested throughput, adapter ratings and PD contracts remain separate." = "機型和版本占比按有效安裝個體摘要統計。功率和速率分布各自按有效觀測資料統計。缺失讀值不計入；充電、協商速率、實測傳輸量、轉接器額定功率與 PD 供電契約分別統計。";
-"No published month meets the participation threshold yet." = "尚無月份達到發佈所需的參與數量門檻。";
+"No monthly summaries published yet." = "目前尚無已發佈的每月統計。";
 "Load public data to view monthly statistics." = "載入公開資料以檢視月度統計。";
 "Reviewed compatibility" = "已審核的相容性";
 "{0} reports · {1} Mac models" = "{0} 份報告 · {1} 種 Mac 機型";
@@ -1613,7 +1613,7 @@
 "Collecting locally · sends after the UTC day ends" = "正在本機收集 · 當日 UTC 結束後傳送";
 "Week" = "週";
 "Week starting Monday (UTC)" = "每週起始日（UTC 週一）";
-"No published week meets the participation threshold yet." = "目前尚無任何一週達到公開所需的參與數量。";
+"No weekly summaries published yet." = "目前尚無已發佈的每週統計。";
 "Load public data to view weekly and monthly statistics." = "載入公開資料以檢視每週和每月統計。";
 "View interface changes on the web" = "在網頁上檢視介面變化";
 "{0} participating installations" = "{0} 個參與統計的安裝實例";
@@ -1773,7 +1773,7 @@
 "Hardware interfaces" = "硬體介面";
 "Once per macOS version. Share your Mac model, macOS version, interface types and available field names to help detect new or missing interfaces." = "每個 macOS 版本分享一次 Mac 機型、macOS 版本、介面類型和可用欄位名稱，協助找出新增或缺少的介面。";
 "Daily usage statistics" = "每日使用統計";
-"Share daily counts by model, system and app version, charging power and transfer speed. These help us test the configurations people use most." = "分享依機型、系統版本、App 版本、充電功率和傳輸速度分類的每日計數，協助我們測試最常用的配置。";
+"Share daily counts by model, OS and app version, charging power and transfer speed. Public groups can include just one installation." = "分享機型、系統與應用程式版本、充電功率和傳輸速率的每日統計。即使只有一個安裝實例參與，也會公開該組統計。";
 "Only your selections are sent after setup. Private diagnostic reports always require a separate action." = "完成設定後，只會傳送你選取的內容。私有診斷報告每次都需另行傳送。";
 "Change either choice later in Data sharing." = "稍後可在「資料分享」中更改任一選項。";
 "Back" = "上一步";
@@ -1782,3 +1782,7 @@
 "Interface reports use a random receipt. Usage summaries use rotating daily, weekly and monthly IDs." = "介面報告使用隨機回執碼。使用摘要採用分別按日、週、月更換的識別碼。";
 "Could not save your sharing preference. Check Data sharing in Settings." = "無法儲存分享設定。請檢查「設定」中的「資料分享」。";
 "Your choices take effect when you finish setup." = "完成設定後，你的選擇就會生效。";
+"Public statistics include groups with just one contributing installation." = "即使只有一個安裝實例參與，也會公開該組使用統計。";
+"1 participating installation" = "1 個安裝實例參與";
+"1 valid installation" = "1 個有效安裝實例";
+"1 valid observation sample" = "1 個有效觀測樣本";

@@ -189,6 +189,7 @@ it("serves crawlable localized product pages, keeping data and report pages out 
 		expect(html).toContain('href="https://github.com/KohakuKirisame/MakkuroScope/issues/new"');
 		expect(html.indexOf('id="usage"')).toBeGreaterThan(0);
 		expect(html.indexOf('id="usage"')).toBeLessThan(html.indexOf('id="inspect"'));
+		expect(html).toContain('href="/v2/statistics"');
 		const csp = response.headers.get("Content-Security-Policy");
 		expect(csp).toContain("img-src 'self'");
 		for (const match of html.matchAll(/<script nonce="([^"]+)"/g)) {
@@ -204,12 +205,29 @@ it("serves crawlable localized product pages, keeping data and report pages out 
 	}
 	expect((await call("GET", "/admin")).status).toBe(404);
 });
-it("counts each month token once and suppresses small samples", async () => {
+it("publishes the first installation and individual buckets, keeping IDs private", async () => {
 	await initialize();
+	expect(await (await call("GET", "/v2/statistics")).json()).toEqual({
+		generatedAt: null,
+		threshold: 1,
+		months: [],
+		weeks: [],
+	});
+	expect(await (await call("GET", "/v2/interfaces")).json()).toMatchObject({
+		threshold: 5,
+		items: [],
+	});
 	for (let n = 0; n < 3; n++) {
 		expect((await call("POST", "/v1/usage", usage)).status).toBe(200);
 	}
-	expect((await publish(env.DB)).months).toEqual([]);
+	const first = await publish(env.DB);
+	expect(first.months).toMatchObject([{ month, installations: 1 }]);
+	expect(first.weeks).toEqual([]);
+	expect(first.months[0].groups[3]).toMatchObject({
+		valid: 1,
+		suppressed: false,
+		items: [{ label: "0–<5 W", count: 1, percent: 100 }],
+	});
 	for (let n = 1; n < 6; n++) {
 		await call("POST", "/v1/usage", {
 			...usage,
@@ -221,14 +239,21 @@ it("counts each month token once and suppresses small samples", async () => {
 	expect(published.months[0].installations).toBe(6);
 	expect(published.months[0].groups[0]).toMatchObject({
 		valid: 6,
-		suppressed: true,
-		items: [{ label: "Mac16,1", count: 5, percent: 83.33 }],
+		suppressed: false,
+		items: [
+			{ label: "Mac16,1", count: 5, percent: 83.33 },
+			{ label: "Mac15,3", count: 1, percent: 16.67 },
+		],
 	});
 	expect(published.months[0].groups[3].items[0].count).toBe(6);
-	const text = await (await call("GET", "/v1/statistics")).text();
-	for (const secret of ["Mac15,3", id, "requestID", "request_digest"]) {
+	const text = await (await call("GET", "/v2/statistics")).text();
+	expect(JSON.parse(text)).toEqual(published);
+	for (const secret of [id, "requestID", "request_digest"]) {
 		expect(text).not.toContain(secret);
 	}
+	const legacy = await (await call("GET", "/v1/statistics")).text();
+	expect(legacy).toContain("Mac16,1");
+	expect(legacy).not.toContain("Mac15,3");
 	expect(await env.DB.prepare("SELECT COUNT(*) FROM reports").first("COUNT(*)")).toBe(0);
 });
 

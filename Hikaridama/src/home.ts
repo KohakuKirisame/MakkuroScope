@@ -27,9 +27,9 @@ function usage(t: Translate) {
 	<div id="model"></div><div id="osVersion"></div></div>
 	<details id="more"><summary>${t("Full statistics and methodology", "完整分布与统计口径")}</summary>
 	<p>${t("Each participating installation counts once per week or calendar month. Weeks start on Monday at 00:00 UTC. Model and version shares use the first value each installation reported in the period.", "每个自愿参与的安装实例每周或每个自然月计一次，按周从 UTC 周一零点起算。机型和版本按该周期内首次上报的值统计。")}</p>
-	<p>${t("Power, speed and throughput use valid observations. Groups need five contributing installations to appear. Hidden groups still count toward percentages. Missing readings and private reports are excluded.", "功率、速率和吞吐量按有效观测样本计算。每组至少五个安装实例参与才会公开。隐藏组计入占比的分母。缺失读数和私有诊断报告不参与统计。")}</p>
+	<p>${t("A single participating installation is enough to publish a period or group. Power, speed and throughput use valid observations. Missing readings and private reports are excluded.", "每个周期和分组从首个自愿参与的安装实例起展示。功率、速率和吞吐量按有效观测样本计算。缺失读数和私有诊断报告不参与统计。")}</p>
 	<div id="groups"></div>
-	<div class="meta"><span id="updated"></span><a href="/v1/statistics">${t("Aggregate JSON", "汇总 JSON")}</a></div>
+	<div class="meta"><span id="updated"></span><a href="/v2/statistics">${t("Aggregate JSON", "汇总 JSON")}</a></div>
 	</details></div></section>`;
 }
 

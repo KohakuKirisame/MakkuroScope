@@ -60,13 +60,7 @@ function distribution(parent, group, limit) {
 	const partial = limit && group.items.length > limit;
 	el("h3", chart, names[group.id] + (partial ? t(" · top three", " · 前三位") : ""));
 	if (!group.items.length) {
-		el(
-			"small",
-			chart,
-			group.suppressed
-				? t("No group has five contributors yet.", "各组均未满五份。")
-				: t("No readings for this period.", "本期无有效读数。"),
-		);
+		el("small", chart, t("No readings for this period.", "本期无有效读数。"));
 		return;
 	}
 	const samples = group.basis === "samples";
@@ -74,8 +68,9 @@ function distribution(parent, group, limit) {
 		"small",
 		chart,
 		group.valid.toLocaleString() +
-			(samples ? t(" samples", " 个样本") : t(" installations", " 个安装实例")) +
-			(group.suppressed ? t(" · small groups hidden", " · 已隐藏小样本组") : ""),
+			(samples
+				? t(group.valid === 1 ? " sample" : " samples", " 个样本")
+				: t(group.valid === 1 ? " installation" : " installations", " 个安装实例")),
 	);
 	for (const item of group.items.slice(0, limit)) {
 		const row = el("div", chart);
@@ -95,8 +90,8 @@ async function usage() {
 	weekly.onchange = monthly.onchange = () => {
 		changed = true;
 	};
-	const data = await get("/v1/statistics");
-	if (data.threshold !== 5) {
+	const data = await get("/v2/statistics");
+	if (data.threshold !== 1) {
 		throw Error();
 	}
 	const published = (p) =>
@@ -121,19 +116,20 @@ async function usage() {
 			const status = byID("status");
 			if (!period) {
 				status.textContent = weekly.checked
-					? t(
-							"Weekly figures appear once five installations opt in for the same week.",
-							"同一周内有五个安装实例自愿参与后，将展示周统计。",
-						)
-					: t(
-							"Monthly figures appear once five installations opt in for the same month.",
-							"同一自然月内有五个安装实例自愿参与后，将展示月统计。",
-						);
+					? t("No weekly summaries published yet.", "暂无已发布的周统计。")
+					: t("No monthly summaries published yet.", "暂无已发布的月统计。");
 				return;
 			}
 			choices[unit] = period[unit];
 			el("strong", status, period.installations.toLocaleString());
-			el("span", status, t("Opt-in installations", "自愿参与的安装实例"));
+			el(
+				"span",
+				status,
+				t(
+					period.installations === 1 ? "Opt-in installation" : "Opt-in installations",
+					"自愿参与的安装实例",
+				),
+			);
 			for (const group of period.groups) {
 				if (group.id === "model" || group.id === "osVersion") {
 					distribution(byID(group.id), group, 3);

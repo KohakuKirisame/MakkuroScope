@@ -131,7 +131,7 @@
 "UTC month" = "UTC月";
 "{0} participating installation summaries" = "参加インストールのサマリー数：{0}";
 "Model and version shares count valid installation summaries. Power and speed distributions count their own valid observations. Missing readings are excluded; charging, negotiated rates, tested throughput, adapter ratings and PD contracts remain separate." = "モデルとバージョンの割合には有効なインストールサマリーを使用します。電力と速度の分布には、それぞれの有効な観測値を使用します。欠測値は除外し、充電、ネゴシエーション速度、テスト実効速度、アダプター定格、PD契約は別々に扱います。";
-"No published month meets the participation threshold yet." = "参加数の公開基準を満たす月はまだありません。";
+"No monthly summaries published yet." = "月ごとの統計はまだ公開されていません。";
 "Load public data to view monthly statistics." = "月次統計を表示するには公開データを読み込んでください。";
 "Reviewed compatibility" = "審査済み互換性情報";
 "{0} reports · {1} Mac models" = "{0}件のレポート · {1}種類のMacモデル";
@@ -1613,7 +1613,7 @@
 "Collecting locally · sends after the UTC day ends" = "ローカルで収集中 · UTC の日付変更後に送信";
 "Week" = "週";
 "Week starting Monday (UTC)" = "週の開始日（月曜、UTC）";
-"No published week meets the participation threshold yet." = "公開に必要な参加数に達した週はまだありません。";
+"No weekly summaries published yet." = "週ごとの統計はまだ公開されていません。";
 "Load public data to view weekly and monthly statistics." = "公開データを読み込むと、週別と月別の統計を確認できます。";
 "View interface changes on the web" = "インターフェイスの変化をウェブで確認";
 "{0} participating installations" = "参加インストール数 {0}";
@@ -1773,7 +1773,7 @@
 "Hardware interfaces" = "ハードウェアインターフェイス";
 "Once per macOS version. Share your Mac model, macOS version, interface types and available field names to help detect new or missing interfaces." = "macOS のバージョンごとに 1 回、Mac のモデル、macOS のバージョン、インターフェイスの種類、利用可能な項目名を共有します。新しいインターフェイスや見つからないインターフェイスの検出に役立ちます。";
 "Daily usage statistics" = "毎日の利用統計";
-"Share daily counts by model, system and app version, charging power and transfer speed. These help us test the configurations people use most." = "モデル、OS とアプリのバージョン、充電電力、転送速度別に集計した 1 日ごとの件数を共有します。よく使われる構成のテストに役立ちます。";
+"Share daily counts by model, OS and app version, charging power and transfer speed. Public groups can include just one installation." = "機種、OS とアプリのバージョン、充電電力、転送速度の日別集計を共有します。参加が 1 台だけのグループも公開されます。";
 "Only your selections are sent after setup. Private diagnostic reports always require a separate action." = "設定完了後は選択したデータだけが送信されます。非公開の診断レポートは毎回、別途送信操作が必要です。";
 "Change either choice later in Data sharing." = "どちらの選択も後から「データ共有」で変更できます。";
 "Back" = "戻る";
@@ -1782,3 +1782,7 @@
 "Interface reports use a random receipt. Usage summaries use rotating daily, weekly and monthly IDs." = "インターフェイスのレポートにはランダムな受付番号を使います。利用状況の概要には、日・週・月ごとにそれぞれ変わる ID を使います。";
 "Could not save your sharing preference. Check Data sharing in Settings." = "共有設定を保存できませんでした。「設定」の「データ共有」を確認してください。";
 "Your choices take effect when you finish setup." = "設定を完了すると、選択内容が反映されます。";
+"Public statistics include groups with just one contributing installation." = "参加が 1 台だけのグループも利用統計に公開されます。";
+"1 participating installation" = "参加台数 1 台";
+"1 valid installation" = "有効なインストール 1 件";
+"1 valid observation sample" = "有効な観測サンプル 1 件";

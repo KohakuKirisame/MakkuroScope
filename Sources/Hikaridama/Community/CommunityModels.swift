@@ -128,7 +128,8 @@ public struct CommunityStatistics: Decodable, Sendable {
 
     static func decode(_ data: Data) throws -> Self {
         let result = try JSONDecoder().decode(Self.self, from: data)
-        guard result.threshold == 5, result.months.count <= 1_200, result.weeks.count <= 5_300,
+        guard result.threshold == 1 || result.threshold == 5,
+              result.months.count <= 1_200, result.weeks.count <= 5_300,
               Set(result.months.map(\.month)).count == result.months.count,
               Set(result.weeks.map(\.week)).count == result.weeks.count,
               result.generatedAt == nil || result.generatedDate != nil,

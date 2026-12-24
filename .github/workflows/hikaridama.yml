@@ -90,7 +90,7 @@ jobs:
           for (let i = 0; i < 10; i++) {
             const response = await fetch(service + "/v1/health", {redirect: "error"}).catch(() => undefined);
             const health = response?.ok ? await response.json() : null;
-            if (health?.service === "Hikaridama" && health.dailyUsage === 2 && health.interfaceSurvey === 1) { ready = true; break; }
+            if (health?.service === "Hikaridama" && health.dailyUsage === 2 && health.statistics === 2 && health.interfaceSurvey === 1) { ready = true; break; }
             await sleep(5000);
           }
           if (!ready) throw new Error("Worker not ready");
@@ -99,19 +99,19 @@ jobs:
           });
           if (!response.ok) throw new Error("Publication failed: HTTP "+response.status);
           const data = await response.json();
-          if (data.threshold !== 5 || !Array.isArray(data.months) || !Array.isArray(data.weeks) ||
+          if (data.threshold !== 1 || !Array.isArray(data.months) || !Array.isArray(data.weeks) ||
               data.interfaces?.threshold !== 5 || !Array.isArray(data.interfaces.items)) throw new Error("Invalid publication");
           await writeFile("statistics.json",JSON.stringify(data,null,2));
-          let text = "## [MakkuroScope community data]("+service+"/)\n\n[Public JSON]("+service+"/v1/statistics) · Groups require at least five contributors.\n\n";
-          text += "[Interface changes]("+service+"/#interfaces) · "+data.interfaces.items.length+" published signals\n\n";
+          let text = "## [MakkuroScope community data]("+service+"/#usage)\n\n[Public JSON]("+service+"/v2/statistics) · Includes groups with one participating installation.\n\n";
+          text += "[Interface changes]("+service+"/diagnostics#interfaces) · "+data.interfaces.items.length+" published signals\n\n";
           for (const period of [...data.weeks.slice(0,1), ...data.months.slice(0,1)]) {
-            text += "### "+(period.week ? "Week of "+period.week : period.month)+" · "+period.installations+" installations\n\n";
+            text += "### "+(period.week ? "Week of "+period.week : period.month)+" · "+period.installations+(period.installations === 1 ? " installation" : " installations")+"\n\n";
             for(const g of period.groups) {
-              text += "#### "+g.id+" · "+g.valid+" valid "+g.basis+"\n\n";
+              text += "#### "+g.id+" · "+g.valid+" valid "+(g.valid === 1 ? g.basis.slice(0,-1) : g.basis)+"\n\n";
               for(const row of g.items.slice(0,25)) text += "- "+row.label+" "+("█".repeat(Math.round(row.percent/5)))+" "+row.percent+"% ("+row.count+")\n";
             }
           }
-          if (!data.weeks.length && !data.months.length) text+="No period meets the publication threshold yet.\n";
+          if (!data.weeks.length && !data.months.length) text+="No usage summaries yet.\n";
           await writeFile(process.env.GITHUB_STEP_SUMMARY,text);
           JS
       - uses: actions/upload-artifact@v6

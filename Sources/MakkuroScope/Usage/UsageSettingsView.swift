@@ -27,6 +27,8 @@ struct UsageSettingsView: View {
 
                 Text(tr("The service combines daily summaries into weekly and monthly statistics. This choice is independent of compatibility sharing, diagnostics and Flight Recorder."))
                     .font(.callout).foregroundStyle(.secondary)
+                Text(tr("Public statistics include groups with just one contributing installation."))
+                    .font(.callout).foregroundStyle(.secondary)
                 if model.hasLegacyData && !model.enabled {
                     Text(tr("Previous monthly data stays on this Mac. Daily sharing requires new consent."))
                         .font(.caption).foregroundStyle(.secondary)
@@ -105,6 +107,7 @@ struct UsageSettingsView: View {
             Button(tr("Cancel"), role: .cancel) {}
         } message: {
             Text(tr("Send one summary per active UTC day using only new observations. It includes counts, available model and version details, and random IDs for the day, week and month.")
+                + "\n\n" + tr("Public statistics include groups with just one contributing installation.")
                 + "\n\n" + tr("Cloudflare keeps request logs that may include your IP address. Accepted aggregate counts cannot be withdrawn."))
         }
         .sheet(item: $preview) { summary in

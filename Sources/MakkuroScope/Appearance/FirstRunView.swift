@@ -137,7 +137,7 @@ struct FirstRunView: View {
                 .disabled(!monitor.interfaceSharing.configured && !interfaces)
             Divider()
             contribution($usage, title: tr("Daily usage statistics"), icon: "chart.bar.fill",
-                detail: tr("Share daily counts by model, system and app version, charging power and transfer speed. These help us test the configurations people use most."))
+                detail: tr("Share daily counts by model, OS and app version, charging power and transfer speed. Public groups can include just one installation."))
                 .disabled((!monitor.usage.configured || monitor.usage.storageIssue != nil) && !usage)
         }.settingsSurface()
         if !monitor.interfaceSharing.configured || !monitor.usage.configured {

@@ -1,6 +1,15 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { env } from "cloudflare:workers";
-import { community, digest, publish, randomToken, recordUsage, threshold } from "./publication.ts";
+import {
+	community,
+	digest,
+	publish,
+	randomToken,
+	recordUsage,
+	usageThreshold,
+	legacyUsageThreshold,
+	diagnosticThreshold,
+} from "./publication.ts";
 import {
 	HttpError,
 	linkSchema,
@@ -113,7 +122,13 @@ async function route(req: Request): Promise<Response> {
 	const path = new URL(req.url).pathname;
 	if (path === "/v1/health" && req.method === "GET") {
 		await env.DB.prepare("SELECT 1 FROM published LIMIT 1").first();
-		return json({ service: "Hikaridama", schema: 1, dailyUsage: 2, interfaceSurvey: 1 });
+		return json({
+			service: "Hikaridama",
+			schema: 1,
+			dailyUsage: 2,
+			statistics: 2,
+			interfaceSurvey: 1,
+		});
 	}
 	await rateLimit(req);
 	if (req.method === "GET" || req.method === "HEAD") {
@@ -149,18 +164,27 @@ async function route(req: Request): Promise<Response> {
 		await recordUsage(env.DB, await receive(req, usageSchema, 2048));
 		return json({ accepted: true });
 	}
-	if ((path === "/v1/statistics" || path === "/v2/interfaces") && req.method === "GET") {
+	if (
+		(path === "/v1/statistics" || path === "/v2/statistics" || path === "/v2/interfaces") &&
+		req.method === "GET"
+	) {
 		const survey = path === "/v2/interfaces";
+		const legacy = path === "/v1/statistics";
 		const row = await env.DB.prepare("SELECT payload FROM published WHERE name=?")
-			.bind(survey ? "interfaces" : "usage")
+			.bind(survey ? "interfaces" : legacy ? "usage" : "usage_v2")
 			.first<{
 				payload: string;
 			}>();
 		if (!row) {
 			return json(
 				survey
-					? { generatedAt: null, threshold, items: [] }
-					: { generatedAt: null, threshold, months: [], weeks: [] },
+					? { generatedAt: null, threshold: diagnosticThreshold, items: [] }
+					: {
+							generatedAt: null,
+							threshold: legacy ? legacyUsageThreshold : usageThreshold,
+							months: [],
+							weeks: [],
+						},
 			);
 		}
 		return new Response(row.payload, {

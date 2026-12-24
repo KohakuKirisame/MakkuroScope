@@ -79,10 +79,10 @@ struct CommunityView: View {
         if let statistics = model.statistics {
             if selectedPage == .week {
                 distributions(statistics.weeks, selection: $weekID, label: tr("Week starting Monday (UTC)"),
-                              empty: tr("No published week meets the participation threshold yet."))
+                              empty: tr("No weekly summaries published yet."))
             } else {
                 distributions(statistics.months, selection: $monthID, label: tr("UTC month"),
-                              empty: tr("No published month meets the participation threshold yet."))
+                              empty: tr("No monthly summaries published yet."))
             }
             VStack(alignment: .leading, spacing: 7) {
                 Text(tr("Voluntary participation")).font(.headline)
@@ -90,7 +90,9 @@ struct CommunityView: View {
                     .font(.caption).foregroundStyle(.secondary)
                 Text(tr("For each model or version field, the first value received per installation counts. Power and speed use each metric’s valid samples. Missing readings are excluded."))
                     .font(.caption).foregroundStyle(.secondary)
-                Text(tr("Groups contributed by fewer than {0} installations are hidden. Visible percentages use each metric's valid total, including hidden groups; displayed bars may sum to less than 100%. A fully hidden metric withholds its valid total.", statistics.threshold))
+                Text(statistics.threshold == 1
+                     ? tr("Public statistics include groups with just one contributing installation.")
+                     : tr("Groups contributed by fewer than {0} installations are hidden. Visible percentages use each metric's valid total, including hidden groups; displayed bars may sum to less than 100%. A fully hidden metric withholds its valid total.", statistics.threshold))
                     .font(.caption).foregroundStyle(.secondary)
                 if let date = statistics.generatedDate {
                     Text(tr("Published ") + localDate(date, date: .abbreviated, time: .shortened))
@@ -109,7 +111,8 @@ struct CommunityView: View {
             Picker(label, selection: Binding(get: { period.id }, set: { selection.wrappedValue = $0 })) {
                 ForEach(periods) { item in Text(item.id).tag(item.id) }
             }
-            Text(tr("{0} participating installations", period.installations.formatted())).font(.callout)
+            Text(period.installations == 1 ? tr("1 participating installation")
+                 : tr("{0} participating installations", period.installations.formatted())).font(.callout)
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), alignment: .top), count: compact ? 1 : 2),
                       alignment: .leading, spacing: 14) {
                 ForEach(period.orderedGroups) { group in
@@ -179,11 +182,16 @@ private struct CommunityDistribution: View {
     let group: CommunityStatisticGroup
     @State private var expanded = false
     private var visible: [CommunityStatisticItem] { expanded ? group.items : Array(group.items.prefix(8)) }
+    private var total: String {
+        if group.items.isEmpty && group.suppressed { return tr("Valid total withheld") }
+        if group.valid == 1 { return group.basis == .samples ? tr("1 valid observation sample") : tr("1 valid installation") }
+        return "\(group.valid.formatted()) \(translated(group.basis.label))"
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 9) {
             Text(translated(group.id.title)).font(.headline)
-            Text(group.items.isEmpty && group.suppressed ? tr("Valid total withheld") : "\(group.valid.formatted()) \(translated(group.basis.label))")
+            Text(total)
                 .font(.caption).foregroundStyle(.secondary)
             if visible.isEmpty {
                 Text(group.suppressed ? tr("All groups are below the publication threshold.") : tr("No valid observations in this period."))

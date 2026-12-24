@@ -131,7 +131,7 @@
 "UTC month" = "UTC 月份";
 "{0} participating installation summaries" = "{0} 份参与安装实例摘要";
 "Model and version shares count valid installation summaries. Power and speed distributions count their own valid observations. Missing readings are excluded; charging, negotiated rates, tested throughput, adapter ratings and PD contracts remain separate." = "机型和版本占比按有效安装实例摘要统计。功率和速率分布各自按有效观测数据统计。缺失读数不计入；充电、协商速率、实测吞吐量、适配器额定功率与 PD 供电契约分别统计。";
-"No published month meets the participation threshold yet." = "尚无月份达到发布所需的参与数量门槛。";
+"No monthly summaries published yet." = "暂无已发布的月统计。";
 "Load public data to view monthly statistics." = "加载公开数据以查看月度统计。";
 "Reviewed compatibility" = "已审核的兼容性";
 "{0} reports · {1} Mac models" = "{0} 份报告 · {1} 种 Mac 机型";
@@ -1613,7 +1613,7 @@
 "Collecting locally · sends after the UTC day ends" = "正在本机采集 · 当日 UTC 结束后发送";
 "Week" = "周";
 "Week starting Monday (UTC)" = "周起始日（UTC 周一）";
-"No published week meets the participation threshold yet." = "尚无任何一周达到公开所需的参与数量。";
+"No weekly summaries published yet." = "暂无已发布的周统计。";
 "Load public data to view weekly and monthly statistics." = "载入公开数据以查看每周和每月统计。";
 "View interface changes on the web" = "在网页上查看接口变化";
 "{0} participating installations" = "{0} 个参与统计的安装实例";
@@ -1773,7 +1773,7 @@
 "Hardware interfaces" = "硬件接口";
 "Once per macOS version. Share your Mac model, macOS version, interface types and available field names to help detect new or missing interfaces." = "每个 macOS 版本分享一次 Mac 机型、macOS 版本、接口类型和可用字段名，帮助发现新增或缺失的接口。";
 "Daily usage statistics" = "每日使用统计";
-"Share daily counts by model, system and app version, charging power and transfer speed. These help us test the configurations people use most." = "分享按机型、系统版本、应用版本、充电功率和传输速度分类的每日计数，帮助我们测试最常用的配置。";
+"Share daily counts by model, OS and app version, charging power and transfer speed. Public groups can include just one installation." = "分享机型、系统与应用版本、充电功率和传输速率的每日统计。即使只有一个安装实例参与，也会公开该组统计。";
 "Only your selections are sent after setup. Private diagnostic reports always require a separate action." = "设置完成后，只会发送你选中的内容。私有诊断报告每次都需单独发送。";
 "Change either choice later in Data sharing." = "稍后可在“数据分享”中更改任一选项。";
 "Back" = "上一步";
@@ -1782,3 +1782,7 @@
 "Interface reports use a random receipt. Usage summaries use rotating daily, weekly and monthly IDs." = "接口报告使用随机回执码。使用摘要采用分别按日、周、月更换的标识符。";
 "Could not save your sharing preference. Check Data sharing in Settings." = "无法保存分享设置。请检查“设置”中的“数据分享”。";
 "Your choices take effect when you finish setup." = "完成设置后，你的选择将生效。";
+"Public statistics include groups with just one contributing installation." = "即使只有一个安装实例参与，也会公开该组使用统计。";
+"1 participating installation" = "1 个安装实例参与";
+"1 valid installation" = "1 个有效安装实例";
+"1 valid observation sample" = "1 个有效观测样本";

@@ -131,7 +131,7 @@
 "UTC month" = "Mois UTC";
 "{0} participating installation summaries" = "{0} résumés d’installations participantes";
 "Model and version shares count valid installation summaries. Power and speed distributions count their own valid observations. Missing readings are excluded; charging, negotiated rates, tested throughput, adapter ratings and PD contracts remain separate." = "Les parts par modèle et version comptent les résumés d’installations valides. Les distributions de puissance et de débit comptent leurs propres observations valides. Les mesures manquantes sont exclues ; charge, débits négociés, débits testés, puissances nominales des adaptateurs et contrats PD restent distincts.";
-"No published month meets the participation threshold yet." = "Aucun mois publié n’atteint encore le seuil de participation.";
+"No monthly summaries published yet." = "Aucune statistique mensuelle publiée pour le moment.";
 "Load public data to view monthly statistics." = "Chargez les données publiques pour afficher les statistiques mensuelles.";
 "Reviewed compatibility" = "Compatibilité examinée";
 "{0} reports · {1} Mac models" = "{0} rapports · {1} modèles de Mac";
@@ -1613,7 +1613,7 @@
 "Collecting locally · sends after the UTC day ends" = "Collecte locale · envoi à la fin du jour UTC";
 "Week" = "Semaine";
 "Week starting Monday (UTC)" = "Lundi de début de semaine (UTC)";
-"No published week meets the participation threshold yet." = "Aucune semaine n’a encore atteint le seuil de participation requis pour la publication.";
+"No weekly summaries published yet." = "Aucune statistique hebdomadaire publiée pour le moment.";
 "Load public data to view weekly and monthly statistics." = "Chargez les données publiques pour afficher les statistiques hebdomadaires et mensuelles.";
 "View interface changes on the web" = "Voir les changements d’interface sur le Web";
 "{0} participating installations" = "{0} installations participantes";
@@ -1773,7 +1773,7 @@
 "Hardware interfaces" = "Interfaces matérielles";
 "Once per macOS version. Share your Mac model, macOS version, interface types and available field names to help detect new or missing interfaces." = "Une fois par version de macOS, partagez le modèle du Mac, la version de macOS, les types d’interfaces et les noms des champs disponibles pour repérer les interfaces nouvelles ou manquantes.";
 "Daily usage statistics" = "Statistiques d’utilisation quotidiennes";
-"Share daily counts by model, system and app version, charging power and transfer speed. These help us test the configurations people use most." = "Partagez les décomptes quotidiens par modèle, versions du système et de l’app, puissance de charge et vitesse de transfert. Ils nous aident à tester les configurations les plus courantes.";
+"Share daily counts by model, OS and app version, charging power and transfer speed. Public groups can include just one installation." = "Partagez les décomptes quotidiens par modèle, versions du système et de l’app, puissance de charge et débit. Les groupes d’une seule installation sont aussi publics.";
 "Only your selections are sent after setup. Private diagnostic reports always require a separate action." = "Une fois la configuration terminée, seules les données choisies sont envoyées. Vous devez autoriser chaque envoi de rapport de diagnostic privé séparément.";
 "Change either choice later in Data sharing." = "Vous pourrez modifier chaque option dans « Partage de données ».";
 "Back" = "Retour";
@@ -1782,3 +1782,7 @@
 "Interface reports use a random receipt. Usage summaries use rotating daily, weekly and monthly IDs." = "Les rapports d’interfaces utilisent un code de reçu aléatoire. Les résumés d’utilisation emploient des identifiants renouvelés chaque jour, chaque semaine et chaque mois.";
 "Could not save your sharing preference. Check Data sharing in Settings." = "Impossible d’enregistrer votre choix de partage. Vérifiez « Partage de données » dans Réglages.";
 "Your choices take effect when you finish setup." = "Vos choix prendront effet à la fin de la configuration.";
+"Public statistics include groups with just one contributing installation." = "Les statistiques publiques incluent les groupes d’une seule installation.";
+"1 participating installation" = "1 installation participante";
+"1 valid installation" = "1 installation valide";
+"1 valid observation sample" = "1 observation valide";

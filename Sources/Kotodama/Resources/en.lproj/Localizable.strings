@@ -131,7 +131,7 @@
 "UTC month" = "UTC month";
 "{0} participating installation summaries" = "{0} participating installation summaries";
 "Model and version shares count valid installation summaries. Power and speed distributions count their own valid observations. Missing readings are excluded; charging, negotiated rates, tested throughput, adapter ratings and PD contracts remain separate." = "Model and version shares count valid installation summaries. Power and speed distributions count their own valid observations. Missing readings are excluded; charging, negotiated rates, tested throughput, adapter ratings and PD contracts remain separate.";
-"No published month meets the participation threshold yet." = "No published month meets the participation threshold yet.";
+"No monthly summaries published yet." = "No monthly summaries published yet.";
 "Load public data to view monthly statistics." = "Load public data to view monthly statistics.";
 "Reviewed compatibility" = "Reviewed compatibility";
 "{0} reports · {1} Mac models" = "{0} reports · {1} Mac models";
@@ -1613,7 +1613,7 @@
 "Collecting locally · sends after the UTC day ends" = "Collecting locally · sends after the UTC day ends";
 "Week" = "Week";
 "Week starting Monday (UTC)" = "Week starting Monday (UTC)";
-"No published week meets the participation threshold yet." = "No published week meets the participation threshold yet.";
+"No weekly summaries published yet." = "No weekly summaries published yet.";
 "Load public data to view weekly and monthly statistics." = "Load public data to view weekly and monthly statistics.";
 "View interface changes on the web" = "View interface changes on the web";
 "{0} participating installations" = "{0} participating installations";
@@ -1773,7 +1773,7 @@
 "Hardware interfaces" = "Hardware interfaces";
 "Once per macOS version. Share your Mac model, macOS version, interface types and available field names to help detect new or missing interfaces." = "Once per macOS version. Share your Mac model, macOS version, interface types and available field names to help detect new or missing interfaces.";
 "Daily usage statistics" = "Daily usage statistics";
-"Share daily counts by model, system and app version, charging power and transfer speed. These help us test the configurations people use most." = "Share daily counts by model, system and app version, charging power and transfer speed. These help us test the configurations people use most.";
+"Share daily counts by model, OS and app version, charging power and transfer speed. Public groups can include just one installation." = "Share daily counts by model, OS and app version, charging power and transfer speed. Public groups can include just one installation.";
 "Only your selections are sent after setup. Private diagnostic reports always require a separate action." = "Only your selections are sent after setup. Private diagnostic reports always require a separate action.";
 "Change either choice later in Data sharing." = "Change either choice later in Data sharing.";
 "Back" = "Back";
@@ -1782,3 +1782,7 @@
 "Interface reports use a random receipt. Usage summaries use rotating daily, weekly and monthly IDs." = "Interface reports use a random receipt. Usage summaries use rotating daily, weekly and monthly IDs.";
 "Could not save your sharing preference. Check Data sharing in Settings." = "Could not save your sharing preference. Check Data sharing in Settings.";
 "Your choices take effect when you finish setup." = "Your choices take effect when you finish setup.";
+"Public statistics include groups with just one contributing installation." = "Public statistics include groups with just one contributing installation.";
+"1 participating installation" = "1 participating installation";
+"1 valid installation" = "1 valid installation";
+"1 valid observation sample" = "1 valid observation sample";
