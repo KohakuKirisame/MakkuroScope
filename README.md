@@ -4,6 +4,10 @@
 
 **A native macOS system monitor and hardware inspector.** Track Apple Silicon performance, find resource-heavy processes and see what your ports and cables negotiated. Record intermittent issues, review the events around a disconnect and export a report. MakkuroScope runs locally in a window, the menu bar and Terminal.
 
+[Download MakkuroScope 1.0.0 for Apple silicon](https://github.com/KohakuKirisame/MakkuroScope/releases/download/v1.0.0/MakkuroScope-1.0.0-arm64.dmg) · macOS 14 or later · [Release notes](https://github.com/KohakuKirisame/MakkuroScope/releases/tag/v1.0.0)
+
+The DMG, app and CLI are signed with an Apple Development certificate. This release is **not notarized**. Gatekeeper may block it on another Mac. You can also [build from source](#build-and-run).
+
 ## Explore your hardware
 
 - **Performance** — switch between overall and CPU cluster views. Plot available CPU, GPU and Neural Engine activity, active frequency and modeled power. Check memory pressure, compression, swap, storage capacity, physical drive traffic and network speeds.
