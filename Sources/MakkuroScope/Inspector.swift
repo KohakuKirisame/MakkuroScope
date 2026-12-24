@@ -22,8 +22,17 @@ enum InspectorPage: String, CaseIterable, Identifiable {
     case statistics = "Usage statistics"
     case community = "Community"
     case customize = "Customize"
+    case settings = "Settings"
 
     var id: String { rawValue }
+    @MainActor var sidebarTitle: String {
+        switch self {
+        case .power: tr("Power & battery")
+        case .statistics: tr("Usage")
+        default: tr(rawValue)
+        }
+    }
+
     var symbol: String {
         switch self {
         case .overview: "rectangle.grid.2x2"
@@ -38,6 +47,7 @@ enum InspectorPage: String, CaseIterable, Identifiable {
         case .statistics: "chart.bar"
         case .community: "person.2"
         case .customize: "slider.horizontal.3"
+        case .settings: "gearshape"
         case .ports: "cable.connector"
         case .cables: "cable.connector.horizontal"
         case .power: "bolt"
@@ -51,16 +61,23 @@ struct Readings: View {
     let section: HardwareSection
     var compact = false
 
+    private func displayValue(_ raw: String, label: String) -> String {
+        guard !raw.isEmpty else { return tr("None") }
+        if ["Name", "Manufacturer", "Description", "Model", "Product", "Driver", "Registry class"].contains(label) ||
+            label.hasSuffix("Product Name") || label.hasSuffix("Manufacturer Name") { return raw }
+        return translated(raw)
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text(section.title).font(.headline)
+            Text(translated(section.title)).font(.headline)
             ForEach(section.rows.indices, id: \.self) { i in
                 let field = section.rows[i]
                 if i > 0 { Divider() }
                 HStack(alignment: .firstTextBaseline, spacing: 16) {
-                    Text(field.label).foregroundStyle(.secondary)
+                    Text(field.label == "Medium" ? tr("Cable medium") : field.label == "Refresh" ? tr("Refresh rate") : translated(field.label)).foregroundStyle(.secondary)
                     Spacer(minLength: 0)
-                    Text(field.value.flatMap { $0.isEmpty ? "None" : $0 } ?? "Unavailable")
+                    Text(field.value.map { displayValue($0, label: field.label) } ?? tr("Unavailable"))
                         .foregroundStyle(field.value == nil ? .secondary : .primary)
                         .multilineTextAlignment(.trailing)
                         .textSelection(.enabled)
@@ -70,7 +87,7 @@ struct Readings: View {
             }
         }
         .padding(15)
-        .background(.quaternary.opacity(0.45), in: RoundedRectangle(cornerRadius: 12))
+        .background(Palette.surface, in: RoundedRectangle(cornerRadius: 12))
     }
 }
 
@@ -94,36 +111,36 @@ struct PortInspector: View {
 
     var body: some View {
         if let port = ports.first(where: { $0.id == monitor.portID }) ?? ports.first {
-            Picker("Connector", selection: Binding(get: { port.id }, set: { monitor.portID = $0 })) {
+            Picker(tr("Connector"), selection: Binding(get: { port.id }, set: { monitor.portID = $0 })) {
                 ForEach(ports) { Text($0.id).tag($0.id) }
             }
             .labelsHidden()
             .pickerStyle(.menu)
             .frame(maxWidth: .infinity, alignment: .leading)
-            if let issue = monitor.archiveIssue { Text(issue).foregroundStyle(.orange) }
+            if let issue = monitor.archiveIssue { Text(translated(issue)).foregroundStyle(.orange) }
             if port.connected == true {
                 ProfileAssignment(monitor: monitor, portID: port.id)
                     .id(monitor.cables.current[port.id]?.id)
             }
             ForEach(port.diagnostics, id: \.self) { message in
-                Label(message, systemImage: "exclamationmark.triangle")
+                Label(translated(message), systemImage: "exclamationmark.triangle")
                     .foregroundStyle(.orange)
             }
             if port.connected == true {
-                let info = [port.cable?.productType,
-                            port.cable?.ratedPowerWatts.map { String(format: "%g W declared", $0) },
-                            port.connection?.powerRole,
-                            port.connection?.orientation].compactMap { $0 }
+                let info = [port.cable?.productType.map { translated($0) },
+                            port.cable?.ratedPowerWatts.map { String(format: tr("%g W declared"), $0) },
+                            port.connection?.powerRole.map { translated($0) },
+                            port.connection?.orientation.map { translated($0) }].compactMap { $0 }
                 Text(info.joined(separator: " · ")).font(.headline)
             }
             stability(port)
             if port.connected == true {
                 if port.cable == nil {
-                    Text("No cable declaration reported. Active links show demonstrated signaling rates.")
+                    Text(tr("No cable declaration reported. Active links show demonstrated signaling rates."))
                         .font(.callout).foregroundStyle(.secondary)
                 }
                 if !compact {
-                    Button("Estimate cable resistance…") {
+                    Button(tr("Estimate cable resistance…")) {
                         measuredConnection = monitor.cables.current[port.id]?.id
                         testPresented = true
                     }
@@ -135,7 +152,7 @@ struct PortInspector: View {
             }
             ReadingSections(items: port.detailSections.filter { $0.title != "Diagnostics" }, compact: compact)
         } else {
-            ContentUnavailableView("Port data unavailable", systemImage: "cable.connector")
+            ContentUnavailableView(tr("Port data unavailable"), systemImage: "cable.connector")
         }
     }
 
@@ -143,19 +160,19 @@ struct PortInspector: View {
         let status = monitor.cables.stability(portID: port.id)
         return VStack(alignment: .leading, spacing: 6) {
             HStack {
-                Label("Port stability", systemImage: "waveform.path.ecg").font(.headline)
+                Label(tr("Port stability"), systemImage: "waveform.path.ecg").font(.headline)
                 Spacer()
-                Text(status.score.map { "\($0) / 100" } ?? "Awaiting samples").monospacedDigit()
+                Text(status.score.map { "\($0) / 100" } ?? tr("Awaiting samples")).monospacedDigit()
             }
-            Text("\(status.clean) of \(status.assessed) observed connections had no recorded fault increments. The score uses available counters only.")
+            Text(tr("{0} of {1} observed connections had no recorded fault increments. The score uses available counters only.", status.clean, status.assessed))
                 .font(.caption).foregroundStyle(.secondary)
             if let count = monitor.cables.quickReconnects[port.id] {
-                Text("\(count) reconnects within five seconds of a disconnect. Manual replugging can also cause this pattern.")
+                Text(tr("{0} reconnects within five seconds of a disconnect. Manual replugging can also cause this pattern.", count))
                     .foregroundStyle(.orange).font(.callout)
             }
             if let current = monitor.cables.current[port.id] {
                 if !current.increments.isEmpty {
-                    DisclosureGroup("Observed fault increments · " + (current.failures.map(String.init) ?? "—")) {
+                    DisclosureGroup(tr("Observed fault increments · ") + (current.failures.map(String.init) ?? "—")) {
                         ForEach(current.increments.keys.sorted(), id: \.self) { key in
                             HStack {
                                 Text(key)
@@ -166,7 +183,7 @@ struct PortInspector: View {
                     }
                 }
                 if let milliohms = current.resistanceMilliohms {
-                    LabeledContent("Cable resistance estimate", value: String(format: "%.1f mΩ", milliohms))
+                    LabeledContent(tr("Cable resistance estimate"), value: String(format: "%.1f mΩ", milliohms))
                 }
             }
         }

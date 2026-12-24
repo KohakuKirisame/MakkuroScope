@@ -28,22 +28,22 @@ struct ShareDiagnosticsView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 header
-                Picker("Diagnostic sharing", selection: $section) {
-                    Text("Prepare").tag("Prepare")
-                    Text("My reports (\(manager.reports.count))").tag("Reports")
+                Picker(tr("Diagnostic sharing"), selection: $section) {
+                    Text(tr("Prepare")).tag("Prepare")
+                    Text(tr("My reports ({0})", manager.reports.count)).tag("Reports")
                 }.pickerStyle(.segmented).labelsHidden()
                 if let error = selectionError ?? manager.error {
-                    Label(error, systemImage: "exclamationmark.triangle").font(.callout).foregroundStyle(.orange)
+                    Label(translated(error), systemImage: "exclamationmark.triangle").font(.callout).foregroundStyle(.orange)
                 }
                 if let message = manager.message {
-                    Text(message).font(.callout).foregroundStyle(.secondary)
+                    Text(translated(message)).font(.callout).foregroundStyle(.secondary)
                 }
                 if manager.busy {
                     HStack {
                         ProgressView().controlSize(.small)
-                        Text("Request in progress…").font(.callout)
+                        Text(tr("Request in progress…")).font(.callout)
                         Spacer()
-                        Button("Cancel") { manager.cancel() }
+                        Button(tr("Cancel")) { manager.cancel() }
                     }
                 }
                 if section == "Prepare" {
@@ -65,26 +65,26 @@ struct ShareDiagnosticsView: View {
         }
         .onChange(of: from) { _, _ in resetSelection() }
         .onChange(of: through) { _, _ in resetSelection() }
-        .confirmationDialog("Delete this report and its share link?", isPresented: Binding(
+        .confirmationDialog(tr("Delete this report and its share link?"), isPresented: Binding(
             get: { deleteID != nil }, set: { if !$0 { deleteID = nil } }
         ), titleVisibility: .visible, presenting: deleteID) { id in
-            Button("Delete report", role: .destructive) {
+            Button(tr("Delete report"), role: .destructive) {
                 manager.deleteReport(id)
                 deleteID = nil
             }
-            Button("Cancel", role: .cancel) { deleteID = nil }
+            Button(tr("Cancel"), role: .cancel) { deleteID = nil }
         }
     }
 
     private var header: some View {
         VStack(alignment: .leading, spacing: 7) {
-            Label("Share diagnostics", systemImage: "square.and.arrow.up").font(.title2.bold())
-            Text("Choose a finding or recording interval, review its fields, then authorize this report.")
+            Label(tr("Share diagnostics"), systemImage: "square.and.arrow.up").font(.title2.bold())
+            Text(tr("Choose a finding or recording interval, review its fields, then authorize this report."))
                 .font(.callout).foregroundStyle(.secondary)
             if let host = manager.serviceHost {
-                Text("\(host) · EU database · 90-day retention").font(.caption).foregroundStyle(.secondary)
+                Text(tr("{0} · EU database · 90-day retention", host)).font(.caption).foregroundStyle(.secondary)
             } else {
-                Text("The community service endpoint is not configured in this build. You can prepare a local preview.")
+                Text(tr("The community service endpoint is not configured in this build. You can prepare a local preview."))
                     .font(.callout).foregroundStyle(.secondary)
             }
         }
@@ -92,50 +92,50 @@ struct ShareDiagnosticsView: View {
 
     private var selection: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Picker("Source", selection: $source) {
-                Text("Live finding").tag("Live finding")
-                Text("Recorded finding").tag("Recorded finding")
-                Text("Session interval").tag("Session interval")
+            Picker(tr("Source"), selection: $source) {
+                Text(tr("Live finding")).tag("Live finding")
+                Text(tr("Recorded finding")).tag("Recorded finding")
+                Text(tr("Session interval")).tag("Session interval")
             }
             if source == "Live finding" {
                 findingPicker(center.findings)
                 if center.findings.isEmpty {
-                    Text("Live findings appear here when an issue is detected. Saved findings are available under Recorded finding.")
+                    Text(tr("Live findings appear here when an issue is detected. Saved findings are available under Recorded finding."))
                         .font(.callout).foregroundStyle(.secondary)
                 }
             } else {
-                Picker("Recording", selection: $sessionID) {
-                    Text("Choose a recording").tag(nil as UUID?)
+                Picker(tr("Recording"), selection: $sessionID) {
+                    Text(tr("Choose a recording")).tag(nil as UUID?)
                     ForEach(center.sessions) { session in Text(session.name).tag(Optional(session.id)) }
                 }
                 if sessionID != nil {
-                    HStack { Text("From"); Spacer(); RecordingDatePicker(value: $from).fixedSize() }
-                    HStack { Text("Through"); Spacer(); RecordingDatePicker(value: $through).fixedSize() }
+                    HStack { Text(tr("From")); Spacer(); RecordingDatePicker(value: $from).fixedSize() }
+                    HStack { Text(tr("Through")); Spacer(); RecordingDatePicker(value: $through).fixedSize() }
                     if source == "Recorded finding" {
-                        Button("Load findings in interval") { loadFindings() }.disabled(preparing)
+                        Button(tr("Load findings in interval")) { loadFindings() }.disabled(preparing)
                         if let recorded {
                             findingPicker(recorded.diagnoses)
-                            if recorded.diagnoses.isEmpty { Text("No findings in this interval.").foregroundStyle(.secondary) }
+                            if recorded.diagnoses.isEmpty { Text(tr("No findings in this interval.")).foregroundStyle(.secondary) }
                         }
                     }
                 }
-                if center.sessions.isEmpty { Text("Start a recording in History to create a saved session.").foregroundStyle(.secondary) }
+                if center.sessions.isEmpty { Text(tr("Start a recording in History to create a saved session.")).foregroundStyle(.secondary) }
             }
             Button(action: prepare) {
-                Label(preparing ? "Preparing…" : "Preview report", systemImage: "doc.text.magnifyingglass")
+                Label(preparing ? tr("Preparing…") : tr("Preview report"), systemImage: "doc.text.magnifyingglass")
             }
             .buttonStyle(.borderedProminent)
             .disabled(preparing || manager.busy || (source == "Session interval" ? sessionID == nil : findingID == nil))
-            Text("Preview stays on this Mac. Diagnostic sharing and usage statistics have separate consent.")
+            Text(tr("Preview stays on this Mac. Diagnostic sharing and usage statistics have separate consent."))
                 .font(.caption).foregroundStyle(.secondary)
         }.disabled(manager.busy)
     }
 
     private func findingPicker(_ findings: [Diagnosis]) -> some View {
-        Picker("Finding", selection: $findingID) {
-            Text("Choose a finding").tag(nil as UUID?)
+        Picker(tr("Finding"), selection: $findingID) {
+            Text(tr("Choose a finding")).tag(nil as UUID?)
             ForEach(findings) { finding in
-                Text(finding.time.formatted(date: .abbreviated, time: .shortened) + " · " + finding.title)
+                Text(localDate(finding.time, date: .abbreviated, time: .shortened) + " · " + translated(finding.title))
                     .tag(Optional(finding.id))
             }
         }
@@ -144,24 +144,24 @@ struct ShareDiagnosticsView: View {
     private func preview(_ report: DiagnoseReport) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
-                Text("Exact report preview").font(.headline)
+                Text(tr("Exact report preview")).font(.headline)
                 Spacer()
-                Text("\(manager.byteCount) / 32,768 bytes").font(.caption).monospacedDigit()
+                Text(tr("{0} / 32,768 bytes", manager.byteCount)).font(.caption).monospacedDigit()
             }
-            Text(report.environmentSource == .recorded ? "Environment recorded with this session" : "Environment at sharing time")
+            Text(report.environmentSource == .recorded ? tr("Environment recorded with this session") : tr("Environment at sharing time"))
                 .font(.callout.bold())
             Text([report.model, report.chip, "macOS " + report.osVersion, report.build].compactMap { $0 }.joined(separator: " · "))
                 .font(.callout)
-            Text("\(report.sampleCount) samples · \(report.ports.count) ports · \(report.devices.count) device models · \(report.diagnoses.reduce(0) { $0 + $1.count }) findings")
+            Text(tr("{0} samples · {1} ports · {2} device models · {3} findings", report.sampleCount, report.ports.count, report.devices.count, report.diagnoses.reduce(0) { $0 + $1.count }))
                 .font(.callout).foregroundStyle(.secondary)
-            Text("Only the fields below are sent. Port and device numbers belong to this report. Fault counts show the latest reported counters. Metric summaries use available samples. PD contract limits and measured power remain separate.")
+            Text(tr("Only the fields below are sent. Port and device numbers belong to this report. Fault counts show the latest reported counters. Metric summaries use available samples. PD contract limits and measured power remain separate."))
                 .font(.caption).foregroundStyle(.secondary)
             if report.source == .diagnosis, report.sampleCount > 0 {
-                Text("Hardware context uses observed samples within 60 seconds of the selected finding.")
+                Text(tr("Hardware context uses observed samples within 60 seconds of the selected finding."))
                     .font(.caption).foregroundStyle(.secondary)
             }
-            DisclosureGroup("Privacy and field selection") {
-                Text("Serial numbers, hardware UUIDs, names, routes, user paths, network identifiers, raw logs, free text and absolute observation times are excluded. Unknown values stay absent. Observed compatibility remains unverified until reviewed.")
+            DisclosureGroup(tr("Privacy and field selection")) {
+                Text(tr("Serial numbers, hardware UUIDs, names, routes, user paths, network identifiers, raw logs, free text and absolute observation times are excluded. Unknown values stay absent. Observed compatibility remains unverified until reviewed."))
                     .font(.caption).foregroundStyle(.secondary).padding(.top, 4)
             }
             ScrollView([.vertical, .horizontal]) {
@@ -170,20 +170,20 @@ struct ShareDiagnosticsView: View {
                     .frame(maxWidth: .infinity, alignment: .leading).padding(10)
             }
             .frame(height: compact ? 170 : 230)
-            .background(.quaternary.opacity(0.45), in: RoundedRectangle(cornerRadius: 8))
-            Toggle("Allow verified compatibility findings to contribute to the community database", isOn: Binding(
+            .background(Palette.surface, in: RoundedRectangle(cornerRadius: 8))
+            Toggle(tr("Allow verified compatibility findings to contribute to the community database"), isOn: Binding(
                 get: { manager.draft?.contribute ?? false },
                 set: { value in do { try manager.setContribution(value) } catch { selectionError = error.localizedDescription } }
             ))
             .font(.callout).disabled(manager.busy)
-            Toggle("I authorize sending this exact report", isOn: Binding(
+            Toggle(tr("I authorize sending this exact report"), isOn: Binding(
                 get: { manager.authorized }, set: { manager.setAuthorization($0) }
             ))
             .font(.callout.bold()).disabled(manager.busy)
             HStack {
-                Button("Cancel") { manager.discard(); selectionError = nil }.disabled(manager.busy)
+                Button(tr("Cancel")) { manager.discard(); selectionError = nil }.disabled(manager.busy)
                 Spacer()
-                Button("Send report") { manager.send() }
+                Button(tr("Send report")) { manager.send() }
                     .buttonStyle(.borderedProminent)
                     .disabled(!manager.authorized || manager.busy || !manager.isConfigured)
             }
@@ -192,15 +192,15 @@ struct ShareDiagnosticsView: View {
 
     private var reports: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text("Management credentials stay in this Mac’s Keychain. Report entries preserve management access after an interrupted upload.")
+            Text(tr("Management credentials stay in this Mac’s Keychain. Report entries preserve management access after an interrupted upload."))
                 .font(.caption).foregroundStyle(.secondary)
-            Picker("New link lifetime", selection: $linkHours) {
-                Text("1 hour").tag(1)
-                Text("24 hours").tag(24)
-                Text("7 days").tag(168)
+            Picker(tr("New link lifetime"), selection: $linkHours) {
+                Text(tr("1 hour")).tag(1)
+                Text(tr("24 hours")).tag(24)
+                Text(tr("7 days")).tag(168)
             }
             if manager.reports.isEmpty {
-                Text("Your submitted reports will appear here.").foregroundStyle(.secondary).padding(.vertical, 12)
+                Text(tr("Your submitted reports will appear here.")).foregroundStyle(.secondary).padding(.vertical, 12)
             }
             ForEach(manager.reports) { report in reportCard(report) }
         }
@@ -208,27 +208,27 @@ struct ShareDiagnosticsView: View {
 
     private func reportCard(_ report: ManagedDiagnoseReport) -> some View {
         VStack(alignment: .leading, spacing: 9) {
-            Text("Report " + String(report.id.prefix(8))).font(.headline)
+            Text(tr("Report ") + String(report.id.prefix(8))).font(.headline)
             Text(report.id).font(.system(size: 10, design: .monospaced)).textSelection(.enabled)
-            Text(report.createdAt.formatted(date: .abbreviated, time: .shortened)).font(.caption).foregroundStyle(.secondary)
-            if report.state == .unconfirmed { Text("Delivery unconfirmed · management credential saved").font(.callout).foregroundStyle(.orange) }
+            Text(localDate(report.createdAt, date: .abbreviated, time: .shortened)).font(.caption).foregroundStyle(.secondary)
+            if report.state == .unconfirmed { Text(tr("Delivery unconfirmed · management credential saved")).font(.callout).foregroundStyle(.orange) }
             if let expiry = report.expiresAt {
-                Text("Report expires " + expiry.formatted(date: .abbreviated, time: .shortened)).font(.caption)
+                Text(tr("Report expires ") + localDate(expiry, date: .abbreviated, time: .shortened)).font(.caption)
             }
-            Text(report.contribute ? "Community review allowed" : "Private diagnostic report").font(.caption)
+            Text(report.contribute ? tr("Community review allowed") : tr("Private diagnostic report")).font(.caption)
             if let expiry = report.linkExpiresAt {
-                Text("Link expires " + expiry.formatted(date: .abbreviated, time: .shortened)).font(.caption)
+                Text(tr("Link expires ") + localDate(expiry, date: .abbreviated, time: .shortened)).font(.caption)
             }
             if let url = manager.shareLinks[report.id], report.linkExpiresAt.map({ $0 > .now }) == true {
                 Text(url.absoluteString).font(.system(size: 10, design: .monospaced)).textSelection(.enabled)
-                Button("Copy share link") {
+                Button(tr("Copy share link")) {
                     NSPasteboard.general.clearContents()
                     NSPasteboard.general.setString(url.absoluteString, forType: .string)
                 }
             }
             if report.state == .deleted {
-                Text("Server deletion confirmed. Remove the remaining local credential.").font(.caption)
-                Button("Finish local cleanup") { manager.clearDeletedEntry(report.id) }
+                Text(tr("Server deletion confirmed. Remove the remaining local credential.")).font(.caption)
+                Button(tr("Finish local cleanup")) { manager.clearDeletedEntry(report.id) }
             } else {
                 ViewThatFits(in: .horizontal) {
                     HStack { managementButtons(report) }
@@ -242,11 +242,11 @@ struct ShareDiagnosticsView: View {
     }
 
     @ViewBuilder private func managementButtons(_ report: ManagedDiagnoseReport) -> some View {
-        Button("Create link") { manager.createLink(for: report.id, hours: linkHours) }
+        Button(tr("Create link")) { manager.createLink(for: report.id, hours: linkHours) }
             .disabled(!manager.isConfigured)
-        Button("Revoke link") { manager.revokeLink(for: report.id) }
+        Button(tr("Revoke link")) { manager.revokeLink(for: report.id) }
             .disabled(!manager.isConfigured)
-        Button("Delete", role: .destructive) { deleteID = report.id }
+        Button(tr("Delete"), role: .destructive) { deleteID = report.id }
             .disabled(!manager.isConfigured)
     }
 
@@ -259,7 +259,7 @@ struct ShareDiagnosticsView: View {
     }
 
     private func loadFindings() {
-        guard let sessionID, from <= through else { selectionError = "Choose an interval whose end follows its start."; return }
+        guard let sessionID, from <= through else { selectionError = tr("Choose an interval whose end follows its start."); return }
         let revision = generation
         preparing = true
         Task {
@@ -276,7 +276,7 @@ struct ShareDiagnosticsView: View {
     private func prepare() {
         selectionError = nil
         guard let appVersion = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String else {
-            selectionError = "Open the MakkuroScope app bundle to prepare a versioned report."
+            selectionError = tr("Open the MakkuroScope app bundle to prepare a versioned report.")
             return
         }
         let revision = generation

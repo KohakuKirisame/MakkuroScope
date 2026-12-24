@@ -31,7 +31,7 @@ final class ExplorerModel {
     var referenceSource = ""
     var draftCapability = ""
     var draftStatus = CompatibilityStatus.unverified
-    var draftSource = "Local observation"
+    var draftSource = tr("Local observation")
     var draftEvidence = ""
     var editingRecord: CompatibilityRecord?
     private let store = RebellionStore()
@@ -45,7 +45,7 @@ final class ExplorerModel {
         return current.fields.filter { field in
             (!unknownOnly || field.meaning == nil) &&
             (service == "All services" || nodes[field.nodeID]?.service == service) &&
-            (search.isEmpty || [field.key, field.meaning ?? "", field.source].contains { $0.localizedCaseInsensitiveContains(search) })
+            (search.isEmpty || [field.key, field.meaning.map { translated($0) } ?? "", translated(field.source)].contains { $0.localizedCaseInsensitiveContains(search) })
         }
     }
     var candidates: [SemanticCandidate] {
@@ -116,7 +116,7 @@ final class ExplorerModel {
                 let access = url.startAccessingSecurityScopedResource()
                 defer { if access { url.stopAccessingSecurityScopedResource() } }
                 let values = try url.resourceValues(forKeys: [.fileSizeKey])
-                guard let size = values.fileSize, size <= 16_000_000 else { throw InterfaceError.invalid("Choose a JSON document below 16 MB.") }
+                guard let size = values.fileSize, size <= 16_000_000 else { throw InterfaceError.invalid(tr("Choose a JSON document below 16 MB.")) }
                 let data = try Data(contentsOf: url)
                 if compatibility {
                     let count = try await store.importCompatibility(data)

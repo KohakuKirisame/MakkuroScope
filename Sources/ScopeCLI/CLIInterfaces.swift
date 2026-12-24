@@ -19,7 +19,7 @@ struct CLIInterfaceOptions {
     static func parse(_ command: Command, arguments: [String]) throws -> Self {
         var result = Self(command: command)
         if command == .interfaces {
-            guard arguments.isEmpty else { throw CLIError("interfaces takes no options and writes one JSON snapshot.") }
+            guard arguments.isEmpty else { throw CLIError(cliText("interfaces takes no options and writes one JSON snapshot.")) }
             result.format = .json
             return result
         }
@@ -27,16 +27,16 @@ struct CLIInterfaceOptions {
         if command == .interfaceDiff {
             guard arguments.count >= 2, !arguments[0].hasPrefix("-"), !arguments[1].hasPrefix("-"),
                   !arguments[0].isEmpty, !arguments[1].isEmpty else {
-                throw CLIError("interface-diff requires BEFORE.json and AFTER.json.")
+                throw CLIError(cliText("interface-diff requires BEFORE.json and AFTER.json."))
             }
             result.files = Array(arguments.prefix(2)); index = 2
         }
         var seenFormat = false
         while index < arguments.count {
-            guard arguments[index] == "--format" else { throw CLIError("Unknown option for \(command.rawValue): \(arguments[index]).") }
-            guard !seenFormat else { throw CLIError("Repeated option: --format.") }
+            guard arguments[index] == "--format" else { throw CLIError(cliText("Unknown option for {0}: {1}.", command.rawValue, arguments[index])) }
+            guard !seenFormat else { throw CLIError(cliText("Repeated option: {0}.", "--format")) }
             guard index + 1 < arguments.count, let format = RebellionFormat(rawValue: arguments[index + 1]) else {
-                throw CLIError("--format expects text, json, or csv.")
+                throw CLIError(cliText("--format expects text, json, or csv."))
             }
             result.format = format; seenFormat = true; index += 2
         }

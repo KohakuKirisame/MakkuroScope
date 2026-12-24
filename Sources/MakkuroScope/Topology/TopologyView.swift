@@ -24,7 +24,9 @@ struct TopologyView: View {
         topology.nodes.flatMap(\.children).filter { $0.kind == .port }
     }
     private var physicalPorts: [Int] { Array(Set(ports.compactMap(\.physicalPort))).sorted() }
-    private func title(_ node: USBTopologyNode) -> String { aliases[node.aliasKey] ?? node.name }
+    private func title(_ node: USBTopologyNode) -> String {
+        aliases[node.aliasKey] ?? (node.kind == .port ? translated(node.name) : node.name)
+    }
     private struct Row: Identifiable {
         let node: USBTopologyNode
         let depth: Int
@@ -66,9 +68,9 @@ struct TopologyView: View {
             }
             Divider()
             HStack {
-                Text("\(topology.devices.count) devices · \(topology.idlePortCount) idle bus ports")
+                Text(tr("{0} devices · {1} idle bus ports", topology.devices.count, topology.idlePortCount))
                 Spacer()
-                Text("\(topology.findings.count) theoretical risks")
+                Text(tr("{0} theoretical risks", topology.findings.count))
                     .foregroundStyle(topology.findings.isEmpty ? Color.secondary : Color.orange)
             }
             .font(.caption).foregroundStyle(.secondary).padding(12)
@@ -82,35 +84,35 @@ struct TopologyView: View {
             } else if !portFilter.isEmpty && !ids.contains(portFilter) { portFilter = "" }
             collapsed.formIntersection(ids)
         }
-        .alert("Topology", isPresented: Binding(get: { notice != nil }, set: { if !$0 { notice = nil } })) {
-            Button("OK") { notice = nil }
-        } message: { Text(notice ?? "") }
+        .alert(tr("Topology"), isPresented: Binding(get: { notice != nil }, set: { if !$0 { notice = nil } })) {
+            Button(tr("OK")) { notice = nil }
+        } message: { Text(translated(notice ?? "")) }
     }
     private var controls: some View {
         VStack(spacing: 10) {
             HStack {
-                TextField("Search name, alias, VID or PID", text: $search)
+                TextField(tr("Search name, alias, VID or PID"), text: $search)
                     .textFieldStyle(.roundedBorder)
-                Button { copy(topology.textReport) } label: { Label("Copy tree", systemImage: "doc.on.doc") }
-                Menu("Export") {
-                    Button("Complete topology graph (SVG)…") { export(graph: true) }
-                    Button("Complete topology data (JSON)…") { export(graph: false) }
+                Button { copy(topology.textReport) } label: { Label(tr("Copy tree"), systemImage: "doc.on.doc") }
+                Menu(tr("Export")) {
+                    Button(tr("Complete topology graph (SVG)…")) { export(graph: true) }
+                    Button(tr("Complete topology data (JSON)…")) { export(graph: false) }
                 }
             }
             HStack {
-                Picker("Port", selection: $portFilter) {
-                    Text("All ports").tag("")
+                Picker(tr("Port"), selection: $portFilter) {
+                    Text(tr("All ports")).tag("")
                     ForEach(physicalPorts, id: \.self) { number in
-                        Text("Physical USB-C \(number) · all protocols").tag("physical:\(number)")
+                        Text(tr("Physical USB-C {0} · all protocols", number)).tag("physical:\(number)")
                     }
                     ForEach(ports.filter { $0.physicalPort == nil }) { port in
                         Text("\(port.name) · \(port.registryClass)").tag(port.id)
                     }
                 }.frame(maxWidth: 340)
                 Spacer()
-                Button { collapsed.removeAll() } label: { Image(systemName: "arrow.up.and.down.text.horizontal") }.help("Expand all")
+                Button { collapsed.removeAll() } label: { Image(systemName: "arrow.up.and.down.text.horizontal") }.help(tr("Expand all"))
                 Image(systemName: "minus.magnifyingglass").foregroundStyle(.secondary)
-                Slider(value: $zoom, in: 0.7...1.6).frame(width: 100).accessibilityLabel("Topology zoom")
+                Slider(value: $zoom, in: 0.7...1.6).frame(width: 100).accessibilityLabel(tr("Topology zoom"))
                 Button("\(Int(zoom * 100))%") { zoom = 1 }.monospacedDigit().frame(width: 52)
             }
         }.padding(12)
@@ -118,7 +120,7 @@ struct TopologyView: View {
     private var tree: some View {
         ScrollView([.vertical, .horizontal]) {
             if topology.nodes.isEmpty {
-                ContentUnavailableView("No USB controllers", systemImage: "cable.connector", description: Text("No controllers were reported by IORegistry."))
+                ContentUnavailableView(tr("No USB controllers"), systemImage: "cable.connector", description: Text(tr("No controllers were reported by IORegistry.")))
                     .frame(width: 365, height: 260)
             } else if rows.isEmpty {
                 ContentUnavailableView.search(text: search).frame(width: 365, height: 260)
@@ -127,7 +129,7 @@ struct TopologyView: View {
                     ForEach(rows) { row in rowView(row) }
                 }.padding(12).frame(minWidth: 370 * zoom, alignment: .leading)
             }
-        }.background(Color(nsColor: .underPageBackgroundColor))
+        }.background(Palette.sidebar)
     }
     private func rowView(_ row: Row) -> some View {
         let node = row.node
@@ -142,74 +144,74 @@ struct TopologyView: View {
                 Button {
                     if collapsed.contains(node.id) { collapsed.remove(node.id) } else { collapsed.insert(node.id) }
                 } label: { Image(systemName: collapsed.contains(node.id) ? "chevron.right" : "chevron.down") }
-                    .buttonStyle(.plain).frame(width: 12 * zoom).accessibilityLabel("Toggle \(title(node))")
+                    .buttonStyle(.plain).frame(width: 12 * zoom).accessibilityLabel(tr("Toggle {0}", title(node)))
             }
             Button {
                 selectedID = node.id
             } label: {
                 HStack(spacing: 9 * zoom) {
-                    Image(systemName: icon(node.kind)).foregroundStyle(.teal).frame(width: 20 * zoom)
+                    Image(systemName: icon(node.kind)).foregroundStyle(Palette.accent).frame(width: 20 * zoom)
                     VStack(alignment: .leading, spacing: 4) {
                         Text(title(node)).font(.system(size: 12 * zoom, weight: .semibold)).lineLimit(1)
-                        Text(node.kind == .port && node.children.isEmpty ? "Idle enumerated bus port" : node.speedLabel)
+                        Text(node.kind == .port && node.children.isEmpty ? tr("Idle enumerated bus port") : translated(node.speedLabel))
                             .font(.system(size: 10 * zoom)).foregroundStyle(.secondary)
                     }
                     Spacer(minLength: 8)
                     if topology.findings.contains(where: { $0.nodeID == node.id }) {
-                        Image(systemName: "exclamationmark.triangle").foregroundStyle(.orange).help("Theoretical resource risk")
+                        Image(systemName: "exclamationmark.triangle").foregroundStyle(.orange).help(tr("Theoretical resource risk"))
                     }
                 }
                 .padding(10 * zoom).frame(width: 270 * zoom, alignment: .leading)
-                .background(selectedID == node.id ? Color.teal.opacity(0.16) : Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 9))
-                .overlay(RoundedRectangle(cornerRadius: 9).stroke(selectedID == node.id ? Color.teal : Color.clear))
+                .background(selectedID == node.id ? Palette.accent.opacity(0.16) : Palette.surface, in: RoundedRectangle(cornerRadius: 9))
+                .overlay(RoundedRectangle(cornerRadius: 9).stroke(selectedID == node.id ? Palette.accent : Color.clear))
             }.buttonStyle(.plain)
-                .contextMenu { Button("Copy device information") { copy(node.information) } }
+                .contextMenu { Button(tr("Copy device information")) { copy(node.information) } }
         }.font(.system(size: 11 * zoom))
     }
     @ViewBuilder private var details: some View {
         if let node = selected {
             VStack(alignment: .leading, spacing: 14) {
                 Label(title(node), systemImage: icon(node.kind)).font(.headline)
-                Text(node.kind.rawValue.capitalized + " · " + node.classificationEvidence).font(.caption).foregroundStyle(.secondary)
-                TextField("Local route alias", text: $alias).textFieldStyle(.roundedBorder).onSubmit { saveAlias(node) }
+                Text(translated(node.kind.rawValue.capitalized) + " · " + translated(node.classificationEvidence)).font(.caption).foregroundStyle(.secondary)
+                TextField(tr("Local route alias"), text: $alias).textFieldStyle(.roundedBorder).onSubmit { saveAlias(node) }
                 HStack {
-                    Button("Save route alias") { saveAlias(node) }
-                    Button("Clear") { alias = ""; saveAlias(node) }.disabled(aliases[node.aliasKey] == nil)
+                    Button(tr("Save route alias")) { saveAlias(node) }
+                    Button(tr("Clear")) { alias = ""; saveAlias(node) }.disabled(aliases[node.aliasKey] == nil)
                 }
-                Text("Route alias: follows this port and model, including replacement devices of the same model. Stored only on this Mac.")
+                Text(tr("Route alias: follows this port and model, including replacement devices of the same model. Stored only on this Mac."))
                     .font(.caption).foregroundStyle(.secondary)
                 Divider()
-                Text(node.information).font(.system(.caption, design: .monospaced)).textSelection(.enabled)
-                Button("Copy information") { copy(node.information) }
+                Text(translated(node.information)).font(.system(.caption, design: .monospaced)).textSelection(.enabled)
+                Button(tr("Copy information")) { copy(node.information) }
                 let findings = topology.findings.filter { $0.nodeID == node.id }
                 ForEach(findings) { finding in
                     VStack(alignment: .leading, spacing: 4) {
-                        Label("Theoretical risk", systemImage: "exclamationmark.triangle").font(.caption.bold()).foregroundStyle(.orange)
-                        Text(finding.message).font(.caption)
+                        Label(tr("Theoretical risk"), systemImage: "exclamationmark.triangle").font(.caption.bold()).foregroundStyle(.orange)
+                        Text(translated(finding.message)).font(.caption)
                     }
                 }
                 Divider()
-                Text("Observed USB storage I/O").font(.subheadline.bold())
+                Text(tr("Observed USB storage I/O")).font(.subheadline.bold())
                 ForEach(node.allNodes) { child in
                     if let samples = topology.storageTraffic[child.id] {
                         Text(title(child)).font(.caption.bold())
                         ForEach(samples.indices, id: \.self) { i in
-                            Text(samples[i].label).font(.caption).monospacedDigit()
+                            Text(translated(samples[i].label)).font(.caption).monospacedDigit()
                         }
                     }
                 }
-                Text(topology.observationSummary).font(.caption).foregroundStyle(.secondary)
+                Text(translated(topology.observationSummary)).font(.caption).foregroundStyle(.secondary)
             }
         } else {
             VStack(alignment: .leading, spacing: 14) {
-                Label("Device inspector", systemImage: "info.circle").font(.headline)
-                Text("Select a controller, port, hub or device to inspect its route and reported descriptors.").font(.callout).foregroundStyle(.secondary)
-                Text("Empty USB bus ports may include companion protocol ports and internal connections; they do not establish an unused physical connector.").font(.caption).foregroundStyle(.secondary)
+                Label(tr("Device inspector"), systemImage: "info.circle").font(.headline)
+                Text(tr("Select a controller, port, hub or device to inspect its route and reported descriptors.")).font(.callout).foregroundStyle(.secondary)
+                Text(tr("Empty USB bus ports may include companion protocol ports and internal connections; they do not establish an unused physical connector.")).font(.caption).foregroundStyle(.secondary)
                 Divider()
-                Text("Resource analysis").font(.subheadline.bold())
-                Text("\(topology.findings.count) theoretical risks. \(topology.observationSummary)").font(.caption)
+                Text(tr("Resource analysis")).font(.subheadline.bold())
+                Text(tr("{0} theoretical risks. {1}", topology.findings.count, translated(topology.observationSummary))).font(.caption)
                 ForEach(topology.findings) { finding in
-                    Button { selectedID = finding.nodeID } label: { Text(finding.message).font(.caption).multilineTextAlignment(.leading) }
+                    Button { selectedID = finding.nodeID } label: { Text(translated(finding.message)).font(.caption).multilineTextAlignment(.leading) }
                         .buttonStyle(.plain).foregroundStyle(.orange)
                 }
             }
@@ -225,12 +227,12 @@ struct TopologyView: View {
     private func export(graph: Bool) {
         let panel = NSSavePanel(); panel.nameFieldStringValue = graph ? "MakkuroScope-topology.svg" : "MakkuroScope-topology.json"
         panel.allowedContentTypes = graph ? [.svg] : [.json]
-        panel.message = "Exports the complete topology. Serial numbers, UUIDs and local aliases are excluded."
+        panel.message = tr("Exports the complete topology. Serial numbers, UUIDs and local aliases are excluded.")
         guard panel.runModal() == .OK, let url = panel.url else { return }
         do {
             let data = graph ? Data(topology.svgDocument.utf8) : try topology.jsonData()
             try data.write(to: url, options: .atomic)
-        } catch { notice = "Export failed: \(error.localizedDescription)" }
+        } catch { notice = tr("Export failed: {0}", translated(error.localizedDescription)) }
     }
     private func icon(_ kind: USBTopologyNode.Kind) -> String {
         switch kind {

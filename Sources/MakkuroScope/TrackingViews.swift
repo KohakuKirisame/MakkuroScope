@@ -16,10 +16,10 @@ struct MetricTiles: View {
             ForEach(ids, id: \.self) { id in
                 let metric = monitor.metrics.first { $0.id == id }
                 VStack(alignment: .leading, spacing: 5) {
-                    Text(metric?.name ?? id)
+                    Text(translated(metric?.name ?? id))
                         .font(.caption.weight(.medium))
                         .foregroundStyle(.secondary)
-                        .lineLimit(1).help(metric?.name ?? id)
+                        .lineLimit(1).help(translated(metric?.name ?? id))
                     Text(metric?.text ?? "—")
                         .font(.system(size: compact ? 17 : 21, weight: .semibold, design: .rounded))
                         .monospacedDigit().lineLimit(1).minimumScaleFactor(0.72)
@@ -32,7 +32,7 @@ struct MetricTiles: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(compact ? 10 : 13)
-                .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 11))
+                .background(Palette.surface, in: RoundedRectangle(cornerRadius: 11))
                 .overlay(RoundedRectangle(cornerRadius: 11).strokeBorder(.quaternary))
                 .accessibilityElement(children: .combine)
             }
@@ -74,9 +74,9 @@ struct PinnedMetrics: View {
         let ids = compact ? monitor.panelPins : monitor.windowPins
         VStack(spacing: 9) {
             HStack {
-                Text("Live readings").font(.headline)
+                Text(tr("Live readings")).font(.headline)
                 Spacer()
-                Button { monitor.page = .customize } label: { Label("Customize", systemImage: "slider.horizontal.3") }
+                Button { monitor.page = .customize } label: { Label(tr("Customize"), systemImage: "slider.horizontal.3") }
                     .buttonStyle(.link)
             }
             if !ids.isEmpty { MetricTiles(monitor: monitor, ids: ids, compact: compact) }
@@ -120,14 +120,14 @@ struct CustomizeMetrics: View {
 
     var body: some View {
         VStack(spacing: 12) {
-            Picker("Customize", selection: $area) {
-                ForEach(Destination.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+            Picker(tr("Customize"), selection: $area) {
+                ForEach(Destination.allCases, id: \.self) { Text(translated($0.rawValue)).tag($0) }
             }.labelsHidden().pickerStyle(.segmented)
             HStack {
-                Text(area == .status ? "Values beside the menu bar icon" : "Pinned on Overview")
+                Text(area == .status ? tr("Values beside the menu bar icon") : tr("Pinned on Overview"))
                     .font(.subheadline.bold())
                 Spacer()
-                Button("Reset") {
+                Button(tr("Reset")) {
                     switch area {
                     case .overview: pins = Metric.overviewDefaults
                     case .panel: pins = ["cpu", "memory"]
@@ -136,45 +136,45 @@ struct CustomizeMetrics: View {
                 }.controlSize(.small)
             }
             if area == .status {
-                Text("Choose up to three values. Clear all for the icon alone.").font(.caption).foregroundStyle(.secondary)
+                Text(tr("Choose up to three values. Clear all for the icon alone.")).font(.caption).foregroundStyle(.secondary)
             }
             if !pins.isEmpty {
                 ScrollView {
                     VStack(spacing: 7) {
                         ForEach(pins, id: \.self) { id in
                             HStack {
-                                Text(monitor.metrics.first { $0.id == id }?.name ?? id).lineLimit(1)
+                                Text(translated(monitor.metrics.first { $0.id == id }?.name ?? id)).lineLimit(1)
                                 Spacer()
                                 Button { move(id, by: -1) } label: { Image(systemName: "chevron.up") }
-                                    .disabled(id == pins.first).help("Move up")
+                                    .disabled(id == pins.first).help(tr("Move up"))
                                 Button { move(id, by: 1) } label: { Image(systemName: "chevron.down") }
-                                    .disabled(id == pins.last).help("Move down")
+                                    .disabled(id == pins.last).help(tr("Move down"))
                                 Button { pins.removeAll { $0 == id } } label: { Image(systemName: "minus.circle") }
-                                    .help("Unpin")
+                                    .help(tr("Unpin"))
                             }.controlSize(.small)
                         }
                     }
                 }.frame(height: CGFloat(min(pins.count, 5)) * 30)
             }
-            TextField("Find a metric or sensor key", text: $search)
+            TextField(tr("Find a metric or sensor key"), text: $search)
                 .textFieldStyle(.roundedBorder)
             let selected = Set(pins)
             let available = monitor.metrics.filter {
-                !selected.contains($0.id) && (search.isEmpty || $0.name.localizedCaseInsensitiveContains(search)
-                    || $0.section.localizedCaseInsensitiveContains(search) || $0.id.localizedCaseInsensitiveContains(search))
+                !selected.contains($0.id) && (search.isEmpty || translated($0.name).localizedCaseInsensitiveContains(search)
+                    || translated($0.section).localizedCaseInsensitiveContains(search) || $0.id.localizedCaseInsensitiveContains(search))
             }
             ScrollView {
                 LazyVStack(spacing: 0) {
                     ForEach(available) { metric in
                         HStack {
                             VStack(alignment: .leading) {
-                                Text(metric.name)
-                                Text(metric.section).font(.caption).foregroundStyle(.secondary)
+                                Text(translated(metric.name))
+                                Text(translated(metric.section)).font(.caption).foregroundStyle(.secondary)
                             }
                             Spacer()
                             Text(metric.text).monospacedDigit().foregroundStyle(.secondary)
                             Button { pins.append(metric.id) } label: { Image(systemName: "plus.circle") }
-                                .buttonStyle(.borderless).help("Pin " + metric.name)
+                                .buttonStyle(.borderless).help(tr("Pin ") + translated(metric.name))
                                 .disabled(area == .status && selected.count >= 3)
                         }.padding(.vertical, 3)
                         Divider()

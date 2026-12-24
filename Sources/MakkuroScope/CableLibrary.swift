@@ -20,21 +20,21 @@ struct ProfileAssignment: View {
                 }
             } else {
                 HStack {
-                    TextField("Cable name", text: $name)
-                    Button("Save cable") {
+                    TextField(tr("Cable name"), text: $name)
+                    Button(tr("Save cable")) {
                         monitor.updateProfiles { $0.create(portID: portID, name: name) }
                         name = ""
                     }.disabled(name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 }
                 let available = monitor.cables.availableProfiles(for: portID)
                 if !available.isEmpty {
-                    Menu("Assign existing cable…") {
+                    Menu(tr("Assign existing cable…")) {
                         ForEach(available) { item in
                             Button(item.name) { monitor.updateProfiles { $0.attach(item.id, to: portID) } }
                         }
                     }.fixedSize()
                 }
-                Text("Automatic matching requires a unique cable identity. Other cables need manual assignment on each connection.")
+                Text(tr("Automatic matching requires a unique cable identity. Other cables need manual assignment on each connection."))
                     .font(.caption).foregroundStyle(.secondary)
             }
         }.disabled(monitor.archiveIssue != nil)
@@ -50,14 +50,14 @@ struct CableLibrary: View {
 
     var body: some View {
         let profiles = monitor.cables.profiles
-        if let issue = monitor.archiveIssue { Text(issue).foregroundStyle(.orange) }
+        if let issue = monitor.archiveIssue { Text(translated(issue)).foregroundStyle(.orange) }
         if profiles.isEmpty {
-            ContentUnavailableView("No saved cables", systemImage: "bookmark",
-                description: Text("Select a connected port, then name its cable to start a local history."))
-            Button("View ports") { monitor.page = .ports }
+            ContentUnavailableView(tr("No saved cables"), systemImage: "bookmark",
+                description: Text(tr("Select a connected port, then name its cable to start a local history.")))
+            Button(tr("View ports")) { monitor.page = .ports }
         } else {
-            Text("Cable comparison").font(.headline)
-            Text("Best negotiated rates by protocol · observed connections with no recorded fault increments")
+            Text(tr("Cable comparison")).font(.headline)
+            Text(tr("Best negotiated rates by protocol · observed connections with no recorded fault increments"))
                 .font(.caption).foregroundStyle(.secondary)
             ForEach(profiles) { profile in
                 Button {
@@ -68,15 +68,15 @@ struct CableLibrary: View {
                             Text(profile.name).fontWeight(.medium)
                             Spacer()
                             let score = profile.stability
-                            Text(score.score.map { "\($0)% · \(score.clean)/\(score.assessed)" } ?? "No score")
+                            Text(score.score.map { "\($0)% · \(score.clean)/\(score.assessed)" } ?? tr("No score"))
                             Image(systemName: "chevron.right").font(.caption)
                         }
                         let best = bestRates(profile)
-                        Text(best.isEmpty ? "No negotiated rates recorded" : best)
+                        Text(best.isEmpty ? tr("No negotiated rates recorded") : best)
                             .font(.callout).foregroundStyle(.secondary)
                     }
                     .padding(12)
-                    .background((selected ?? profiles.first?.id) == profile.id ? Color.teal.opacity(0.14) : Color.secondary.opacity(0.07),
+                    .background((selected ?? profiles.first?.id) == profile.id ? Palette.accent.opacity(0.14) : Color.secondary.opacity(0.07),
                                 in: RoundedRectangle(cornerRadius: 10))
                 }
                 .buttonStyle(.plain)
@@ -84,40 +84,40 @@ struct CableLibrary: View {
             if let profile = profiles.first(where: { $0.id == selected }) ?? profiles.first {
                 Divider()
                 HStack {
-                    TextField("New name", text: $editName)
-                    Button("Rename") {
+                    TextField(tr("New name"), text: $editName)
+                    Button(tr("Rename")) {
                         monitor.updateProfiles { $0.rename(profile.id, to: editName) }
                         editName = ""
                     }.disabled(editName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                     Button(role: .destructive) { deleting = true } label: { Image(systemName: "trash") }
-                        .help("Delete cable and its saved sessions")
+                        .help(tr("Delete cable and its saved sessions"))
                 }
                 .onChange(of: profile.id) { editName = "" }
                 .disabled(monitor.archiveIssue != nil)
-                .confirmationDialog("Delete \(profile.name) and its history?", isPresented: $deleting, titleVisibility: .visible) {
-                    Button("Delete cable", role: .destructive) {
+                .confirmationDialog(tr("Delete {0} and its history?", profile.name), isPresented: $deleting, titleVisibility: .visible) {
+                    Button(tr("Delete cable"), role: .destructive) {
                         monitor.updateProfiles { $0.remove(profile.id) }
                         selected = nil
                     }
                 }
-                Text("\(profile.name) · \(profile.records.count) observed sessions").font(.headline)
-                Text("The most recent 200 sessions are saved on this Mac.").font(.caption).foregroundStyle(.secondary)
+                Text(tr("{0} · {1} observed sessions", profile.name, profile.records.count)).font(.headline)
+                Text(tr("The most recent 200 sessions are saved on this Mac.")).font(.caption).foregroundStyle(.secondary)
                 ForEach(profile.records.reversed()) { record in
                     VStack(alignment: .leading, spacing: 7) {
-                        Text(record.started.formatted(date: .abbreviated, time: .standard)).fontWeight(.medium)
-                        Text("\(record.portID) · \(Int(record.lastSeen.timeIntervalSince(record.started))) s observed")
+                        Text(localDate(record.started, date: .abbreviated, time: .standard)).fontWeight(.medium)
+                        Text(tr("{0} · {1} s observed", record.portID, Int(record.lastSeen.timeIntervalSince(record.started))))
                         if !record.speedLabel.isEmpty { Text(record.speedLabel) }
                         if let resistance = record.resistanceMilliohms {
-                            Text(String(format: "Cable estimate %.1f mΩ", resistance))
+                            Text(String(format: tr("Cable estimate %.1f mΩ"), resistance))
                         }
-                        Text(record.failures.map { "\($0) fault counter increments" } ?? "No comparable fault counters")
+                        Text(record.failures.map { tr("{0} fault counter increments", $0) } ?? tr("No comparable fault counters"))
                             .foregroundStyle(.secondary)
                         if !record.capabilities.isEmpty || !record.increments.isEmpty {
-                            DisclosureGroup("Capabilities and counters") {
+                            DisclosureGroup(tr("Capabilities and counters")) {
                                 let counters = record.increments.keys.sorted().map {
                                     HardwareField($0, record.increments[$0].map(String.init))
                                 }
-                                Readings(section: .init("Connection details", record.capabilities + counters), compact: compact)
+                                Readings(section: .init(tr("Connection details"), record.capabilities + counters), compact: compact)
                             }
                         }
                     }
@@ -151,13 +151,13 @@ struct CableMeter: View {
     var body: some View {
         let sameConnection = attachment != nil && monitor.cables.current[portID]?.id == attachment
         VStack(alignment: .leading, spacing: 14) {
-            Text("Cable resistance · \(portID)").font(.title2.bold())
-            Text("Enter simultaneous meter readings at both cable ends. Use measured volts and current. PD ratings cannot measure voltage drop.")
+            Text(tr("Cable resistance · {0}", portID)).font(.title2.bold())
+            Text(tr("Enter simultaneous meter readings at both cable ends. Use measured volts and current. PD ratings cannot measure voltage drop."))
             HStack {
-                TextField("Source V", text: $source)
-                TextField("Sink V", text: $sink)
-                TextField("Current A", text: $amps)
-                Button("Add") {
+                TextField(tr("Source V"), text: $source)
+                TextField(tr("Sink V"), text: $sink)
+                TextField(tr("Current A"), text: $amps)
+                Button(tr("Add")) {
                     let style = FloatingPointFormatStyle<Double>.number
                     guard let a = try? Double(source, format: style),
                           let b = try? Double(sink, format: style),
@@ -169,14 +169,14 @@ struct CableMeter: View {
                     amps = ""
                 }.disabled(!sameConnection)
             }
-            if error { Text("Use positive readings with source voltage ≥ sink voltage.").foregroundStyle(.orange) }
-            if !sameConnection { Text("Connection changed. Start a new series.").foregroundStyle(.orange) }
-            Text("\(drop.samples.count) samples · median (source V − sink V) / current")
-            Text(drop.medianMilliohms.map { String(format: "%.1f mΩ", $0) } ?? "At least three samples required")
+            if error { Text(tr("Use positive readings with source voltage ≥ sink voltage.")).foregroundStyle(.orange) }
+            if !sameConnection { Text(tr("Connection changed. Start a new series.")).foregroundStyle(.orange) }
+            Text(tr("{0} samples · median (source V − sink V) / current", drop.samples.count))
+            Text(drop.medianMilliohms.map { String(format: "%.1f mΩ", $0) } ?? tr("At least three samples required"))
             HStack {
-                Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
+                Button(tr("Cancel")) { dismiss() }.keyboardShortcut(.cancelAction)
                 Spacer()
-                Button("Save estimate") {
+                Button(tr("Save estimate")) {
                     monitor.updateProfiles { $0.setResistance(drop.medianMilliohms, for: portID) }
                     dismiss()
                 }.disabled(!sameConnection || drop.medianMilliohms == nil)

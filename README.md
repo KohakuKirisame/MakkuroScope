@@ -30,6 +30,12 @@ The app starts in a window. Choose **Use Menu Bar** for an icon-only app, then c
 
 In **Customize**, pin and reorder readings separately for the window and popover. Choose up to three values to appear beside the menu bar icon. Remove them to keep just the icon. The app samples every two seconds and updates the USB tree on hotplug. With the panel closed, the app reads pinned sensors and power data. Recording and temperature alerts keep temperature monitoring active. Press **⌘R** for a full scan.
 
+## Language, appearance and Makkuro
+
+Open **Settings** in the sidebar or the menu bar panel. Press **⌘,** in the window for quick access. English is the default. Choose 简体中文, 繁體中文, Français, Deutsch, 日本語 or Español to switch immediately. **Follow System** tracks macOS appearance changes. **Light** and **Dark** stay fixed until you change them.
+
+Makkuro’s pose and badge reflect charging, recording, drive tests, inspection and other activity. Click the mascot in the top left for an original pop-culture riff. Click again or choose **Another line** to draw a new one. The 75 lines play in shuffled order without repeats until the deck is exhausted. Press **Esc** to dismiss the card.
+
 ## Investigate a problem
 
 1. Open **History**, name a session and select **Start recording**. Add a marker when you notice a problem. The recorder continues in the menu bar until you stop or quit.
@@ -63,6 +69,7 @@ The app excludes serial numbers, hardware UUIDs, paths, network identifiers, pro
 dist/makkuro
 dist/makkuro --json > snapshot.json
 dist/makkuro --dashboard --processes --sort memory --limit 8
+dist/makkuro --language zh-Hans --live --metrics cpu,memory --count 3
 dist/makkuro --list-metrics
 dist/makkuro --live --interval 1 --count 10 --metrics cpu,gpu,ane.watts,memory --json
 dist/makkuro --watch --metrics disk.read,disk.write,network.in,network.out
@@ -74,6 +81,8 @@ dist/makkuro interfaces > after.json
 dist/makkuro interface-diff before.json after.json --format text
 dist/makkuro compatibility --format csv > compatibility.csv
 ```
+
+The CLI defaults to English independently of the app. Use `--language` with `en`, `zh-Hans`, `zh-Hant`, `fr`, `de`, `ja` or `es` for terminal messages. Keep `MakkuroScope_Kotodama.bundle` beside the standalone executable. Metric IDs, structured output and exported reports retain their original format.
 
 `--live` prints each frame. `--watch` prints the initial state and changes at display precision. Both support newline-delimited JSON. `--count` counts observations, including unchanged ones. The first rate calculation needs two readings.
 

@@ -37,34 +37,34 @@ struct PerformanceInspector: View {
         let system = snapshot.system
         VStack(alignment: .leading, spacing: 13) {
             HStack {
-                Text(snapshot.silicon.processor ?? "Processor").font(.headline)
+                Text(snapshot.silicon.processor ?? tr("Processor")).font(.headline)
                 Spacer()
-                Picker("Grouping", selection: $grouped) {
-                    Text("Overall").tag(false)
-                    Text("Clusters").tag(true)
+                Picker(tr("Grouping"), selection: $grouped) {
+                    Text(tr("Overall")).tag(false)
+                    Text(tr("Clusters")).tag(true)
                 }.labelsHidden().pickerStyle(.segmented).frame(width: 177)
             }
             if snapshot.silicon.status != "Sampled" {
-                Text(snapshot.silicon.status).font(.callout).foregroundStyle(.secondary)
+                Text(translated(snapshot.silicon.status)).font(.callout).foregroundStyle(.secondary)
             }
             Grid(alignment: .trailing, horizontalSpacing: compact ? 8 : 24, verticalSpacing: 10) {
                 GridRow {
-                    Text("Engine").gridColumnAlignment(.leading)
-                    Text("Active")
-                    Text("Frequency")
-                    Text("Power")
+                    Text(tr("Engine")).gridColumnAlignment(.leading)
+                    Text(tr("Active"))
+                    Text(tr("Frequency"))
+                    Text(tr("Power"))
                 }.font(.caption).foregroundStyle(.secondary)
                 ForEach(groups) { group in
                     Divider()
                     GridRow {
                         HStack(spacing: 5) {
-                            Text(compact ? group.id.uppercased() : group.name).fontWeight(.medium)
+                            Text(compact ? group.id.uppercased() : translated(group.name)).fontWeight(.medium)
                             if !compact, let count = group.coreCount {
-                                Text("· \(count) cores").font(.caption).foregroundStyle(.secondary)
+                                Text(tr("· {0} cores", count)).font(.caption).foregroundStyle(.secondary)
                             }
                             Spacer(minLength: 0)
                             if !compact, let usage = group.utilizationPercent {
-                                ProgressView(value: usage, total: 100).tint(.teal).frame(width: 86)
+                                ProgressView(value: usage, total: 100).tint(Palette.accent).frame(width: 86)
                             }
                         }
                         Text(Metric.Unit.percent.formatted(group.utilizationPercent))
@@ -72,20 +72,20 @@ struct PerformanceInspector: View {
                         Text(Metric.Unit.power.formatted(group.watts))
                     }
                     .font(compact ? .callout : .body).monospacedDigit()
-                    .help(group.source)
+                    .help(translated(group.source))
                 }
             }
-            Text("Activity uses time in active states. Frequency is weighted by active time. Power comes from energy counters. A dash means no reading.")
+            Text(tr("Activity uses time in active states. Frequency is weighted by active time. Power comes from energy counters. A dash means no reading."))
                 .font(.caption).foregroundStyle(.secondary)
-            DisclosureGroup("Counter sources") {
+            DisclosureGroup(tr("Counter sources")) {
                 VStack(alignment: .leading, spacing: 7) {
                     ForEach(groups) { group in
-                        Text("**\(group.name)**  \(group.source)")
+                        Text("**\(translated(group.name))**  \(translated(group.source))")
                     }
                 }.font(.caption).frame(maxWidth: .infinity, alignment: .leading).padding(.top, 5)
             }
-            Picker("Chart", selection: $selected) {
-                ForEach(Activity.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+            Picker(tr("Chart"), selection: $selected) {
+                ForEach(Activity.allCases, id: \.self) { Text(translated($0.rawValue)).tag($0) }
             }.pickerStyle(.segmented).labelsHidden()
             MetricTiles(monitor: monitor, ids: groups.map { $0.id + selected.suffix }, compact: compact,
                         columns: min(4, groups.count))
@@ -93,25 +93,25 @@ struct PerformanceInspector: View {
         Divider()
         VStack(alignment: .leading, spacing: 12) {
             HStack {
-                Text("Memory").font(.headline)
+                Text(tr("Memory")).font(.headline)
                 Spacer()
-                Text("Pressure · " + (system.memoryPressure?.capitalized ?? "Unavailable"))
+                Text(tr("Pressure · ") + (system.memoryPressure.map { translated($0.capitalized) } ?? tr("Unavailable")))
                     .foregroundStyle(pressureColor).font(.callout.weight(.medium))
             }
-            capacity(label: "Used", used: system.memoryUsedBytes, total: snapshot.physicalMemoryBytes)
+            capacity(label: tr("Used"), used: system.memoryUsedBytes, total: snapshot.physicalMemoryBytes)
             HStack {
-                Text("Compressed")
+                Text(tr("Compressed"))
                 Spacer()
                 Text(bytes(system.compressedBytes)).monospacedDigit()
             }
-            capacity(label: "Swap", used: system.swapUsedBytes, total: system.swapTotalBytes)
+            capacity(label: tr("Swap"), used: system.swapUsedBytes, total: system.swapTotalBytes)
         }
         Divider()
         VStack(alignment: .leading, spacing: 12) {
-            Text("Storage and network").font(.headline)
-            capacity(label: "Startup volume free", used: system.diskFreeBytes, total: system.diskTotalBytes)
+            Text(tr("Storage and network")).font(.headline)
+            capacity(label: tr("Startup volume free"), used: system.diskFreeBytes, total: system.diskTotalBytes)
             MetricTiles(monitor: monitor, ids: ["disk.read", "disk.write", "network.in", "network.out"], compact: compact)
-            Text("Disk rates cover physical drives. Network rates cover Ethernet and Wi-Fi. Charts show the latest 90 samples.")
+            Text(tr("Disk rates cover physical drives. Network rates cover Ethernet and Wi-Fi. Charts show the latest 90 samples."))
                 .font(.caption).foregroundStyle(.secondary)
         }
     }
@@ -135,7 +135,7 @@ struct PerformanceInspector: View {
                 Text(bytes(used) + " / " + bytes(total)).monospacedDigit()
             }
             if let used, let total, total > 0, used <= total {
-                ProgressView(value: Double(used), total: Double(total)).tint(.teal)
+                ProgressView(value: Double(used), total: Double(total)).tint(Palette.accent)
             }
         }
     }
@@ -152,7 +152,7 @@ struct SensorsView: View {
     private var sensors: [SensorReading] {
         let filtered = (monitor.snapshot?.sensors ?? []).filter {
             (kind == nil || kind == $0.kind) &&
-            (search.isEmpty || $0.key.localizedCaseInsensitiveContains(search) || $0.name.localizedCaseInsensitiveContains(search))
+            (search.isEmpty || $0.key.localizedCaseInsensitiveContains(search) || translated($0.name).localizedCaseInsensitiveContains(search))
         }
         return filtered.sorted { left, right in
             if byValue && kind != nil, left.value != right.value {
@@ -169,44 +169,44 @@ struct SensorsView: View {
         let liveValues = monitor.metrics.filter { $0.id.hasPrefix("smc.") }
         VStack(alignment: .leading, spacing: 11) {
             HStack {
-                TextField("Search sensor or SMC key", text: $search)
+                TextField(tr("Search sensor or SMC key"), text: $search)
                     .textFieldStyle(.roundedBorder)
                 Button { ascending.toggle() } label: { Image(systemName: ascending ? "arrow.up" : "arrow.down") }
-                    .help("Reverse sort direction")
+                    .help(tr("Reverse sort direction"))
                 if kind != nil {
-                    Picker("Sort", selection: $byValue) {
-                        Text("Key").tag(false)
-                        Text("Value").tag(true)
+                    Picker(tr("Sort"), selection: $byValue) {
+                        Text(tr("Key")).tag(false)
+                        Text(tr("Value")).tag(true)
                     }.labelsHidden().fixedSize()
                 }
             }
-            Picker("Sensor type", selection: $kind) {
-                Text("All").tag(SensorReading.Kind?.none)
+            Picker(tr("Sensor type"), selection: $kind) {
+                Text(tr("All")).tag(SensorReading.Kind?.none)
                 ForEach(SensorReading.Kind.allCases, id: \.self) { type in
-                    Text(compact ? type.unit : type.rawValue.capitalized).tag(Optional(type))
+                    Text(compact ? type.unit : translated(type.rawValue.capitalized)).tag(Optional(type))
                 }
             }.labelsHidden().pickerStyle(.segmented)
-            Text("\(rows.count) channels · AppleSMC · Family labels marked ≈ are inferred from key names.")
+            Text(tr("{0} channels · AppleSMC · Family labels marked ≈ are inferred from key names.", rows.count))
                 .foregroundStyle(.secondary).font(.caption)
             if monitor.snapshot?.sensors == nil {
-                ContentUnavailableView("Sensor data unavailable", systemImage: "thermometer")
+                ContentUnavailableView(tr("Sensor data unavailable"), systemImage: "thermometer")
             } else if rows.isEmpty {
-                ContentUnavailableView("No matching sensors", systemImage: "magnifyingglass")
+                ContentUnavailableView(tr("No matching sensors"), systemImage: "magnifyingglass")
             } else {
                 let metrics = Dictionary(uniqueKeysWithValues: liveValues.map { ($0.id, $0) })
                 ScrollView {
                     LazyVStack(spacing: 0) {
                         ForEach(rows) { reading in
                             HStack(spacing: 12) {
-                                Image(systemName: symbol(reading.kind)).foregroundStyle(.teal).frame(width: 16)
+                                Image(systemName: symbol(reading.kind)).foregroundStyle(Palette.accent).frame(width: 16)
                                 Text(reading.key).font(.system(.body, design: .monospaced)).frame(width: 47, alignment: .leading)
-                                Text((reading.inferred ? "≈ " : "") + reading.name).lineLimit(1).foregroundStyle(.secondary)
+                                Text((reading.inferred ? "≈ " : "") + translated(reading.name)).lineLimit(1).foregroundStyle(.secondary)
                                 Spacer(minLength: 0)
                                 Text(metrics[reading.id]?.text ?? "—").monospacedDigit()
                                 let pinned = (compact ? monitor.panelPins : monitor.windowPins).contains(reading.id)
                                 Button { toggle(reading.id) } label: {
                                     Image(systemName: pinned ? "pin.fill" : "pin")
-                                }.buttonStyle(.borderless).help(pinned ? "Unpin" : "Pin to Overview")
+                                }.buttonStyle(.borderless).help(pinned ? tr("Unpin") : tr("Pin to Overview"))
                             }.padding(.vertical, 4)
                             Divider()
                         }

@@ -65,19 +65,27 @@ struct ReportMenu: View {
     @State private var failure: String?
     @State private var writing = false
 
+    private var exportTitle: String {
+        switch report {
+        case .snapshot: tr("Export Snapshot")
+        case .session: tr("Export Session")
+        case .diagnoses, .recordedFindings: tr("Export Findings")
+        }
+    }
+
     var body: some View {
         Menu {
             ForEach(ReportFormat.allCases, id: \.self) { format in
-                Button(format.label + "…") { choose(format) }
+                Button(translated(format.label) + "…") { choose(format) }
             }
         } label: {
-            Label(writing ? "Saving…" : "Export " + report.title, systemImage: "square.and.arrow.up")
+            Label(writing ? tr("Saving…") : exportTitle, systemImage: "square.and.arrow.up")
         }
         .fixedSize()
         .disabled(writing)
-        .alert("Export failed", isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } })) {
-            Button("OK") { failure = nil }
-        } message: { Text(failure ?? "") }
+        .alert(tr("Export failed"), isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } })) {
+            Button(tr("OK")) { failure = nil }
+        } message: { Text(translated(failure ?? "")) }
     }
 
     private func choose(_ format: ReportFormat) {
@@ -85,7 +93,7 @@ struct ReportMenu: View {
         panel.canCreateDirectories = true
         panel.nameFieldStringValue = "MakkuroScope-" + report.title + "." + format.suffix
         panel.allowedContentTypes = [format == .json ? .json : format == .csv ? .commaSeparatedText : .plainText]
-        panel.message = "Reports can include device names, hardware routes and session notes."
+        panel.message = tr("Reports can include device names, hardware routes and session notes.")
         guard panel.runModal() == .OK, let url = panel.url else { return }
         writing = true
         Task {

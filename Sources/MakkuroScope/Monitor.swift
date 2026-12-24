@@ -27,6 +27,7 @@ final class Monitor {
             }
         }
     }
+    var appActive = false
     var inspectorVisible = false {
         didSet {
             if page == .processes && inspectorVisible != oldValue { refresh(inventory: false) }

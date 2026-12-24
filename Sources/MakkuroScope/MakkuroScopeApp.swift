@@ -13,6 +13,7 @@ final class MakkuroScopeApp: NSObject, NSApplicationDelegate, NSWindowDelegate, 
     private var window: NSWindow?
     private var statusItem: NSStatusItem?
     private let panel = NSPopover()
+    private var appearanceObservation: NSKeyValueObservation?
     private let notifications = ForegroundNotifications()
     private enum Termination { case idle, cleaning, ready }
     private var termination = Termination.idle
@@ -26,6 +27,18 @@ final class MakkuroScopeApp: NSObject, NSApplicationDelegate, NSWindowDelegate, 
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        Presentation.shared.applyAppearance()
+        // A visible status-item popover can retain the appearance of its anchor.
+        // Keep it in sync with both the app preference and live macOS changes.
+        appearanceObservation = NSApp.observe(\.effectiveAppearance, options: [.initial, .new]) { [weak self] _, _ in
+            Task { @MainActor [weak self] in
+                self?.panel.appearance = NSApp.effectiveAppearance
+            }
+        }
+        Presentation.shared.preferencesChanged = { [weak self] in
+            self?.installMainMenu()
+            self?.updateStatus()
+        }
         installMainMenu()
         if Bundle.main.bundleURL.pathExtension == "app" {
             UNUserNotificationCenter.current().delegate = notifications
@@ -42,6 +55,9 @@ final class MakkuroScopeApp: NSObject, NSApplicationDelegate, NSWindowDelegate, 
             showWindow()
         }
     }
+
+    func applicationDidBecomeActive(_ notification: Notification) { monitor.appActive = true }
+    func applicationDidResignActive(_ notification: Notification) { monitor.appActive = false }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         switch termination {
@@ -176,24 +192,34 @@ final class MakkuroScopeApp: NSObject, NSApplicationDelegate, NSWindowDelegate, 
         let appMenu = NSMenu()
         let appItem = main.addItem(withTitle: "MakkuroScope", action: nil, keyEquivalent: "")
         main.setSubmenu(appMenu, for: appItem)
-        appMenu.addItem(withTitle: "About MakkuroScope",
+        appMenu.addItem(withTitle: tr("About MakkuroScope"),
                         action: #selector(NSApplication.orderFrontStandardAboutPanel(_:)), keyEquivalent: "")
         appMenu.addItem(.separator())
-        appMenu.addItem(withTitle: "Quit MakkuroScope", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        appMenu.addItem(withTitle: tr("Preferences…"), action: #selector(settings), keyEquivalent: ",").target = self
+        appMenu.addItem(.separator())
+        appMenu.addItem(withTitle: tr("Quit MakkuroScope"), action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
 
-        let file = NSMenu(title: "File")
-        let fileItem = main.addItem(withTitle: "File", action: nil, keyEquivalent: "")
+        let file = NSMenu(title: tr("File"))
+        let fileItem = main.addItem(withTitle: tr("File"), action: nil, keyEquivalent: "")
         main.setSubmenu(file, for: fileItem)
-        file.addItem(withTitle: "Refresh", action: #selector(refresh), keyEquivalent: "r").target = self
-        file.addItem(withTitle: "Close", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
-        let edit = NSMenu(title: "Edit")
-        let editItem = main.addItem(withTitle: "Edit", action: nil, keyEquivalent: "")
+        file.addItem(withTitle: tr("Refresh"), action: #selector(refresh), keyEquivalent: "r").target = self
+        file.addItem(withTitle: tr("Close"), action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
+        let edit = NSMenu(title: tr("Edit"))
+        let editItem = main.addItem(withTitle: tr("Edit"), action: nil, keyEquivalent: "")
         main.setSubmenu(edit, for: editItem)
-        for (title, action, key) in [("Cut", "cut:", "x"), ("Copy", "copy:", "c"),
-                                     ("Paste", "paste:", "v"), ("Select All", "selectAll:", "a")] {
+        for (title, action, key) in [(tr("Cut"), "cut:", "x"), (tr("Copy"), "copy:", "c"),
+                                     (tr("Paste"), "paste:", "v"), (tr("Select All"), "selectAll:", "a")] {
             edit.addItem(withTitle: title, action: NSSelectorFromString(action), keyEquivalent: key)
         }
         NSApp.mainMenu = main
+    }
+
+    @objc private func settings() {
+        monitor.page = .settings
+        if let button = statusItem?.button {
+            if !panel.isShown { togglePanel(button) }
+        } else if window?.isVisible != true { showWindow() }
+        else { window?.makeKeyAndOrderFront(nil) }
     }
 
     @objc private func refresh() { monitor.refresh() }

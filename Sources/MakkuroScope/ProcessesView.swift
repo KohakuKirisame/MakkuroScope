@@ -17,28 +17,28 @@ struct ProcessesView: View {
         let rows = order.ordered(processes ?? [], filter: filter, ascending: ascending, measuredOnly: measuredOnly)
         VStack(alignment: .leading, spacing: 10) {
             HStack {
-                TextField("Find a name or PID", text: $filter).textFieldStyle(.roundedBorder)
-                Picker("Sort", selection: $order) {
+                TextField(tr("Find a name or PID"), text: $filter).textFieldStyle(.roundedBorder)
+                Picker(tr("Sort"), selection: $order) {
                     ForEach(ProcessOrder.allCases, id: \.self) { option in
-                        Text(option.title).tag(option)
+                        Text(translated(option.title)).tag(option)
                     }
                 }.labelsHidden().fixedSize()
                 Button { ascending.toggle() } label: {
                     Image(systemName: ascending ? "arrow.up" : "arrow.down")
-                }.help("Reverse sort direction")
+                }.help(tr("Reverse sort direction"))
             }
             HStack {
-                Text("\(rows.count) processes").foregroundStyle(.secondary)
+                Text(tr("{0} processes", rows.count)).foregroundStyle(.secondary)
                 Spacer()
-                Toggle("With readings only", isOn: $measuredOnly).disabled(order == .name || order == .pid)
-                Button(copyLabel) { copy(rows) }.disabled(rows.isEmpty)
-                    .help("Copy filtered process names, PIDs and readings as JSON")
+                Toggle(tr("With readings only"), isOn: $measuredOnly).disabled(order == .name || order == .pid)
+                Button(translated(copyLabel)) { copy(rows) }.disabled(rows.isEmpty)
+                    .help(tr("Copy filtered process names, PIDs and readings as JSON"))
             }.font(.callout)
             if processes == nil {
-                ContentUnavailableView("Waiting for process data", systemImage: "list.bullet.rectangle",
-                    description: Text("macOS controls access to process counters."))
+                ContentUnavailableView(tr("Waiting for process data"), systemImage: "list.bullet.rectangle",
+                    description: Text(tr("macOS controls access to process counters.")))
             } else if rows.isEmpty {
-                ContentUnavailableView("No matching processes", systemImage: "magnifyingglass")
+                ContentUnavailableView(tr("No matching processes"), systemImage: "magnifyingglass")
             } else {
                 if !compact {
                     HStack(spacing: 8) {
@@ -68,7 +68,7 @@ struct ProcessesView: View {
                 }
                 .id(order.rawValue + filter + String(ascending) + String(measuredOnly))
             }
-            Text("100% CPU equals one logical core. GPU time sums concurrent queues. CPU power is an interval mean and energy is cumulative. Missing or restricted readings show —.")
+            Text(tr("100% CPU equals one logical core. GPU time sums concurrent queues. CPU power is an interval mean and energy is cumulative. Missing or restricted readings show —."))
                 .font(.caption).foregroundStyle(.secondary)
         }
         .padding(compact ? 14 : 20)
@@ -95,12 +95,12 @@ struct ProcessesView: View {
         } label: {
             HStack(spacing: 3) {
                 if key != .name { Spacer(minLength: 0) }
-                Text(key.title)
+                Text(translated(key.title))
                 if order == key { Image(systemName: ascending ? "chevron.up" : "chevron.down") }
                 if key == .name { Spacer() }
             }
             .contentShape(Rectangle())
-        }.buttonStyle(.plain).foregroundStyle(order == key ? Color.teal : Color.secondary)
+        }.buttonStyle(.plain).foregroundStyle(order == key ? Palette.accent : Color.secondary)
     }
 
     private func width(_ key: ProcessOrder) -> CGFloat {

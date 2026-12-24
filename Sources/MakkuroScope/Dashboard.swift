@@ -2,6 +2,7 @@
 
 import AppKit
 import SwiftUI
+import Kotodama
 import ScopeCore
 import Susuwatari
 import Calcifer
@@ -14,7 +15,29 @@ struct Dashboard: View {
     let compact: Bool
     let switchMode: () -> Void
 
-    @State private var showMascot = false
+    @Environment(\.colorScheme) private var scheme
+    @State private var lineID: String?
+
+    private var mood: CompanionMood {
+        let sample = monitor.snapshot
+        return CompanionMood.resolve(
+            thermal: sample?.thermalState,
+            testing: DriveTestModel.shared.running,
+            recording: monitor.flight.active != nil,
+            charging: sample?.power?.isCharging,
+            battery: sample?.power?.batteryPercent,
+            cpu: sample?.silicon.groups.first { $0.id == "cpu" }?.utilizationPercent,
+            inspecting: [.explorer, .devices, .ports, .cables, .sensors, .displays].contains(monitor.page),
+            diagnostic: [.diagnostics, .share].contains(monitor.page),
+            active: monitor.inspectorVisible && (compact || monitor.appActive),
+            dark: scheme == .dark
+        )
+    }
+
+    private func drawLine() {
+        let settings = Presentation.shared
+        lineID = settings.lineDeck.draw(from: settings.labels.catalog.lines)
+    }
 
     var body: some View {
         HStack(spacing: 0) {
@@ -28,25 +51,37 @@ struct Dashboard: View {
                 if let snapshot = monitor.snapshot {
                     content(snapshot)
                 } else {
-                    ProgressView("Reading hardware…").frame(maxWidth: .infinity, maxHeight: .infinity)
+                    ProgressView(tr("Reading hardware…")).frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
                 Divider()
                 footer
             }
         }
-        .background(Color(nsColor: .windowBackgroundColor))
-        .frame(minWidth: compact ? 370 : 906, minHeight: compact ? 450 : 630)
+        .background(Palette.canvas)
+        .overlay(alignment: .topLeading) {
+            if let lineID {
+                Color.black.opacity(0.09)
+                    .contentShape(Rectangle())
+                    .onTapGesture { self.lineID = nil }
+                    .padding(.top, 60)
+                MascotView(mood: mood, lineID: lineID, again: drawLine, close: { self.lineID = nil })
+                    .padding(.top, 64).padding(.leading, compact ? 20 : 12)
+            }
+        }
+        .onChange(of: monitor.page) { lineID = nil }
+        .environment(\.locale, Presentation.shared.language.locale)
+        .tint(Palette.accent)
+        .frame(minWidth: compact ? 370 : 948, minHeight: compact ? 450 : 630)
         .frame(width: compact ? 370 : nil, height: compact ? 596 : nil)
     }
 
     private var logo: some View {
-        Button { showMascot.toggle() } label: {
-            Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 38, height: 38)
+        Button(action: drawLine) {
+            CompanionPortrait(mood: mood, small: true)
         }
         .buttonStyle(.plain)
-        .help("Meet Makkuro")
-        .accessibilityLabel("Meet Makkuro")
-        .popover(isPresented: $showMascot) { MascotView() }
+        .help(tr("Meet Makkuro") + " · " + tr(mood.caption))
+        .accessibilityLabel(tr("Meet Makkuro") + " · " + tr(mood.caption))
     }
 
     private var sidebar: some View {
@@ -62,17 +97,17 @@ struct Dashboard: View {
             }.padding(.bottom, 4)
             ScrollView {
                 VStack(alignment: .leading, spacing: 2) {
-                    navigation("Monitor", [.overview, .performance, .processes, .sensors, .power])
-                    navigation("Connections", [.ports, .cables, .displays, .devices])
-                    navigation("Tools", [.history, .diagnostics, .speedTest, .explorer])
-                    navigation("Sharing", [.share, .statistics, .community])
+                    navigation(tr("Monitor"), [.overview, .performance, .processes, .sensors, .power])
+                    navigation(tr("Connections"), [.ports, .cables, .displays, .devices])
+                    navigation(tr("Tools"), [.history, .diagnostics, .speedTest, .explorer])
+                    navigation(tr("Sharing"), [.share, .statistics, .community])
                 }
             }
             Divider()
-            navigation(nil, [.customize])
+            navigation(nil, [.customize, .settings])
         }
-        .padding(14).frame(width: 184)
-        .background(.regularMaterial)
+        .padding(12).frame(width: 197)
+        .background(Palette.sidebar)
     }
 
     @ViewBuilder private func navigation(_ title: String?, _ pages: [InspectorPage]) -> some View {
@@ -85,15 +120,15 @@ struct Dashboard: View {
             Button { monitor.page = page } label: {
                 HStack(spacing: 9) {
                     Image(systemName: page.symbol).frame(width: 18)
-                        .foregroundStyle(active ? Color.teal : Color.secondary)
-                    Text(page.rawValue).fontWeight(active ? .semibold : .regular).lineLimit(1).minimumScaleFactor(0.85)
+                        .foregroundStyle(active ? Palette.accent : Color.secondary)
+                    Text(page.sidebarTitle).fontWeight(active ? .semibold : .regular).lineLimit(1).minimumScaleFactor(0.85)
                     Spacer()
                     if page == .history && monitor.flight.active != nil {
                         Circle().fill(.red).frame(width: 7, height: 7)
                     }
                 }
                 .padding(.horizontal, 9).padding(.vertical, 7)
-                .background(active ? Color.teal.opacity(0.16) : .clear, in: RoundedRectangle(cornerRadius: 8))
+                .background(active ? Palette.selected : .clear, in: RoundedRectangle(cornerRadius: 8))
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
@@ -123,6 +158,8 @@ struct Dashboard: View {
             ProcessesView(processes: s.processes, compact: compact)
         case .sensors:
             SensorsView(monitor: monitor, compact: compact)
+        case .settings:
+            PreferencesView(compact: compact)
         case .customize:
             CustomizeMetrics(monitor: monitor, compact: compact)
         default:
@@ -143,17 +180,17 @@ struct Dashboard: View {
                     case .power:
                         if let power = s.power {
                             PowerInspector(monitor: monitor, power: power, compact: compact)
-                        } else { Text("Power data unavailable") }
+                        } else { Text(tr("Power data unavailable")) }
                     case .displays:
-                        if s.displays.screens == nil { Text("Display modes unavailable") }
+                        if s.displays.screens == nil { Text(tr("Display modes unavailable")) }
                         ReadingSections(items: s.displays.sections, compact: compact)
                     case .devices:
                         if let topology = s.topology {
-                            Text("\(topology.idlePortCount) idle bus ports · \(topology.findings.count) theoretical risks")
-                            Button("Open device tree in window", action: switchMode)
+                            Text(tr("{0} idle bus ports · {1} theoretical risks", topology.idlePortCount, topology.findings.count))
+                            Button(tr("Open device tree in window"), action: switchMode)
                         }
                         usb(s)
-                    case .processes, .sensors, .customize, .history, .diagnostics, .speedTest, .community, .statistics, .share, .explorer: EmptyView()
+                    case .processes, .sensors, .customize, .history, .diagnostics, .speedTest, .community, .statistics, .share, .explorer, .settings: EmptyView()
                     }
                 }
                 .padding(compact ? 16 : 22)
@@ -168,26 +205,28 @@ struct Dashboard: View {
                 logo
                 Menu {
                     ForEach(InspectorPage.allCases) { page in
-                        Button { monitor.page = page } label: { Label(page.rawValue, systemImage: page.symbol) }
+                        Button { monitor.page = page } label: { Label(page.sidebarTitle, systemImage: page.symbol) }
                     }
-                } label: { Text(monitor.page.rawValue) }
+                } label: { Text(monitor.page.sidebarTitle).lineLimit(1) }
                 .fixedSize()
             } else {
-                Text(monitor.page.rawValue).font(.title2.bold())
+                Text(tr(monitor.page.rawValue)).font(.title2.bold())
             }
-            Spacer()
+            Spacer(minLength: 3)
             if let snapshot = monitor.snapshot {
                 HStack(spacing: 6) {
                     if monitor.flight.active != nil {
                         Label("REC", systemImage: "record.circle").foregroundStyle(.red)
-                    } else { Circle().fill(Color.teal).frame(width: 6, height: 6) }
-                    Text(snapshot.capturedAt.formatted(date: .omitted, time: .standard))
+                    } else { Circle().fill(Palette.accent).frame(width: 6, height: 6) }
+                    if !compact || monitor.flight.active == nil {
+                        Text(localDate(snapshot.capturedAt, date: .omitted, time: compact ? .shortened : .standard))
+                    }
                 }.monospacedDigit().foregroundStyle(.secondary).font(.caption)
             }
             Button { monitor.refresh() } label: {
-                Label("Refresh", systemImage: "arrow.clockwise").labelStyle(.iconOnly)
+                Label(tr("Refresh"), systemImage: "arrow.clockwise").labelStyle(.iconOnly)
             }
-            .help("Refresh snapshot (⌘R)")
+            .help(tr("Refresh snapshot (⌘R)"))
             .disabled(monitor.refreshing)
         }
         .padding(.horizontal, compact ? 14 : 22)
@@ -198,28 +237,28 @@ struct Dashboard: View {
         let power = snapshot.power
         let columns = Array(repeating: GridItem(.flexible(), alignment: .leading), count: compact ? 2 : 4)
         return LazyVGrid(columns: columns, alignment: .leading, spacing: 15) {
-            metric("Logical CPUs", "\(snapshot.logicalCPUCount)", "cpu")
-            metric("Memory", snapshot.memoryLabel, "memorychip")
-            metric("Thermal state", snapshot.thermalState, "thermometer.medium")
-            metric("USB devices", snapshot.usbDevices.map { String($0.count) }, "cable.connector")
-            metric("Power source", power?.source?.rawValue, "powerplug")
-            metric("Battery", power?.batteryPercent.map { "\($0)%" }, "battery.75percent")
-            metric("Charging", power?.isCharging.map { $0 ? "Yes" : "No" }, "bolt")
-            metric("Adapter rating", power?.adapterWatts.map { "\($0) W" }, "bolt.circle")
-                .help("Adapter wattage reported by macOS, distinct from current power draw.")
+            metric(tr("Logical CPUs"), "\(snapshot.logicalCPUCount)", "cpu")
+            metric(tr("Memory"), snapshot.memoryLabel, "memorychip")
+            metric(tr("Thermal state"), snapshot.thermalState, "thermometer.medium")
+            metric(tr("USB devices"), snapshot.usbDevices.map { String($0.count) }, "cable.connector")
+            metric(tr("Power source"), power?.source?.rawValue, "powerplug")
+            metric(tr("Battery"), power?.batteryPercent.map { "\($0)%" }, "battery.75percent")
+            metric(tr("Charging"), power?.isCharging.map { $0 ? tr("Yes") : tr("No") }, "bolt")
+            metric(tr("Adapter rating"), power?.adapterWatts.map { "\($0) W" }, "bolt.circle")
+                .help(tr("Adapter wattage reported by macOS, distinct from current power draw."))
         }
         .padding(compact ? 13 : 18)
-        .background(.quaternary.opacity(0.55), in: RoundedRectangle(cornerRadius: 14))
+        .background(Palette.surface, in: RoundedRectangle(cornerRadius: 14))
     }
 
     private func metric(_ name: String, _ value: String?, _ icon: String) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 5) {
-                Image(systemName: icon).foregroundStyle(.teal)
+                Image(systemName: icon).foregroundStyle(Palette.accent)
                 Text(name).foregroundStyle(.secondary)
             }
             .font(.caption)
-            Text(value ?? "Unavailable")
+            Text(value.map { translated($0) } ?? tr("Unavailable"))
                 .font(compact ? .body.weight(.medium) : .title3.weight(.semibold))
                 .monospacedDigit()
                 .foregroundStyle(value == nil ? .secondary : .primary)
@@ -237,15 +276,15 @@ struct Dashboard: View {
 
     private func ports(_ snapshot: Snapshot) -> some View {
         VStack(alignment: .leading, spacing: 10) {
-            heading("Built-in ports", source: "IOAccessoryManager")
+            heading(tr("Built-in ports"), source: "IOAccessoryManager")
             if let ports = snapshot.ports {
                 if !compact {
                     HStack {
-                        Text("Port").frame(width: 115, alignment: .leading)
-                        Text("Status").frame(width: 125, alignment: .leading)
-                        Text("Active transports")
+                        Text(tr("Port")).frame(width: 115, alignment: .leading)
+                        Text(tr("Status")).frame(width: 125, alignment: .leading)
+                        Text(tr("Active transports"))
                         Spacer()
-                        counters("Connections", "Overcurrent")
+                        counters(tr("Connections"), tr("Overcurrent"))
                     }
                     .font(.caption).foregroundStyle(.secondary)
                 }
@@ -260,13 +299,13 @@ struct Dashboard: View {
                         .fontWeight(.medium)
                             .frame(width: compact ? 88 : 115, alignment: .leading)
                         HStack(spacing: 5) {
-                            Circle().fill(port.connected == true ? Color.teal : Color.secondary.opacity(0.5))
+                            Circle().fill(port.connected == true ? Palette.accent : Color.secondary.opacity(0.5))
                                 .frame(width: 7, height: 7)
-                            Text(port.statusLabel)
+                            Text(translated(port.statusLabel))
                         }
                         .frame(width: compact ? nil : 125, alignment: .leading)
                         if compact { Spacer() }
-                        Text(port.transportLabel).foregroundStyle(.secondary)
+                        Text(translated(port.transportLabel)).foregroundStyle(.secondary)
                         if !compact {
                             Spacer()
                             counters(port.connectionCount.map(String.init) ?? "—",
@@ -277,7 +316,7 @@ struct Dashboard: View {
                     .accessibilityElement(children: .combine)
                 }
             } else {
-                Text("Built-in port data unavailable on this Mac.").foregroundStyle(.secondary)
+                Text(tr("Built-in port data unavailable on this Mac.")).foregroundStyle(.secondary)
             }
         }
     }
@@ -292,16 +331,16 @@ struct Dashboard: View {
 
     private func usb(_ snapshot: Snapshot) -> some View {
         VStack(alignment: .leading, spacing: 10) {
-            heading("USB devices", source: "IOUSBHostDevice")
+            heading(tr("USB devices"), source: "IOUSBHostDevice")
             if let devices = snapshot.usbDevices {
                 if devices.isEmpty {
-                    Text("No USB devices reported.").foregroundStyle(.secondary)
+                    Text(tr("No USB devices reported.")).foregroundStyle(.secondary)
                 } else {
                     Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 8) {
                         GridRow {
-                            Text("Vendor ID").frame(maxWidth: .infinity, alignment: .leading)
-                            Text("Product ID").frame(maxWidth: .infinity, alignment: .leading)
-                            Text("Class").frame(maxWidth: .infinity, alignment: .leading)
+                            Text(tr("Vendor ID")).frame(maxWidth: .infinity, alignment: .leading)
+                            Text(tr("Product ID")).frame(maxWidth: .infinity, alignment: .leading)
+                            Text(tr("Class")).frame(maxWidth: .infinity, alignment: .leading)
                         }
                         .font(.caption).foregroundStyle(.secondary)
                         ForEach(devices.indices, id: \.self) { index in
@@ -317,7 +356,7 @@ struct Dashboard: View {
                     .textSelection(.enabled)
                 }
             } else {
-                Text("USB device list unavailable.").foregroundStyle(.secondary)
+                Text(tr("USB device list unavailable.")).foregroundStyle(.secondary)
             }
         }
     }
@@ -325,20 +364,22 @@ struct Dashboard: View {
     private var footer: some View {
         HStack {
             Button(action: switchMode) {
-                Label(compact ? "Use Window" : "Use Menu Bar", systemImage: compact ? "macwindow" : "menubar.rectangle")
+                Label(compact ? tr("Window") : tr("Use Menu Bar"), systemImage: compact ? "macwindow" : "menubar.rectangle")
             }
+            .help(compact ? tr("Use Window") : tr("Use Menu Bar"))
             Spacer()
             if !compact, let snapshot = monitor.snapshot {
                 ReportMenu(report: .snapshot(snapshot))
             }
-            Button(monitor.copyLabel, action: monitor.copyJSON)
-                .help("Copy hardware readings without process names or PIDs")
+            Button(translated(monitor.copyLabel), action: monitor.copyJSON)
+                .help(tr("Copy hardware readings without process names or PIDs"))
                 .disabled(monitor.snapshot == nil || monitor.refreshing)
             if compact {
-                Button("Quit") { NSApp.terminate(nil) }.keyboardShortcut("q")
+                Button(tr("Quit")) { NSApp.terminate(nil) }.keyboardShortcut("q")
             }
         }
-        .padding(.horizontal, compact ? 16 : 24)
+        .controlSize(compact ? .small : .regular)
+        .padding(.horizontal, compact ? 12 : 24)
         .padding(.vertical, 12)
     }
 }

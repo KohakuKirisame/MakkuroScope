@@ -183,8 +183,8 @@ final class FlightCenter {
     private func notify(_ finding: Diagnosis) {
         guard Bundle.main.bundleURL.pathExtension == "app" else { return }
         let content = UNMutableNotificationContent()
-        content.title = finding.title
-        content.body = finding.advice
+        content.title = translated(finding.title)
+        content.body = translated(finding.advice)
         content.sound = .default
         let request = UNNotificationRequest(identifier: finding.id.uuidString, content: content, trigger: nil)
         Task {

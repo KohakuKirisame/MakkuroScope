@@ -6,12 +6,14 @@ import PackageDescription
 let features: [Target.Dependency] = ["Susuwatari", "Calcifer", "Dango", "GriefSeed", "Homura", "Sibyl", "Rebellion", "Hikaridama"]
 let package = Package(
     name: "MakkuroScope",
+    defaultLocalization: "en",
     platforms: [.macOS(.v14)],
     products: [
         .executable(name: "MakkuroScope", targets: ["MakkuroScope"]),
         .executable(name: "makkuro", targets: ["ScopeCLI"]),
     ],
     targets: [
+        .target(name: "Kotodama", resources: [.process("Resources")]),
         .target(name: "Susuwatari"),
         .target(name: "Calcifer", dependencies: ["Susuwatari"]),
         .target(name: "Dango", dependencies: ["Susuwatari"]),
@@ -21,8 +23,8 @@ let package = Package(
         .target(name: "Sibyl", dependencies: ["ScopeCore", "Susuwatari", "Calcifer", "Dango"]),
         .target(name: "Rebellion", dependencies: ["Sibyl", "ScopeCore"]),
         .target(name: "Hikaridama", dependencies: ["ScopeCore", "Susuwatari", "Calcifer", "Dango", "Homura", "GriefSeed"]),
-        .executableTarget(name: "MakkuroScope", dependencies: features + ["ScopeCore"]),
-        .executableTarget(name: "ScopeCLI", dependencies: features + ["ScopeCore"]),
-        .testTarget(name: "ScopeCoreTests", dependencies: features + ["ScopeCore"]),
+        .executableTarget(name: "MakkuroScope", dependencies: features + ["ScopeCore", "Kotodama"]),
+        .executableTarget(name: "ScopeCLI", dependencies: features + ["ScopeCore", "Kotodama"]),
+        .testTarget(name: "ScopeCoreTests", dependencies: features + ["ScopeCore", "Kotodama"]),
     ]
 )

@@ -2,6 +2,7 @@
 
 import Darwin
 import Foundation
+import Kotodama
 import ScopeCore
 
 func writeOutput(_ text: String) throws {
@@ -19,7 +20,7 @@ func run(_ options: CLIOptions) async throws {
     let sampler = SnapshotSampler()
     let initial = await sampler.capture(inventory: true, includeProcesses: options.processes)
     if let format = options.topology {
-        guard let tree = initial.topology else { throw CLIError("USB topology unavailable.") }
+        guard let tree = initial.topology else { throw CLIError(cliText("USB topology unavailable.")) }
         switch format {
         case "json": try writeOutput(String(decoding: try tree.jsonData(), as: UTF8.self) + "\n")
         case "svg": try writeOutput(CLITerminal.cleanMultiline(tree.svgDocument) + "\n")
@@ -28,7 +29,7 @@ func run(_ options: CLIOptions) async throws {
         return
     }
     if options.listMetrics {
-        try writeOutput("ID\tUNIT\tDESCRIPTION\n" + initial.metrics.map { "\(CLITerminal.clean($0.id))\t\($0.unit.rawValue)\t\(CLITerminal.clean($0.name))" }.joined(separator: "\n") + "\n")
+        try writeOutput("ID\t" + cliText("Unit") + "\t" + cliText("Description") + "\n" + initial.metrics.map { "\(CLITerminal.clean($0.id))\t\($0.unit.rawValue)\t\(CLITerminal.clean(cliRender($0.name)))" }.joined(separator: "\n") + "\n")
         return
     }
     try await Task.sleep(for: .seconds(0.75))
@@ -70,14 +71,20 @@ func run(_ options: CLIOptions) async throws {
 signal(SIGPIPE, SIG_IGN)
 setlocale(LC_CTYPE, "")
 let arguments = Array(CommandLine.arguments.dropFirst())
-if arguments.contains("--help") || arguments.contains("-h") {
-    try? writeOutput(CLIOptions.help + "\n")
-} else {
+await CLIText.context.withValue(PresentationText(catalog: Catalog(language: CLIText.preferredLanguage(in: arguments)))) {
     do {
         let command: CLICommand
-        do { command = try CLICommand.parse(arguments) }
-        catch {
-            FileHandle.standardError.write(Data("makkuro: \(CLITerminal.clean(String(describing: error)))\nUse --help for usage.\n".utf8))
+        do {
+            let commandArguments = try CLIText.removingLanguage(from: arguments)
+            if commandArguments.contains("--help") || commandArguments.contains("-h") {
+                try writeOutput(CLIOptions.help + "\n")
+                return
+            }
+            command = try CLICommand.parse(commandArguments)
+        } catch {
+            let message = (error as? LocalizedError)?.errorDescription ?? String(describing: error)
+            FileHandle.standardError.write(Data(("makkuro: " + CLITerminal.clean(error is CLIError ? message : cliRender(message)) + "\n"
+                + cliText("Use --help for usage.") + "\n").utf8))
             exit(64)
         }
         switch command {
@@ -88,11 +95,11 @@ if arguments.contains("--help") || arguments.contains("-h") {
     } catch is CancellationError {
         exit(EXIT_SUCCESS)
     } catch let error as CLIInterfaceError {
-        FileHandle.standardError.write(Data("makkuro: \(CLITerminal.clean(error.message))\n".utf8))
+        FileHandle.standardError.write(Data(("makkuro: " + CLITerminal.clean(cliRender(error.message)) + "\n").utf8))
         exit(error.exitCode)
     } catch {
         let description = (error as? LocalizedError)?.errorDescription ?? String(describing: error)
-        FileHandle.standardError.write(Data("makkuro: \(CLITerminal.clean(description))\n".utf8))
+        FileHandle.standardError.write(Data(("makkuro: " + CLITerminal.clean(error is CLIError ? description : cliRender(description)) + "\n").utf8))
         exit(EXIT_FAILURE)
     }
 }

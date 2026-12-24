@@ -6,6 +6,18 @@
     <string>app.makkuroscope.MakkuroScope</string>
     <key>CommunityEndpoint</key>
     <string>https://makkuroscope-hikaridama.kohaku-8e0.workers.dev</string>
+    <key>CFBundleDevelopmentRegion</key>
+    <string>en</string>
+    <key>CFBundleLocalizations</key>
+    <array>
+        <string>en</string>
+        <string>zh-Hans</string>
+        <string>zh-Hant</string>
+        <string>fr</string>
+        <string>de</string>
+        <string>ja</string>
+        <string>es</string>
+    </array>
     <key>CFBundleName</key>
     <string>MakkuroScope</string>
     <key>CFBundleExecutable</key>
