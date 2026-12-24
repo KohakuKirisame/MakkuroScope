@@ -61,15 +61,21 @@ enum ReportContent: Sendable {
 }
 
 struct ReportMenu: View {
-    let report: ReportContent
+    private enum Source {
+        case current(Monitor)
+        case fixed(ReportContent)
+    }
+    private let source: Source
+    init(monitor: Monitor) { source = .current(monitor) }
+    init(report: ReportContent) { source = .fixed(report) }
     @State private var failure: String?
     @State private var writing = false
 
     private var exportTitle: String {
-        switch report {
-        case .snapshot: tr("Export Snapshot")
-        case .session: tr("Export Session")
-        case .diagnoses, .recordedFindings: tr("Export Findings")
+        switch source {
+        case .current, .fixed(.snapshot): tr("Export Snapshot")
+        case .fixed(.session): tr("Export Session")
+        case .fixed(.diagnoses), .fixed(.recordedFindings): tr("Export Findings")
         }
     }
 
@@ -89,6 +95,14 @@ struct ReportMenu: View {
     }
 
     private func choose(_ format: ReportFormat) {
+        // Freeze the latest completed sample when a format is chosen.
+        let report: ReportContent
+        switch source {
+        case .current(let monitor):
+            guard let snapshot = monitor.snapshot else { return }
+            report = .snapshot(snapshot)
+        case .fixed(let content): report = content
+        }
         let panel = NSSavePanel()
         panel.canCreateDirectories = true
         panel.nameFieldStringValue = "MakkuroScope-" + report.title + "." + format.suffix

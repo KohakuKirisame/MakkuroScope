@@ -4,6 +4,7 @@ import AppKit
 import Observation
 import UserNotifications
 import ScopeCore
+import Susuwatari
 import Homura
 import GriefSeed
 
@@ -124,10 +125,11 @@ final class FlightCenter {
         } catch { self.error = error.localizedDescription }
     }
 
-    func observe(_ snapshot: Snapshot, pins: Set<String>) {
+    func observe(_ snapshot: Snapshot, pins: Set<String>, expectedInterval: TimeInterval = SamplingInterval.standard) {
         guard !terminating else { return }
-        let batch = engine.observe(snapshot, rules: rules)
-        let current = HistoryFrame(snapshot: snapshot, pinned: pins.union(batch.events.compactMap(\.metricID)))
+        let batch = engine.observe(snapshot, rules: rules, expectedInterval: expectedInterval)
+        let current = HistoryFrame(snapshot: snapshot, pinned: pins.union(batch.events.compactMap(\.metricID)),
+                                   expectedInterval: expectedInterval)
         latestFrame = current
         receive(batch, frame: active.map { snapshot.capturedAt >= $0.startedAt } == true ? current : nil)
     }

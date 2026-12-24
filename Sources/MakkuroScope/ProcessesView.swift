@@ -5,16 +5,13 @@ import ScopeCore
 import Susuwatari
 
 struct ProcessesView: View {
-    let processes: [ProcessReading]?
+    let monitor: Monitor
     let compact: Bool
     @State private var filter = ""
     @State private var order: ProcessOrder = .cpu
     @State private var ascending = false
-    @State private var measuredOnly = false
-    @State private var copyLabel = "Copy list"
 
     var body: some View {
-        let rows = order.ordered(processes ?? [], filter: filter, ascending: ascending, measuredOnly: measuredOnly)
         VStack(alignment: .leading, spacing: 10) {
             HStack {
                 TextField(tr("Find a name or PID"), text: $filter).textFieldStyle(.roundedBorder)
@@ -27,52 +24,68 @@ struct ProcessesView: View {
                     Image(systemName: ascending ? "arrow.up" : "arrow.down")
                 }.help(tr("Reverse sort direction"))
             }
-            HStack {
-                Text(tr("{0} processes", rows.count)).foregroundStyle(.secondary)
-                Spacer()
-                Toggle(tr("With readings only"), isOn: $measuredOnly).disabled(order == .name || order == .pid)
-                Button(translated(copyLabel)) { copy(rows) }.disabled(rows.isEmpty)
-                    .help(tr("Copy filtered process names, PIDs and readings as JSON"))
-            }.font(.callout)
-            if processes == nil {
-                ContentUnavailableView(tr("Waiting for process data"), systemImage: "list.bullet.rectangle",
-                    description: Text(tr("macOS controls access to process counters.")))
-            } else if rows.isEmpty {
-                ContentUnavailableView(tr("No matching processes"), systemImage: "magnifyingglass")
-            } else {
-                if !compact {
-                    HStack(spacing: 8) {
-                        heading(.name)
-                        ForEach(columns, id: \.self) { key in
-                            heading(key).frame(width: width(key), alignment: .trailing)
-                        }
-                    }.font(.caption).padding(.horizontal, 10)
-                    Divider()
-                }
-                ScrollView {
-                    LazyVStack(alignment: .leading, spacing: 0) {
-                        ForEach(rows) { p in
-                            if compact {
-                                compactRow(p)
-                            } else {
-                                HStack(spacing: 8) {
-                                    Text(p.name).lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
-                                    ForEach(columns, id: \.self) { key in
-                                        Text(display(p, key)).frame(width: width(key), alignment: .trailing)
-                                    }
-                                }.font(.callout).padding(.vertical, 7).padding(.horizontal, 10)
-                            }
-                            Divider()
-                        }
-                    }.monospacedDigit().textSelection(.enabled)
-                }
-                .id(order.rawValue + filter + String(ascending) + String(measuredOnly))
-            }
+            ProcessResults(monitor: monitor, compact: compact, filter: filter, order: $order, ascending: $ascending)
             Text(tr("100% CPU equals one logical core. GPU time sums concurrent queues. CPU power is an interval mean and energy is cumulative. Missing or restricted readings show —."))
                 .font(.caption).foregroundStyle(.secondary)
         }
         .padding(compact ? 14 : 20)
         .onChange(of: order) { _, value in ascending = value == .name || value == .pid }
+    }
+}
+
+private struct ProcessResults: View {
+    let monitor: Monitor
+    let compact: Bool
+    let filter: String
+    @Binding var order: ProcessOrder
+    @Binding var ascending: Bool
+    @State private var measuredOnly = false
+    @State private var copyLabel = "Copy list"
+
+    var body: some View {
+        let processes = monitor.snapshot?.processes
+        let rows = order.ordered(processes ?? [], filter: filter, ascending: ascending, measuredOnly: measuredOnly)
+        HStack {
+            Text(tr("{0} processes", rows.count)).foregroundStyle(.secondary)
+            Spacer()
+            Toggle(tr("With readings only"), isOn: $measuredOnly).disabled(order == .name || order == .pid)
+            Button(translated(copyLabel)) { copy(rows) }.disabled(rows.isEmpty)
+                .help(tr("Copy filtered process names, PIDs and readings as JSON"))
+        }.font(.callout)
+        if processes == nil {
+            ContentUnavailableView(tr("Waiting for process data"), systemImage: "list.bullet.rectangle",
+                description: Text(tr("macOS controls access to process counters.")))
+        } else if rows.isEmpty {
+            ContentUnavailableView(tr("No matching processes"), systemImage: "magnifyingglass")
+        } else {
+            if !compact {
+                HStack(spacing: 8) {
+                    heading(.name)
+                    ForEach(columns, id: \.self) { key in
+                        heading(key).frame(width: width(key), alignment: .trailing)
+                    }
+                }.font(.caption).padding(.horizontal, 10)
+                Divider()
+            }
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: 0) {
+                    ForEach(rows) { p in
+                        if compact {
+                            compactRow(p)
+                        } else {
+                            HStack(spacing: 8) {
+                                Text(p.name).lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
+                                ForEach(columns, id: \.self) { key in
+                                    Text(display(p, key)).frame(width: width(key), alignment: .trailing)
+                                }
+                            }.font(.callout).padding(.vertical, 7).padding(.horizontal, 10)
+                        }
+                        Divider()
+                    }
+                }.monospacedDigit().textSelection(.enabled)
+            }
+            .id(order.rawValue + filter + String(ascending) + String(measuredOnly))
+        }
     }
 
     private func copy(_ rows: [ProcessReading]) {

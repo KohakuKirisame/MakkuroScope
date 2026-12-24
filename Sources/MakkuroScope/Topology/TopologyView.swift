@@ -5,6 +5,19 @@ import Dango
 import UniformTypeIdentifiers
 
 struct TopologyView: View {
+    let monitor: Monitor
+
+    var body: some View {
+        if let topology = monitor.topologyInventory {
+            TopologyBrowser(monitor: monitor, topology: topology)
+        } else {
+            ContentUnavailableView(tr("USB topology unavailable"), systemImage: "point.3.connected.trianglepath.dotted")
+        }
+    }
+}
+
+private struct TopologyBrowser: View {
+    let monitor: Monitor
     let topology: USBTopology
     @State private var search = ""
     @State private var portFilter = ""
@@ -93,7 +106,9 @@ struct TopologyView: View {
             HStack {
                 TextField(tr("Search name, alias, VID or PID"), text: $search)
                     .textFieldStyle(.roundedBorder)
-                Button { copy(topology.textReport) } label: { Label(tr("Copy tree"), systemImage: "doc.on.doc") }
+                Button {
+                    if let current = monitor.snapshot?.topology { copy(current.textReport) }
+                } label: { Label(tr("Copy tree"), systemImage: "doc.on.doc") }
                 Menu(tr("Export")) {
                     Button(tr("Complete topology graph (SVG)…")) { export(graph: true) }
                     Button(tr("Complete topology data (JSON)…")) { export(graph: false) }
@@ -192,15 +207,19 @@ struct TopologyView: View {
                 }
                 Divider()
                 Text(tr("Observed USB storage I/O")).font(.subheadline.bold())
-                ForEach(node.allNodes) { child in
-                    if let samples = topology.storageTraffic[child.id] {
-                        Text(title(child)).font(.caption.bold())
-                        ForEach(samples.indices, id: \.self) { i in
-                            Text(translated(samples[i].label)).font(.caption).monospacedDigit()
+                LiveSnapshot(monitor: monitor) { snapshot in
+                    if let current = snapshot.topology {
+                        ForEach(node.allNodes) { child in
+                            if let samples = current.storageTraffic[child.id] {
+                                Text(title(child)).font(.caption.bold())
+                                ForEach(samples.indices, id: \.self) { i in
+                                    Text(translated(samples[i].label)).font(.caption).monospacedDigit()
+                                }
+                            }
                         }
+                        Text(translated(current.observationSummary)).font(.caption).foregroundStyle(.secondary)
                     }
                 }
-                Text(translated(topology.observationSummary)).font(.caption).foregroundStyle(.secondary)
             }
         } else {
             VStack(alignment: .leading, spacing: 14) {
@@ -209,7 +228,12 @@ struct TopologyView: View {
                 Text(tr("Empty USB bus ports may include companion protocol ports and internal connections; they do not establish an unused physical connector.")).font(.caption).foregroundStyle(.secondary)
                 Divider()
                 Text(tr("Resource analysis")).font(.subheadline.bold())
-                Text(tr("{0} theoretical risks. {1}", topology.findings.count, translated(topology.observationSummary))).font(.caption)
+                let riskCount = topology.findings.count
+                LiveSnapshot(monitor: monitor) { snapshot in
+                    if let current = snapshot.topology {
+                        Text(tr("{0} theoretical risks. {1}", riskCount, translated(current.observationSummary))).font(.caption)
+                    }
+                }
                 ForEach(topology.findings) { finding in
                     Button { selectedID = finding.nodeID } label: { Text(translated(finding.message)).font(.caption).multilineTextAlignment(.leading) }
                         .buttonStyle(.plain).foregroundStyle(.orange)
@@ -225,12 +249,14 @@ struct TopologyView: View {
     }
     private func copy(_ text: String) { NSPasteboard.general.clearContents(); NSPasteboard.general.setString(text, forType: .string) }
     private func export(graph: Bool) {
+        // The inventory drives the tree. Capture traffic and timestamp when export is requested.
+        guard let current = monitor.snapshot?.topology else { return }
         let panel = NSSavePanel(); panel.nameFieldStringValue = graph ? "MakkuroScope-topology.svg" : "MakkuroScope-topology.json"
         panel.allowedContentTypes = graph ? [.svg] : [.json]
         panel.message = tr("Exports the complete topology. Serial numbers, UUIDs and local aliases are excluded.")
         guard panel.runModal() == .OK, let url = panel.url else { return }
         do {
-            let data = graph ? Data(topology.svgDocument.utf8) : try topology.jsonData()
+            let data = graph ? Data(current.svgDocument.utf8) : try current.jsonData()
             try data.write(to: url, options: .atomic)
         } catch { notice = tr("Export failed: {0}", translated(error.localizedDescription)) }
     }

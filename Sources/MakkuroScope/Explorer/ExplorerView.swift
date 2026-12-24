@@ -6,7 +6,7 @@ import Hikaridama
 import Rebellion
 
 struct ExplorerView: View {
-    let snapshot: Snapshot
+    let monitor: Monitor
     let compact: Bool
     let sharing: InterfaceSharingModel
     @State private var showEditor = false
@@ -23,6 +23,12 @@ struct ExplorerView: View {
     @State private var matrixSearch = ""
     @State private var statusFilter = "All states"
     @State private var changeFilter = "All changes"
+
+    // Resolve at the time of the request. Live samples must not replace the
+    // inspector or its working document while a picker or field is in use.
+    private func captureLatest() {
+        if let snapshot = monitor.snapshot { model.refresh(snapshot) }
+    }
 
     var body: some View {
         Group {
@@ -48,7 +54,7 @@ struct ExplorerView: View {
         .task {
             if model.current == nil {
                 await model.readMeanings()
-                if model.current == nil { model.refresh(snapshot) }
+                if model.current == nil { captureLatest() }
             }
             if !compact { await model.readLibrary() }
         }
@@ -66,7 +72,7 @@ struct ExplorerView: View {
                     HStack {
                         Text(tr("Hardware explorer")).font(.headline)
                         Spacer()
-                        Button { model.refresh(snapshot) } label: {
+                        Button { captureLatest() } label: {
                             Label(model.busy ? tr("Reading…") : tr("Capture this Mac"), systemImage: "arrow.clockwise")
                         }.disabled(model.busy || model.experimentRunning)
                     }
@@ -119,7 +125,7 @@ struct ExplorerView: View {
                         .font(.caption).foregroundStyle(.secondary).textSelection(.enabled)
                 }
                 Spacer()
-                Button { model.refresh(snapshot) } label: {
+                Button { captureLatest() } label: {
                     Label(model.busy ? tr("Reading…") : tr("Capture this Mac"), systemImage: "arrow.clockwise")
                 }.disabled(model.busy || model.experimentRunning)
             }
@@ -155,7 +161,7 @@ struct ExplorerView: View {
                             guard InterfacePrivacy.safeKey(key), !key.isEmpty else { model.message = tr("Enter a nonidentifying property name."); return }
                             let probe = InterfaceProbe(service: probeService, key: key)
                             if !model.probes.contains(probe) { model.probes.append(probe) }
-                            model.refresh(snapshot); probeKey = ""
+                            captureLatest(); probeKey = ""
                         }.disabled(model.busy || model.experimentRunning || model.probes.count >= 64)
                     }
                     ForEach(model.probes, id: \.self) { probe in

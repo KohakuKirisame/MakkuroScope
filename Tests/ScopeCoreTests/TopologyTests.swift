@@ -54,4 +54,8 @@ struct TopologyTests {
     #expect(io.readMBps == 1 && io.writeMBps == 0)
     #expect(io.readLatencyMS == 2.5 && io.writeLatencyMS == nil)
     #expect(a.change(from: b) == nil)
+    let slow = DiskCounters(time: 11.5, read: 10_500_010, written: 0, readOps: 0, writeOps: 0, readLatency: 0, writeLatency: 0)
+    #expect(slow.change(from: a) == nil)
+    #expect(slow.change(from: a, expectedInterval: 10)?.readMBps == 1)
+    #expect(slow.change(from: b, expectedInterval: 0.5) == nil)
 }

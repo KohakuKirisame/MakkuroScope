@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 import Foundation
+import Susuwatari
 
 public struct TrendPoint: Sendable, Identifiable {
     public let date: Date
@@ -24,12 +25,12 @@ public struct Trend: Sendable {
     public var mean: Double? { seconds > 0 ? area / seconds : nil }
     public var wattHours: Double? { seconds > 0 ? area / 3600 : nil }
 
-    public mutating func append(_ value: Double?, at date: Date) {
+    public mutating func append(_ value: Double?, at date: Date, expectedInterval: TimeInterval = SamplingInterval.standard) {
         guard let value, value.isFinite else { connected = false; return }
         if let last = points.last {
             let dt = date.timeIntervalSince(last.date)
             guard dt > 0 else { return }
-            if connected, dt <= 6 {
+            if connected, dt <= SamplingInterval.maximumGap(for: expectedInterval) {
                 area += dt * (last.value + value) / 2
                 seconds += dt
             } else {

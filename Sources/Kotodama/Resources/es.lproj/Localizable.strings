@@ -1738,3 +1738,10 @@
 "USB revision (BCD)" = "Versión USB (BCD)";
 "USB configuration count" = "Número de configuraciones USB";
 "USB speed code" = "Código de velocidad USB";
+"General" = "General";
+"Sampling interval" = "Intervalo de muestreo";
+"seconds" = "segundos";
+"Presets" = "Preajustes";
+"Enter a value from {0} to 60 seconds." = "Introduce un valor entre {0} y 60 segundos.";
+"From {0} to 60 seconds, in {1} second steps. Manual refresh and hardware changes update immediately." = "De {0} a 60 segundos en pasos de {1} segundos. La actualización manual y los cambios de hardware activan una medición inmediata.";
+"Short intervals use more power. Long intervals can miss brief changes." = "Los intervalos cortos consumen más energía. Los largos pueden omitir cambios breves.";

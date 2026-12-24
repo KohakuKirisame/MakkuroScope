@@ -54,11 +54,6 @@ struct HistoryView: View {
             if let newID { selectedID = newID }
             else if let id = selectedID { Task { await browser.load(id, center: center, samePage: true) } }
         }
-        .onChange(of: center.written) { _, count in
-            if count == 1, selectedID == center.active?.id, let id = selectedID {
-                Task { await browser.load(id, center: center, samePage: true) }
-            }
-        }
         .task(id: browser.playing) {
             if browser.playing { await browser.play(center: center) }
         }
@@ -80,8 +75,11 @@ struct HistoryView: View {
                 }
             }
             if let active = center.active {
-                Label(tr("{0} · {1} samples", active.name, center.written), systemImage: "circle.fill")
-                    .foregroundStyle(.red).lineLimit(2)
+                RecordingCount(center: center, name: active.name) {
+                    if selectedID == active.id {
+                        Task { await browser.load(active.id, center: center, samePage: true) }
+                    }
+                }
                 Text(tr("Recording until you stop or quit. Refresh the session to include new samples."))
                     .foregroundStyle(.secondary).font(.caption)
             } else {
@@ -309,9 +307,7 @@ private struct ReplayChart: View {
                     }
                     Text(localDate(frame.time, date: compact ? .omitted : .abbreviated, time: .standard))
                         .font(.caption).monospacedDigit()
-                    Picker(tr("Speed"), selection: $browser.speed) {
-                        ForEach([1, 4, 16], id: \.self) { Text("\($0)×").tag(Double($0)) }
-                    }.labelsHidden().fixedSize()
+                    PlaybackSpeed(browser: browser)
                 }
                 Text(tr("{0} / {1} samples · ", browser.position + 1, frames.count) + (frame.powerSource.map { translated($0) } ?? tr("Power unknown")) +
                      " · " + (frame.thermalState.map { translated($0) } ?? tr("Thermal state unknown")))
@@ -321,7 +317,31 @@ private struct ReplayChart: View {
     }
 }
 
-/// SwiftUI's macOS date picker cannot edit seconds. Flight Recorder samples every two seconds.
+private struct RecordingCount: View {
+    let center: FlightCenter
+    let name: String
+    let firstFrame: () -> Void
+
+    var body: some View {
+        Label(tr("{0} · {1} samples", name, center.written), systemImage: "circle.fill")
+            .foregroundStyle(.red).lineLimit(2)
+            .onChange(of: center.written) { _, count in
+                if count == 1 { firstFrame() }
+            }
+    }
+}
+
+private struct PlaybackSpeed: View {
+    @Bindable var browser: SessionBrowser
+
+    var body: some View {
+        Picker(tr("Speed"), selection: $browser.speed) {
+            ForEach([1, 4, 16], id: \.self) { Text("\($0)×").tag(Double($0)) }
+        }.labelsHidden().fixedSize()
+    }
+}
+
+/// SwiftUI's macOS date picker cannot edit seconds.
 struct RecordingDatePicker: NSViewRepresentable {
     @Binding var value: Date
 

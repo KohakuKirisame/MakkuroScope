@@ -224,6 +224,47 @@ private func diagnosticDevice(_ id: String = "controller/port/device", port: Str
     #expect(gap.diagnoses.isEmpty)
 }
 
+@Test func diagnosticLongIntervalsRetainBaselinesWithoutExtendingAlertWindows() {
+    var engine = DiagnosticEngine()
+    let rules = AlertRules()
+    func sample(_ seconds: Double, _ rate: Double, _ temperature: Double) -> DiagnosticObservation {
+        .init(time: diagnosticTime(seconds), ports: [diagnosticPort(true, rate: rate)],
+              temperatures: [.init(metricID: "smc.Tp01", name: "CPU", celsius: temperature)])
+    }
+    _ = engine.observe(sample(0, 10, 40), rules: rules, expectedInterval: 60)
+    let slow = engine.observe(sample(60.5, 5, 55), rules: rules, expectedInterval: 60)
+    #expect(slow.events.map(\.kind) == ["protocol.downgraded"])
+    let missed = engine.observe(sample(180, 1, 60), rules: rules, expectedInterval: 60)
+    #expect(missed.events.map(\.kind) == ["observation.gap"])
+    _ = engine.lifecycle(sleeping: true, at: diagnosticTime(181), rules: rules)
+    _ = engine.lifecycle(sleeping: false, at: diagnosticTime(183), rules: rules)
+    let awake = engine.observe(sample(184, 0.1, 75), rules: rules, expectedInterval: 60)
+    #expect(awake.events.isEmpty)
+}
+
+@Test func diagnosticConfiguredGapStillAppliesAtDefaultCadence() {
+    var engine = DiagnosticEngine(), rules = AlertRules()
+    rules.maximumSampleGapSeconds = 3
+    _ = engine.observe(.init(time: diagnosticTime(0), ports: [diagnosticPort(true)]), rules: rules)
+    let exact = engine.observe(.init(time: diagnosticTime(3), ports: [diagnosticPort(false)]), rules: rules)
+    #expect(exact.events.map(\.kind) == ["port.disconnected"])
+    let late = engine.observe(.init(time: diagnosticTime(6.25), ports: [diagnosticPort(true)]), rules: rules)
+    #expect(late.events.map(\.kind) == ["observation.gap"])
+}
+
+@Test func diagnosticFastSamplingPreservesFullTemperatureWindow() {
+    var engine = DiagnosticEngine(), rules = AlertRules()
+    rules.temperatureWindowSeconds = 600
+    func sample(_ seconds: Double, _ value: Double) -> DiagnosticObservation {
+        .init(time: diagnosticTime(seconds), temperatures: [.init(metricID: "smc.Tp01", name: "CPU", celsius: value)])
+    }
+    for step in 0..<1200 {
+        _ = engine.observe(sample(Double(step) / 2, step == 0 ? 40 : 45), rules: rules, expectedInterval: 0.5)
+    }
+    let rise = engine.observe(sample(600, 50), rules: rules, expectedInterval: 0.5)
+    #expect(rise.events.map(\.kind) == ["temperature.rise"])
+}
+
 @Test func diagnosticEventsAndRulesRoundTripForTheRecorder() throws {
     let event = DiagnosticEvent(time: diagnosticStart, kind: "marker", title: "Run", detail: "Test load", portID: "USB-C 1", deviceID: "controller/device", metricID: "smc.TB0T")
     let decoded = try JSONDecoder().decode(DiagnosticEvent.self, from: JSONEncoder().encode(event))

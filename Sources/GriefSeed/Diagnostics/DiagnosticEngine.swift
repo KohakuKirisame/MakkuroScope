@@ -2,6 +2,7 @@
 
 import Foundation
 import ScopeCore
+import Susuwatari
 
 /// Stateful, offline observation analysis. Its owner serializes calls alongside sampling.
 public struct DiagnosticEngine: Sendable {
@@ -28,15 +29,17 @@ public struct DiagnosticEngine: Sendable {
         resetObservations()
     }
 
-    public mutating func observe(_ snapshot: Snapshot, rules: AlertRules) -> DiagnosticBatch {
-        observe(DiagnosticObservation(snapshot), rules: rules)
+    public mutating func observe(_ snapshot: Snapshot, rules: AlertRules,
+                                 expectedInterval: TimeInterval = SamplingInterval.standard) -> DiagnosticBatch {
+        observe(DiagnosticObservation(snapshot), rules: rules, expectedInterval: expectedInterval)
     }
 
-    public mutating func observe(_ observation: DiagnosticObservation, rules: AlertRules) -> DiagnosticBatch {
+    public mutating func observe(_ observation: DiagnosticObservation, rules: AlertRules,
+                                 expectedInterval: TimeInterval = SamplingInterval.standard) -> DiagnosticBatch {
         let time = observation.time
         guard !sleeping, time.timeIntervalSince1970.isFinite,
               latestTime.map({ time > $0 }) ?? true else { return empty }
-        let limits = Limits(rules)
+        let limits = Limits(rules, expectedInterval: expectedInterval)
         var events: [DiagnosticEvent] = []
         if let previous, time.timeIntervalSince(previous.time) > limits.gap {
             events.append(.init(time: time, kind: "observation.gap", title: "Observation resumed",
@@ -272,8 +275,9 @@ public struct DiagnosticEngine: Sendable {
                 events.append(.init(time: current.time, kind: "temperature.recovered", title: "Temperature returned below the threshold",
                     detail: "\(reading.name): \(number(celsius)) °C.", metricID: id))
             }
-            var history = temperatures[id] ?? []
-            history.removeAll { current.time.timeIntervalSince($0.time) > limits.temperatureWindow }
+            var history = temperatures.removeValue(forKey: id) ?? []
+            let cutoff = current.time.addingTimeInterval(-limits.temperatureWindow)
+            history.removeFirst(history.prefix { $0.time < cutoff }.count)
             if let first = history.first {
                 let rise = celsius - first.value
                 if rise >= limits.temperatureRise, risingTemperatures.insert(id).inserted {
@@ -282,7 +286,7 @@ public struct DiagnosticEngine: Sendable {
                 } else if rise < limits.temperatureRise * 0.5 { risingTemperatures.remove(id) }
             } else { risingTemperatures.remove(id) }
             history.append(.init(time: current.time, value: celsius))
-            if history.count > 256 { history.removeFirst(history.count - 256) }
+            if history.count > limits.temperatureCapacity { history.removeFirst(history.count - limits.temperatureCapacity) }
             temperatures[id] = history
         }
         return events
@@ -445,12 +449,12 @@ public struct DiagnosticEngine: Sendable {
 }
 
 private struct Limits {
-    let disconnectCount: Int
+    let disconnectCount, temperatureCapacity: Int
     let disconnectWindow, protocolDrop, powerWatts, powerPercent, voltagePercent: Double
     let temperature, batteryTemperature, temperatureRise, temperatureWindow: Double
     let cooldown, correlation, gap: Double
 
-    init(_ rules: AlertRules) {
+    init(_ rules: AlertRules, expectedInterval: TimeInterval) {
         func bound(_ value: Double, _ range: ClosedRange<Double>, _ defaultValue: Double) -> Double {
             value.isFinite ? min(range.upperBound, max(range.lowerBound, value)) : defaultValue
         }
@@ -464,9 +468,11 @@ private struct Limits {
         batteryTemperature = bound(rules.batteryTemperatureCelsius, -48...150, 45)
         temperatureRise = bound(rules.temperatureRiseCelsius, 0.1...100, 10)
         temperatureWindow = bound(rules.temperatureWindowSeconds, 1...600, 30)
+        // Keep both ends of a full rise window at the fastest supported cadence.
+        temperatureCapacity = max(256, Int((temperatureWindow / SamplingInterval.range.lowerBound).rounded(.up)) + 1)
         cooldown = bound(rules.notificationCooldownSeconds, 0...86_400, 300)
         correlation = bound(rules.correlationWindowSeconds, 0...300, 15)
-        gap = bound(rules.maximumSampleGapSeconds, 1...300, 15)
+        gap = SamplingInterval.maximumGap(for: expectedInterval, minimum: bound(rules.maximumSampleGapSeconds, 1...300, 15))
     }
 }
 

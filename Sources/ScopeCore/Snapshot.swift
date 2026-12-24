@@ -26,11 +26,12 @@ public struct Snapshot: Encodable, Sendable {
     /// Power sampling does not repeatedly walk the USB tree or enumerate display modes.
     fileprivate static func assemble(at captured: Date, system: SystemReport, silicon: SiliconReport,
                                      sensors: [SensorReading]?, processes: [ProcessReading]?,
-                                     power: Power?, ports: [Susuwatari.Port]?, previous: Snapshot?) -> Self {
+                                     power: Power?, ports: [Susuwatari.Port]?, previous: Snapshot?,
+                                     expectedInterval: TimeInterval) -> Self {
         let topology: USBTopology?
         let displays: DisplayInventory
         if let previous, previous.ports?.map(PortSignature.init) == ports?.map(PortSignature.init) {
-            topology = previous.topology?.samplingTraffic()
+            topology = previous.topology?.samplingTraffic(expectedInterval: expectedInterval)
             displays = previous.displays
         } else {
             topology = USBTopology.capture()
@@ -124,13 +125,15 @@ public actor SnapshotSampler {
     /// The window receives hardware notifications. Terminal sessions sample membership instead.
     public init(pollInventory: Bool = true) { self.pollInventory = pollInventory }
 
-    public func capture(inventory: Bool = false, includeProcesses: Bool = false, sensorKeys: Set<String>? = nil) -> Snapshot {
+    public func capture(inventory: Bool = false, includeProcesses: Bool = false, sensorKeys: Set<String>? = nil,
+                        expectedInterval: TimeInterval = SamplingInterval.standard) -> Snapshot {
         autoreleasepool {
-            read(inventory: inventory, includeProcesses: includeProcesses, sensorKeys: sensorKeys)
+            read(inventory: inventory, includeProcesses: includeProcesses, sensorKeys: sensorKeys, expectedInterval: expectedInterval)
         }
     }
 
-    private func read(inventory: Bool, includeProcesses: Bool, sensorKeys: Set<String>?) -> Snapshot {
+    private func read(inventory: Bool, includeProcesses: Bool, sensorKeys: Set<String>?,
+                      expectedInterval: TimeInterval) -> Snapshot {
         let date = Date()
         let env = environment.sample(keys: sensorKeys)
         let chip = silicon.sample()
@@ -152,7 +155,7 @@ public actor SnapshotSampler {
         }
         let next = Snapshot.assemble(at: date, system: resources, silicon: chip, sensors: env.sensors,
                                      processes: processes?.sample(), power: env.power,
-                                     ports: ports, previous: needsInventory ? nil : previous)
+                                     ports: ports, previous: needsInventory ? nil : previous, expectedInterval: expectedInterval)
         previous = next
         return next
     }

@@ -52,16 +52,28 @@ final class HardwareEvents {
                 }
             }
         }
+        monitor.intervalChanged = { [weak self] in
+            guard let self, self.sampling != nil else { return }
+            self.beginSampling()
+        }
         beginSampling()
     }
 
     private func beginSampling() {
         sampling?.cancel()
+        let period = Duration.seconds(monitor.sampleInterval)
+        let tolerance = min(period / 20, .milliseconds(200))
         sampling = Task { [weak monitor] in
+            let clock = ContinuousClock()
+            var deadline = clock.now + period
             while !Task.isCancelled {
-                do { try await Task.sleep(for: .seconds(2), tolerance: .milliseconds(200)) }
+                do { try await clock.sleep(until: deadline, tolerance: tolerance) }
                 catch { return }
-                monitor?.refresh(inventory: false)
+                guard !Task.isCancelled, let monitor else { return }
+                monitor.refresh(inventory: false)
+                deadline += period
+                // Skip a missed tick instead of collecting a burst after a stall.
+                if deadline <= clock.now { deadline = clock.now + period }
             }
         }
     }
@@ -77,6 +89,7 @@ final class HardwareEvents {
 
     @objc private func sleep() {
         sampling?.cancel()
+        sampling = nil
         debounce?.cancel()
         monitor.pause()
     }
@@ -88,6 +101,8 @@ final class HardwareEvents {
 
     func stop() {
         sampling?.cancel()
+        sampling = nil
+        monitor.intervalChanged = nil
         debounce?.cancel()
         monitor.pause(forSleep: false)
         NotificationCenter.default.removeObserver(self)

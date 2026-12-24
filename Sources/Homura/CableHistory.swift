@@ -105,7 +105,9 @@ public struct CableHistory: Sendable {
         return Stability(failureCounts: records.compactMap(\.failures))
     }
 
-    public mutating func observe(_ inventory: [Susuwatari.Port], at time: Date, displays: DisplayInventory? = nil) {
+    public mutating func observe(_ inventory: [Susuwatari.Port], at time: Date, displays: DisplayInventory? = nil,
+                                 expectedInterval: TimeInterval = SamplingInterval.standard) {
+        let maximumGap = SamplingInterval.maximumGap(for: expectedInterval)
         let ports = inventory.filter { $0.kind.acceptsCable }
         let identifiers = Dictionary(grouping: ports.filter { $0.connected == true }
             .compactMap { $0.cable?.profileKey }, by: { $0 })
@@ -118,7 +120,7 @@ public struct CableHistory: Sendable {
             if key != nil && !unique { assignments[id] = nil }
             if var record = current[id], let prior = last[id] {
                 let elapsed = time.timeIntervalSince(record.lastSeen)
-                let continuous = (0...6).contains(elapsed) && port.connected != nil
+                let continuous = (0...maximumGap).contains(elapsed) && port.connected != nil
                 let replaced = port.connected == true && (
                     prior.sessionKey != port.sessionKey || prior.connectionCount != port.connectionCount ||
                     prior.cable?.profileKey != key

@@ -51,6 +51,8 @@ public struct HistoryFrame: Codable, Sendable {
     }
 
     public let time: Date
+    /// Captured per frame because the interval can change mid-session. Older recordings used two seconds.
+    public let expectedInterval: TimeInterval?
     public let thermalState: String?
     public let memoryPressure: String?
     public let powerSource: String?
@@ -61,8 +63,9 @@ public struct HistoryFrame: Codable, Sendable {
 
     public init(time: Date, thermalState: String? = nil, memoryPressure: String? = nil,
                 powerSource: String? = nil, charging: Bool? = nil, ports: [Connector]? = nil,
-                devices: [Device]? = nil, readings: [Reading] = []) {
+                devices: [Device]? = nil, readings: [Reading] = [], expectedInterval: TimeInterval? = nil) {
         self.time = time
+        self.expectedInterval = expectedInterval
         self.thermalState = thermalState
         self.memoryPressure = memoryPressure
         self.powerSource = powerSource
@@ -72,7 +75,7 @@ public struct HistoryFrame: Codable, Sendable {
         self.readings = readings
     }
 
-    public init(snapshot: Snapshot, pinned: Set<String> = []) {
+    public init(snapshot: Snapshot, pinned: Set<String> = [], expectedInterval: TimeInterval = SamplingInterval.standard) {
         var series: [Reading] = []
         func add(_ id: String, _ name: String, _ unit: String, _ value: Double?,
                  port: String? = nil, device: String? = nil) {
@@ -128,7 +131,14 @@ public struct HistoryFrame: Codable, Sendable {
         }
         self.init(time: snapshot.capturedAt, thermalState: snapshot.thermalState,
                   memoryPressure: snapshot.system.memoryPressure, powerSource: snapshot.power?.source?.rawValue,
-                  charging: snapshot.power?.isCharging, ports: ports, devices: devices, readings: series)
+                  charging: snapshot.power?.isCharging, ports: ports, devices: devices, readings: series,
+                  expectedInterval: expectedInterval)
+    }
+
+    public func continuesSeries(after previous: Date, boundaries: [Date]) -> Bool {
+        let elapsed = time.timeIntervalSince(previous)
+        return elapsed > 0 && elapsed <= SamplingInterval.maximumGap(for: expectedInterval ?? SamplingInterval.standard)
+            && !boundaries.contains { $0 > previous && $0 <= time }
     }
 
     public var context: [String: String] {

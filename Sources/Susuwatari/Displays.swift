@@ -5,7 +5,7 @@ import Darwin
 import Foundation
 import IOKit
 
-public struct DisplayModeInfo: Encodable, Sendable {
+public struct DisplayModeInfo: Encodable, Equatable, Sendable {
     public let width: Int
     public let height: Int
     public let logicalWidth: Int
@@ -26,7 +26,7 @@ public struct DisplayModeInfo: Encodable, Sendable {
     }
 }
 
-public struct DisplayRoute: Encodable, Sendable {
+public struct DisplayRoute: Encodable, Equatable, Sendable {
     public enum HDMISource: String, Encodable, Sendable { case builtIn, downstream }
 
     public let port: String?
@@ -87,7 +87,7 @@ public struct DisplayRoute: Encodable, Sendable {
 
 /// Framebuffer timing includes blanking. Its pixel clock is independent of
 /// color encoding, cable certification and the DP bridge's link rate.
-public struct DisplayTiming: Encodable, Sendable {
+public struct DisplayTiming: Encodable, Equatable, Sendable {
     public let activeWidth: Int
     public let activeHeight: Int
     public let totalWidth: Int
@@ -120,7 +120,7 @@ public struct DisplayTiming: Encodable, Sendable {
     }
 }
 
-public struct DisplayPanel: Encodable, Sendable {
+public struct DisplayPanel: Encodable, Equatable, Sendable {
     public let title: String
     public let builtIn: Bool
     public let main: Bool
@@ -227,7 +227,7 @@ private struct Framebuffer {
     }
 }
 
-public struct DisplayInventory: Encodable, Sendable {
+public struct DisplayInventory: Encodable, Equatable, Sendable {
     public let screens: [DisplayPanel]?
     public let unassignedRoutes: [DisplayRoute]?
 

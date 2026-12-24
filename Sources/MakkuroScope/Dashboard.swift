@@ -15,24 +15,7 @@ struct Dashboard: View {
     let compact: Bool
     let switchMode: () -> Void
 
-    @Environment(\.colorScheme) private var scheme
     @State private var lineID: String?
-
-    private var mood: CompanionMood {
-        let sample = monitor.snapshot
-        return CompanionMood.resolve(
-            thermal: sample?.thermalState,
-            testing: DriveTestModel.shared.running,
-            recording: monitor.flight.active != nil,
-            charging: sample?.power?.isCharging,
-            battery: sample?.power?.batteryPercent,
-            cpu: sample?.silicon.groups.first { $0.id == "cpu" }?.utilizationPercent,
-            inspecting: [.explorer, .devices, .ports, .cables, .cards, .sensors, .displays].contains(monitor.page),
-            diagnostic: [.diagnostics, .share].contains(monitor.page),
-            active: monitor.inspectorVisible && (compact || monitor.appActive),
-            dark: scheme == .dark
-        )
-    }
 
     private func drawLine() {
         let settings = Presentation.shared
@@ -40,7 +23,7 @@ struct Dashboard: View {
     }
 
     private var hasCardReader: Bool {
-        monitor.page == .cards || monitor.snapshot?.ports?.contains { $0.kind == .sdxc } == true
+        monitor.page == .cards || monitor.portOptions.contains { $0.kind == .sdxc }
     }
 
     var body: some View {
@@ -52,8 +35,8 @@ struct Dashboard: View {
             VStack(spacing: 0) {
                 header
                 Divider()
-                if let snapshot = monitor.snapshot {
-                    content(snapshot)
+                if monitor.macOSVersion != nil {
+                    content
                 } else {
                     ProgressView(tr("Reading hardware…")).frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
@@ -68,8 +51,9 @@ struct Dashboard: View {
                     .contentShape(Rectangle())
                     .onTapGesture { self.lineID = nil }
                     .padding(.top, 60)
-                MascotView(mood: mood, lineID: lineID, again: drawLine, close: { self.lineID = nil })
-                    .padding(.top, 64).padding(.leading, compact ? 20 : 12)
+                CompanionStatus(monitor: monitor, compact: compact) { mood in
+                    MascotView(mood: mood, lineID: lineID, again: drawLine, close: { self.lineID = nil })
+                }.padding(.top, 64).padding(.leading, compact ? 20 : 12)
             }
         }
         .onChange(of: monitor.page) { lineID = nil }
@@ -80,12 +64,14 @@ struct Dashboard: View {
     }
 
     private var logo: some View {
-        Button(action: drawLine) {
-            CompanionPortrait(mood: mood, small: true)
+        CompanionStatus(monitor: monitor, compact: compact) { mood in
+            Button(action: drawLine) {
+                CompanionPortrait(mood: mood, small: true)
+            }
+            .buttonStyle(.plain)
+            .help(tr("Meet Makkuro") + " · " + tr(mood.caption))
+            .accessibilityLabel(tr("Meet Makkuro") + " · " + tr(mood.caption))
         }
-        .buttonStyle(.plain)
-        .help(tr("Meet Makkuro") + " · " + tr(mood.caption))
-        .accessibilityLabel(tr("Meet Makkuro") + " · " + tr(mood.caption))
     }
 
     private var sidebar: some View {
@@ -94,8 +80,8 @@ struct Dashboard: View {
                 logo
                 VStack(alignment: .leading, spacing: 3) {
                     Text("MakkuroScope").font(.headline)
-                    if let s = monitor.snapshot {
-                        Text("macOS " + s.macOS).font(.caption).foregroundStyle(.secondary)
+                    if let version = monitor.macOSVersion {
+                        Text("macOS " + version).font(.caption).foregroundStyle(.secondary)
                     }
                 }
             }.padding(.bottom, 4)
@@ -141,12 +127,12 @@ struct Dashboard: View {
         }
     }
 
-    @ViewBuilder private func content(_ s: Snapshot) -> some View {
+    @ViewBuilder private var content: some View {
         switch monitor.page {
-        case .devices where !compact && s.topology != nil:
-            if let topology = s.topology { TopologyView(topology: topology) }
+        case .devices where !compact:
+            TopologyView(monitor: monitor)
         case .explorer:
-            ExplorerView(snapshot: s, compact: compact, sharing: monitor.interfaceSharing)
+            ExplorerView(monitor: monitor, compact: compact, sharing: monitor.interfaceSharing)
         case .share:
             ShareDiagnosticsView(center: monitor.flight, compact: compact, sharing: monitor.interfaceSharing)
         case .statistics:
@@ -160,7 +146,7 @@ struct Dashboard: View {
         case .speedTest:
             DriveTestView(compact: compact)
         case .processes:
-            ProcessesView(processes: s.processes, compact: compact)
+            ProcessesView(monitor: monitor, compact: compact)
         case .sensors:
             SensorsView(monitor: monitor, compact: compact)
         case .settings:
@@ -173,29 +159,29 @@ struct Dashboard: View {
                     switch monitor.page {
                     case .overview:
                         PinnedMetrics(monitor: monitor, compact: compact)
-                        overview(s)
-                        ports(s)
-                        if !compact { usb(s) }
+                        LiveSnapshot(monitor: monitor) { snapshot in
+                            overview(snapshot)
+                            ports(snapshot)
+                        }
+                        if !compact { usb }
                     case .performance:
-                        PerformanceInspector(monitor: monitor, snapshot: s, compact: compact)
+                        PerformanceInspector(monitor: monitor, compact: compact)
                     case .ports:
-                        PortInspector(monitor: monitor, snapshot: s, compact: compact)
+                        PortInspector(monitor: monitor, compact: compact)
                     case .cables:
-                        CableLibrary(monitor: monitor, snapshot: s, compact: compact)
+                        CableLibrary(monitor: monitor, compact: compact)
                     case .cards:
-                        CardInspector(monitor: monitor, ports: s.ports ?? [], compact: compact)
+                        CardInspector(monitor: monitor, compact: compact)
                     case .power:
-                        if let power = s.power {
-                            PowerInspector(monitor: monitor, power: power, compact: compact)
-                        } else { Text(tr("Power data unavailable")) }
+                        PowerInspector(monitor: monitor, compact: compact)
                     case .displays:
-                        DisplayInspector(monitor: monitor, snapshot: s, compact: compact)
+                        DisplayInspector(monitor: monitor, compact: compact)
                     case .devices:
-                        if let topology = s.topology {
+                        if let topology = monitor.topologyInventory {
                             Text(tr("{0} idle bus ports · {1} theoretical risks", topology.idlePortCount, topology.findings.count))
                             Button(tr("Open device tree in window"), action: switchMode)
                         }
-                        usb(s)
+                        usb
                     case .processes, .sensors, .customize, .history, .diagnostics, .speedTest, .community, .statistics, .share, .explorer, .settings: EmptyView()
                     }
                 }
@@ -219,21 +205,11 @@ struct Dashboard: View {
                 Text(tr(monitor.page.rawValue)).font(.title2.bold())
             }
             Spacer(minLength: 3)
-            if let snapshot = monitor.snapshot {
-                HStack(spacing: 6) {
-                    if monitor.flight.active != nil {
-                        Label("REC", systemImage: "record.circle").foregroundStyle(.red)
-                    } else { Circle().fill(Palette.accent).frame(width: 6, height: 6) }
-                    if !compact || monitor.flight.active == nil {
-                        Text(localDate(snapshot.capturedAt, date: .omitted, time: compact ? .shortened : .standard))
-                    }
-                }.monospacedDigit().foregroundStyle(.secondary).font(.caption)
-            }
+            SampleTimestamp(monitor: monitor, compact: compact)
             Button { monitor.refresh() } label: {
                 Label(tr("Refresh"), systemImage: "arrow.clockwise").labelStyle(.iconOnly)
             }
             .help(tr("Refresh snapshot (⌘R)"))
-            .disabled(monitor.refreshing)
         }
         .padding(.horizontal, compact ? 14 : 22)
         .padding(.vertical, compact ? 10 : 16)
@@ -339,10 +315,10 @@ struct Dashboard: View {
         .monospacedDigit()
     }
 
-    private func usb(_ snapshot: Snapshot) -> some View {
+    private var usb: some View {
         VStack(alignment: .leading, spacing: 10) {
             heading(tr("USB devices"), source: "IOUSBHostDevice")
-            if let devices = snapshot.usbDevices {
+            if let devices = monitor.topologyInventory?.devices {
                 if devices.isEmpty {
                     Text(tr("No USB devices reported.")).foregroundStyle(.secondary)
                 } else {
@@ -378,12 +354,12 @@ struct Dashboard: View {
             }
             .help(compact ? tr("Use Window") : tr("Use Menu Bar"))
             Spacer()
-            if !compact, let snapshot = monitor.snapshot {
-                ReportMenu(report: .snapshot(snapshot))
+            if !compact, monitor.macOSVersion != nil {
+                ReportMenu(monitor: monitor)
             }
             Button(translated(monitor.copyLabel), action: monitor.copyJSON)
                 .help(tr("Copy hardware readings without process names or PIDs"))
-                .disabled(monitor.snapshot == nil || monitor.refreshing)
+                .disabled(monitor.macOSVersion == nil)
             if compact {
                 Button(tr("Quit")) { NSApp.terminate(nil) }.keyboardShortcut("q")
             }

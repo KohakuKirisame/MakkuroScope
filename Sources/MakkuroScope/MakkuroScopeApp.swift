@@ -141,6 +141,7 @@ final class MakkuroScopeApp: NSObject, NSApplicationDelegate, NSWindowDelegate, 
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         item.button?.image = NSImage(systemSymbolName: "waveform.path.ecg", accessibilityDescription: "MakkuroScope")
         item.button?.toolTip = "MakkuroScope"
+        item.button?.font = .monospacedDigitSystemFont(ofSize: 12, weight: .medium)
         item.button?.target = self
         item.button?.action = #selector(togglePanel(_:))
         statusItem = item
@@ -179,9 +180,10 @@ final class MakkuroScopeApp: NSObject, NSApplicationDelegate, NSWindowDelegate, 
         }
         let text = labels.joined(separator: "  ")
         guard button.title != text else { return }
-        item.length = text.isEmpty ? NSStatusItem.squareLength : NSStatusItem.variableLength
-        button.imagePosition = text.isEmpty ? .imageOnly : .imageLeading
-        button.font = .monospacedDigitSystemFont(ofSize: 12, weight: .medium)
+        if button.title.isEmpty != text.isEmpty {
+            item.length = text.isEmpty ? NSStatusItem.squareLength : NSStatusItem.variableLength
+            button.imagePosition = text.isEmpty ? .imageOnly : .imageLeading
+        }
         button.title = text
         button.toolTip = text.isEmpty ? "MakkuroScope" : "MakkuroScope · " + text
     }

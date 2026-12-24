@@ -14,13 +14,13 @@ struct MetricTiles: View {
         let layout = Array(repeating: GridItem(.flexible(), spacing: 10), count: compact ? 2 : min(columns, max(1, ids.count)))
         LazyVGrid(columns: layout, spacing: 10) {
             ForEach(ids, id: \.self) { id in
-                let metric = monitor.metrics.first { $0.id == id }
+                let metric = monitor.metricOptions.first { $0.id == id }
                 VStack(alignment: .leading, spacing: 5) {
                     Text(translated(metric?.name ?? id))
                         .font(.caption.weight(.medium))
                         .foregroundStyle(.secondary)
                         .lineLimit(1).help(translated(metric?.name ?? id))
-                    Text(metric?.text ?? "—")
+                    LiveMetricText(monitor: monitor, id: id)
                         .font(.system(size: compact ? 17 : 21, weight: .semibold, design: .rounded))
                         .monospacedDigit().lineLimit(1).minimumScaleFactor(0.72)
                     if let trend = monitor.tracks[id], trend.points.count >= 2 {
@@ -144,7 +144,7 @@ struct CustomizeMetrics: View {
                     VStack(spacing: 7) {
                         ForEach(pins, id: \.self) { id in
                             HStack {
-                                Text(translated(monitor.metrics.first { $0.id == id }?.name ?? id)).lineLimit(1)
+                                Text(translated(monitor.metricOptions.first { $0.id == id }?.name ?? id)).lineLimit(1)
                                 Spacer()
                                 Button { move(id, by: -1) } label: { Image(systemName: "chevron.up") }
                                     .disabled(id == pins.first).help(tr("Move up"))
@@ -160,7 +160,7 @@ struct CustomizeMetrics: View {
             TextField(tr("Find a metric or sensor key"), text: $search)
                 .textFieldStyle(.roundedBorder)
             let selected = Set(pins)
-            let available = monitor.metrics.filter {
+            let available = monitor.metricOptions.filter {
                 !selected.contains($0.id) && (search.isEmpty || translated($0.name).localizedCaseInsensitiveContains(search)
                     || translated($0.section).localizedCaseInsensitiveContains(search) || $0.id.localizedCaseInsensitiveContains(search))
             }
@@ -173,7 +173,7 @@ struct CustomizeMetrics: View {
                                 Text(translated(metric.section)).font(.caption).foregroundStyle(.secondary)
                             }
                             Spacer()
-                            Text(metric.text).monospacedDigit().foregroundStyle(.secondary)
+                            LiveMetricText(monitor: monitor, id: metric.id).foregroundStyle(.secondary)
                             Button { pins.append(metric.id) } label: { Image(systemName: "plus.circle") }
                                 .buttonStyle(.borderless).help(tr("Pin ") + translated(metric.name))
                                 .disabled(area == .status && selected.count >= 3)

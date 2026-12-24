@@ -4,7 +4,7 @@ import AppKit
 import SwiftUI
 import Kotodama
 
-enum SettingsPane { case appearance, pet }
+enum SettingsPane { case general, appearance, pet }
 
 struct PreferencesView: View {
     @Bindable var monitor: Monitor
@@ -16,7 +16,8 @@ struct PreferencesView: View {
     var body: some View {
         VStack(spacing: 0) {
             Picker(tr("Settings"), selection: $monitor.settingsPane) {
-                Text(tr("Language and appearance")).tag(SettingsPane.appearance)
+                Text(tr("General")).tag(SettingsPane.general)
+                Text(tr("Appearance")).tag(SettingsPane.appearance)
                 Text(tr("Desktop pet")).tag(SettingsPane.pet)
             }
             .labelsHidden().pickerStyle(.segmented)
@@ -28,6 +29,9 @@ struct PreferencesView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     switch monitor.settingsPane {
+                    case .general:
+                        languageSettings
+                        SamplingSettings(monitor: monitor).settingsSurface()
                     case .appearance: appearanceSettings
                     case .pet: PetSettingsView(monitor: monitor, compact: compact)
                     }
@@ -39,17 +43,20 @@ struct PreferencesView: View {
         }
     }
 
+    private var languageSettings: some View {
+        Picker(tr("Language"), selection: $presentation.languageOverride) {
+            Text(tr("Follow System") + " · " + AppLanguage.system().name).tag(AppLanguage?.none)
+            Divider()
+            ForEach(AppLanguage.allCases, id: \.self) { language in
+                Text(verbatim: language.name).tag(Optional(language))
+            }
+        }
+        .frame(maxWidth: 405)
+        .settingsSurface()
+    }
+
     @ViewBuilder private var appearanceSettings: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Picker(tr("Language"), selection: $presentation.languageOverride) {
-                Text(tr("Follow System") + " · " + AppLanguage.system().name).tag(AppLanguage?.none)
-                Divider()
-                ForEach(AppLanguage.allCases, id: \.self) { language in
-                    Text(verbatim: language.name).tag(Optional(language))
-                }
-            }
-            .frame(maxWidth: 405)
-            Divider()
             Text(tr("Appearance")).font(.headline)
             HStack(alignment: .top, spacing: compact ? 9 : 18) {
                 ForEach(AppAppearance.allCases, id: \.self) { option in

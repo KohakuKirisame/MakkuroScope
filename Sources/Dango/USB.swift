@@ -2,7 +2,7 @@
 
 import Foundation
 
-public struct USBDevice: Encodable, Sendable {
+public struct USBDevice: Encodable, Equatable, Sendable {
     public let vendorID: UInt16?
     public let productID: UInt16?
     public let deviceClass: UInt8?

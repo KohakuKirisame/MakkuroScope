@@ -132,7 +132,7 @@ final class SessionBrowser {
                 return nil
             }
             if let last {
-                if frame.time.timeIntervalSince(last) > 6 || boundaries.contains(where: { $0 > last && $0 <= frame.time }) {
+                if !frame.continuesSeries(after: last, boundaries: boundaries) {
                     segment += 1
                 }
             } else { segment += 1 }

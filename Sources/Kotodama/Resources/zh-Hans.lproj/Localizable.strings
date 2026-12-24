@@ -1738,3 +1738,10 @@
 "USB revision (BCD)" = "USB 版本（BCD）";
 "USB configuration count" = "USB 配置数量";
 "USB speed code" = "USB 速率代码";
+"General" = "通用";
+"Sampling interval" = "采集间隔";
+"seconds" = "秒";
+"Presets" = "预设";
+"Enter a value from {0} to 60 seconds." = "请输入 {0} 至 60 秒之间的数值。";
+"From {0} to 60 seconds, in {1} second steps. Manual refresh and hardware changes update immediately." = "可设为 {0} 至 60 秒，精度为 {1} 秒。手动刷新和设备插拔会立即触发采集。";
+"Short intervals use more power. Long intervals can miss brief changes." = "间隔越短，耗电越多。间隔过长可能漏掉短暂变化。";

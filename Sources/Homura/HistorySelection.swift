@@ -58,7 +58,8 @@ public struct HistorySelection: Sendable, Codable, Equatable {
             }
             return HistoryFrame(time: frame.time, thermalState: frame.thermalState,
                                 memoryPressure: frame.memoryPressure, powerSource: frame.powerSource,
-                                charging: frame.charging, ports: ports, devices: devices, readings: readings)
+                                charging: frame.charging, ports: ports, devices: devices, readings: readings,
+                                expectedInterval: frame.expectedInterval)
         }
         let events = slice.events.filter { matches($0) }
         let diagnoses = slice.diagnoses.filter { matches($0) }

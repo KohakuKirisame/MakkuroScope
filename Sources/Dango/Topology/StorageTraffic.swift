@@ -14,9 +14,10 @@ struct DiskCounters: Sendable {
     let readLatency: UInt64?
     let writeLatency: UInt64?
 
-    func change(from prior: Self) -> StorageTraffic? {
+    func change(from prior: Self, expectedInterval: TimeInterval = SamplingInterval.standard) -> StorageTraffic? {
         let seconds = time - prior.time
-        guard seconds > 0, seconds <= 6, read >= prior.read, written >= prior.written else { return nil }
+        guard seconds > 0, seconds <= SamplingInterval.maximumGap(for: expectedInterval),
+              read >= prior.read, written >= prior.written else { return nil }
         func latency(_ now: UInt64?, _ old: UInt64?, _ operations: UInt64?, _ before: UInt64?) -> Double? {
             guard let now, let old, let operations, let before, now >= old, operations > before else { return nil }
             return Double(now - old) / Double(operations - before) / 1e6
@@ -47,7 +48,7 @@ public struct StorageTraffic: Encodable, Sendable {
 
 extension USBTopology {
     /// Update the known disks only. Reattachment changes the driver ID and starts a new interval.
-    package func samplingTraffic() -> Self {
+    package func samplingTraffic(expectedInterval: TimeInterval = SamplingInterval.standard) -> Self {
         guard !driverRoutes.isEmpty else { return self }
         var copy = self
         copy.storageTraffic.removeAll()
@@ -69,7 +70,7 @@ extension USBTopology {
         for (id, sample) in rows ?? [] {
             copy.baseline[id] = sample
             guard let prior = baseline[id], let route = driverRoutes[id],
-                  let traffic = sample.change(from: prior) else { continue }
+                  let traffic = sample.change(from: prior, expectedInterval: expectedInterval) else { continue }
             copy.storageTraffic[route, default: []].append(traffic)
         }
         return copy

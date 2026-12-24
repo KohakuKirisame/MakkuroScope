@@ -86,6 +86,32 @@ struct RecorderTests {
         await recorder.close()
     }
 
+    @Test func filteredReplayRespectsRecordedIntervalsAndSleepBoundaries() async throws {
+        let files = RecorderTestFiles()
+        defer { files.remove() }
+        let recorder = try FlightRecorder(url: files.database)
+        let session = try await recorder.start(name: "Variable sampling", at: epoch)
+        let reading = HistoryFrame.Reading(id: "cpu", name: "CPU", unit: "%", value: 0)
+        let frames = [
+            HistoryFrame(time: epoch, readings: [reading]),
+            HistoryFrame(time: epoch.addingTimeInterval(60), readings: [reading], expectedInterval: 60),
+            HistoryFrame(time: epoch.addingTimeInterval(70), readings: [reading], expectedInterval: 2)
+        ]
+        for frame in frames {
+            try await recorder.append(sessionID: session.id, frame: frame, events: [], diagnoses: [])
+        }
+        let saved = try await recorder.load(sessionID: session.id)
+        await recorder.close()
+        let replay = HistorySelection(metricID: "cpu").filter(saved).frames
+        try #require(replay.count == 3)
+        #expect(replay[0].expectedInterval == nil)
+        #expect(replay[0].continuesSeries(after: epoch.addingTimeInterval(-6), boundaries: []))
+        #expect(!replay[0].continuesSeries(after: epoch.addingTimeInterval(-7), boundaries: []))
+        #expect(replay[1].continuesSeries(after: epoch, boundaries: []))
+        #expect(!replay[1].continuesSeries(after: epoch, boundaries: [epoch.addingTimeInterval(1)]))
+        #expect(!replay[2].continuesSeries(after: replay[1].time, boundaries: []))
+    }
+
     @Test func markersSurviveFinishAndDeletionIsSessionScoped() async throws {
         let files = RecorderTestFiles()
         defer { files.remove() }

@@ -5,7 +5,7 @@ import Calcifer
 import Susuwatari
 
 /// Common units and stable selectors for the two native presentations and the terminal.
-public struct Metric: Identifiable, Encodable, Sendable {
+public struct Metric: Identifiable, Encodable, Equatable, Sendable {
     public enum Unit: String, Encodable, Sendable {
         case percent = "%"
         case bytes = "B"

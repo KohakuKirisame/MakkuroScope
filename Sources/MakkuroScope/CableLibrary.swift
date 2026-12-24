@@ -6,6 +6,40 @@ import GriefSeed
 import Susuwatari
 import ScopeCore
 
+/// Keep editing and assignment controls independent of per-sample session counters.
+struct CableInventory: Equatable {
+    struct Profile: Identifiable, Equatable {
+        let id: UUID
+        let name: String
+
+        init(_ profile: CableProfile) {
+            id = profile.id
+            name = profile.name
+        }
+    }
+
+    let profiles: [Profile]
+    let attachments: [String: UUID]
+    let assigned: [String: Profile]
+    let available: [String: [Profile]]
+
+    init(_ history: CableHistory) {
+        profiles = history.profiles.map(Profile.init)
+        attachments = history.current.mapValues(\.id)
+        var matches: [String: Profile] = [:]
+        var options: [String: [Profile]] = [:]
+        for id in attachments.keys {
+            if let profile = history.assigned(to: id) {
+                matches[id] = Profile(profile)
+            } else {
+                options[id] = history.availableProfiles(for: id).map(Profile.init)
+            }
+        }
+        assigned = matches
+        available = options
+    }
+}
+
 struct ProfileAssignment: View {
     let monitor: Monitor
     let portID: String
@@ -13,7 +47,7 @@ struct ProfileAssignment: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            if let profile = monitor.cables.assigned(to: portID) {
+            if let profile = monitor.cableInventory.assigned[portID] {
                 Button {
                     monitor.page = .cables
                 } label: {
@@ -27,8 +61,7 @@ struct ProfileAssignment: View {
                         name = ""
                     }.disabled(name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 }
-                let available = monitor.cables.availableProfiles(for: portID)
-                if !available.isEmpty {
+                if let available = monitor.cableInventory.available[portID], !available.isEmpty {
                     Menu(tr("Assign existing cable…")) {
                         ForEach(available) { item in
                             Button(item.name) { monitor.updateProfiles { $0.attach(item.id, to: portID) } }
@@ -44,34 +77,15 @@ struct ProfileAssignment: View {
 
 struct CableLibrary: View {
     let monitor: Monitor
-    let snapshot: Snapshot
     let compact: Bool
     @State private var selected: UUID?
     @State private var editName = ""
     @State private var deleting = false
 
     var body: some View {
-        let profiles = monitor.cables.profiles
-        let live = (snapshot.ports ?? []).filter { $0.connected == true && $0.kind.acceptsCable }
-        let hdmi = snapshot.displays.hdmiCableSections
-        if !live.isEmpty || !hdmi.isEmpty {
-            Text(tr("Live connections")).font(.headline)
-            ForEach(live) { port in
-                VStack(alignment: .leading, spacing: 8) {
-                    PortShortcut(monitor: monitor, port: port, displays: snapshot.displays)
-                    if let ethernet = port.ethernet {
-                        ReadingSections(items: ethernet.cableSections, compact: compact)
-                        if let uplink = port.usbUplink { Readings(section: uplink.section, compact: compact) }
-                    }
-                    if port.kind.usesAccessoryManager, let declaration = port.detailSections.first(where: { $0.title == "Cable declaration / E-marker" }) {
-                        DisclosureGroup(tr("Cable declaration / E-marker")) {
-                            Readings(section: declaration, compact: compact)
-                        }
-                    }
-                }
-            }
-            ReadingSections(items: hdmi, compact: compact)
-            Divider()
+        let profiles = monitor.cableInventory.profiles
+        LiveSnapshot(monitor: monitor) { snapshot in
+            connections(snapshot)
         }
         if let issue = monitor.archiveIssue { Text(translated(issue)).foregroundStyle(.orange) }
         if profiles.isEmpty {
@@ -86,22 +100,10 @@ struct CableLibrary: View {
                 Button {
                     selected = profile.id
                 } label: {
-                    VStack(alignment: .leading, spacing: 6) {
-                        HStack {
-                            Text(profile.name).fontWeight(.medium)
-                            Spacer()
-                            let score = profile.stability
-                            Text(score.score.map { "\($0)% · \(score.clean)/\(score.assessed)" } ?? tr("No score"))
-                            Image(systemName: "chevron.right").font(.caption)
-                        }
-                        let best = bestRates(profile)
-                        let mode = profile.latest?.capabilities.first { $0.label == "Observed display mode" }?.value
-                        Text(best.isEmpty ? mode ?? tr("No negotiated rates recorded") : best)
-                            .font(.callout).foregroundStyle(.secondary)
-                    }
-                    .padding(12)
-                    .background((selected ?? profiles.first?.id) == profile.id ? Palette.accent.opacity(0.14) : Color.secondary.opacity(0.07),
-                                in: RoundedRectangle(cornerRadius: 10))
+                    CableSummary(monitor: monitor, profileID: profile.id)
+                        .padding(12)
+                        .background((selected ?? profiles.first?.id) == profile.id ? Palette.accent.opacity(0.14) : Color.secondary.opacity(0.07),
+                                    in: RoundedRectangle(cornerRadius: 10))
                 }
                 .buttonStyle(.plain)
             }
@@ -124,29 +126,54 @@ struct CableLibrary: View {
                         selected = nil
                     }
                 }
-                Text(tr("{0} · {1} observed sessions", profile.name, profile.records.count)).font(.headline)
-                Text(tr("The most recent 200 sessions are saved on this Mac.")).font(.caption).foregroundStyle(.secondary)
-                ForEach(profile.records.reversed()) { record in
-                    VStack(alignment: .leading, spacing: 7) {
-                        Text(localDate(record.started, date: .abbreviated, time: .standard)).fontWeight(.medium)
-                        Text(tr("{0} · {1} s observed", record.portID, Int(record.lastSeen.timeIntervalSince(record.started))))
-                        if !record.speedLabel.isEmpty { Text(record.speedLabel) }
-                        if let resistance = record.resistanceMilliohms {
-                            Text(String(format: tr("Cable estimate %.1f mΩ"), resistance))
-                        }
-                        Text(record.failures.map { tr("{0} fault counter increments", $0) } ?? tr("No comparable fault counters"))
-                            .foregroundStyle(.secondary)
-                        if !record.capabilities.isEmpty || !record.increments.isEmpty {
-                            DisclosureGroup(tr("Capabilities and counters")) {
-                                let counters = record.increments.keys.sorted().map {
-                                    HardwareField($0, record.increments[$0].map(String.init))
-                                }
-                                Readings(section: .init(tr("Connection details"), record.capabilities + counters), compact: compact)
-                            }
+                CableSessions(monitor: monitor, profileID: profile.id, compact: compact)
+            }
+        }
+    }
+
+    @ViewBuilder private func connections(_ snapshot: Snapshot) -> some View {
+        let live = (snapshot.ports ?? []).filter { $0.connected == true && $0.kind.acceptsCable }
+        let hdmi = snapshot.displays.hdmiCableSections
+        if !live.isEmpty || !hdmi.isEmpty {
+            Text(tr("Live connections")).font(.headline)
+            ForEach(live) { port in
+                VStack(alignment: .leading, spacing: 8) {
+                    PortShortcut(monitor: monitor, port: port, displays: snapshot.displays)
+                    if let ethernet = port.ethernet {
+                        ReadingSections(items: ethernet.cableSections, compact: compact)
+                        if let uplink = port.usbUplink { Readings(section: uplink.section, compact: compact) }
+                    }
+                    if port.kind.usesAccessoryManager, let declaration = port.detailSections.first(where: { $0.title == "Cable declaration / E-marker" }) {
+                        DisclosureGroup(tr("Cable declaration / E-marker")) {
+                            Readings(section: declaration, compact: compact)
                         }
                     }
-                    Divider()
                 }
+            }
+            ReadingSections(items: hdmi, compact: compact)
+            Divider()
+        }
+    }
+}
+
+private struct CableSummary: View {
+    let monitor: Monitor
+    let profileID: UUID
+
+    var body: some View {
+        if let profile = monitor.cables.profiles.first(where: { $0.id == profileID }) {
+            VStack(alignment: .leading, spacing: 6) {
+                HStack {
+                    Text(profile.name).fontWeight(.medium)
+                    Spacer()
+                    let score = profile.stability
+                    Text(score.score.map { "\($0)% · \(score.clean)/\(score.assessed)" } ?? tr("No score"))
+                    Image(systemName: "chevron.right").font(.caption)
+                }
+                let best = bestRates(profile)
+                let mode = profile.latest?.capabilities.first { $0.label == "Observed display mode" }?.value
+                Text(best.isEmpty ? mode ?? tr("No negotiated rates recorded") : best)
+                    .font(.callout).foregroundStyle(.secondary)
             }
         }
     }
@@ -158,6 +185,40 @@ struct CableLibrary: View {
         return best.keys.sorted().compactMap { key in
             best[key].map { String(format: "%@ %g Gb/s", key, $0) }
         }.joined(separator: " · ")
+    }
+}
+
+private struct CableSessions: View {
+    let monitor: Monitor
+    let profileID: UUID
+    let compact: Bool
+
+    var body: some View {
+        if let profile = monitor.cables.profiles.first(where: { $0.id == profileID }) {
+            Text(tr("{0} · {1} observed sessions", profile.name, profile.records.count)).font(.headline)
+            Text(tr("The most recent 200 sessions are saved on this Mac.")).font(.caption).foregroundStyle(.secondary)
+            ForEach(profile.records.reversed()) { record in
+                VStack(alignment: .leading, spacing: 7) {
+                    Text(localDate(record.started, date: .abbreviated, time: .standard)).fontWeight(.medium)
+                    Text(tr("{0} · {1} s observed", record.portID, Int(record.lastSeen.timeIntervalSince(record.started))))
+                    if !record.speedLabel.isEmpty { Text(record.speedLabel) }
+                    if let resistance = record.resistanceMilliohms {
+                        Text(String(format: tr("Cable estimate %.1f mΩ"), resistance))
+                    }
+                    Text(record.failures.map { tr("{0} fault counter increments", $0) } ?? tr("No comparable fault counters"))
+                        .foregroundStyle(.secondary)
+                    if !record.capabilities.isEmpty || !record.increments.isEmpty {
+                        DisclosureGroup(tr("Capabilities and counters")) {
+                            let counters = record.increments.keys.sorted().map {
+                                HardwareField($0, record.increments[$0].map(String.init))
+                            }
+                            Readings(section: .init(tr("Connection details"), record.capabilities + counters), compact: compact)
+                        }
+                    }
+                }
+                Divider()
+            }
+        }
     }
 }
 
@@ -173,7 +234,7 @@ struct CableMeter: View {
     @State private var error = false
 
     var body: some View {
-        let sameConnection = attachment != nil && monitor.cables.current[portID]?.id == attachment
+        let sameConnection = attachment != nil && monitor.cableInventory.attachments[portID] == attachment
         VStack(alignment: .leading, spacing: 14) {
             Text(tr("Cable resistance · {0}", portID)).font(.title2.bold())
             Text(tr("Enter simultaneous meter readings at both cable ends. Use measured volts and current. PD ratings cannot measure voltage drop."))

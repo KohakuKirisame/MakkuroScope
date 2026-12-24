@@ -61,12 +61,12 @@ struct PetView: View {
             if !preferences.pins.isEmpty {
                 VStack(spacing: 0) {
                     ForEach(preferences.pins, id: \.self) { id in
-                        let metric = monitor.metrics.first { $0.id == id }
+                        let metric = monitor.metricOptions.first { $0.id == id }
                         HStack(spacing: 6) {
                             Text(verbatim: label(id, metric)).foregroundStyle(.secondary)
                                 .lineLimit(1).minimumScaleFactor(0.8)
                             Spacer(minLength: 0)
-                            Text(verbatim: metric?.text ?? "—").monospacedDigit().fontWeight(.semibold)
+                            LiveMetricText(monitor: monitor, id: id).fontWeight(.semibold)
                                 .lineLimit(1).layoutPriority(1)
                         }
                         .frame(height: 19)

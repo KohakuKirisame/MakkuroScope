@@ -62,3 +62,19 @@ import Testing
     #expect(SystemIOReader.unsignedCounter(NSNumber(value: true)) == nil)
     #expect(SystemIOReader.unsignedCounter("120") == nil)
 }
+
+@Test func customSamplingAcceptsDecimalSeparatorsAndKeepsAValidCadence() {
+    let fr = Locale(identifier: "fr")
+    let en = Locale(identifier: "en")
+    #expect(SamplingInterval.standard == 2)
+    #expect(SamplingInterval.parse(" 0,5 ", locale: fr) == 0.5)
+    #expect(SamplingInterval.parse("2.7", locale: en) == 2.7)
+    #expect(SamplingInterval.parse("12,36", locale: fr) == 12.4)
+    #expect(SamplingInterval.parse("60", locale: en) == 60)
+    for invalid in ["", "0", "0.49", "-1", "3s", "1,000", "60.1", "NaN", "inf"] {
+        #expect(SamplingInterval.parse(invalid, locale: en) == nil)
+    }
+    #expect(SamplingInterval.validated(.infinity) == nil)
+    #expect(SamplingInterval.maximumGap(for: 60) == 90)
+    #expect(SamplingInterval.maximumGap(for: 2, minimum: 3) == 3)
+}

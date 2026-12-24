@@ -7,13 +7,25 @@ import GriefSeed
 
 struct PowerInspector: View {
     let monitor: Monitor
+    let compact: Bool
+
+    var body: some View {
+        LiveSnapshot(monitor: monitor) { snapshot in
+            if let power = snapshot.power {
+                PowerReadings(monitor: monitor, power: power, compact: compact)
+            } else {
+                Text(tr("Power data unavailable"))
+            }
+        }
+    }
+}
+
+private struct PowerReadings: View {
+    let monitor: Monitor
     let power: Power
     let compact: Bool
     @State private var selected = "battery-net"
 
-    private var plots: [String] {
-        monitor.trends.filter { !$0.value.points.isEmpty }.keys.sorted()
-    }
     private func title(_ id: String) -> String {
         if id == "battery-level" { return tr("Battery charge") }
         if id == "battery-temperature" { return tr("Battery temperature") }
@@ -58,11 +70,12 @@ struct PowerInspector: View {
             }
             if power.channels.isEmpty { Text(tr("No live meters reported.")).foregroundStyle(.secondary) }
         }
+        let plots = monitor.trends.filter { !$0.value.points.isEmpty }.keys.sorted()
         if let id = plots.contains(selected) ? selected : plots.first, let series = monitor.trends[id] {
             VStack(alignment: .leading, spacing: 12) {
-                Picker(tr("Series"), selection: Binding(get: { id }, set: { selected = $0 })) {
-                    ForEach(plots, id: \.self) { Text(translated(title($0))).tag($0) }
-                }
+                PowerSeriesPicker(options: plots.map { .init(id: $0, title: translated(title($0))) },
+                                  displayedID: id, selected: $selected)
+                    .equatable()
                 if let channel = monitor.channels[id] {
                     Text(translated(channel.direction) + " · " + translated(channel.source)).font(.caption).foregroundStyle(.secondary)
                 }
@@ -118,5 +131,27 @@ struct PowerInspector: View {
     private func number(_ value: Double?, _ unit: String) -> String {
         guard let value else { return tr("Unavailable") }
         return String(format: unit == "Wh" ? "%.4f %@" : "%.2f %@", value, unit)
+    }
+}
+
+// Keep an open menu intact when only the chart samples change.
+private struct PowerSeriesPicker: View, Equatable {
+    struct Option: Identifiable, Equatable {
+        let id: String
+        let title: String
+    }
+
+    let options: [Option]
+    let displayedID: String
+    @Binding var selected: String
+
+    nonisolated static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.displayedID == rhs.displayedID && lhs.options == rhs.options
+    }
+
+    var body: some View {
+        Picker(tr("Series"), selection: Binding(get: { displayedID }, set: { selected = $0 })) {
+            ForEach(options) { Text($0.title).tag($0.id) }
+        }
     }
 }

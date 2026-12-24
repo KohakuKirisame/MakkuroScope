@@ -1738,3 +1738,10 @@
 "USB revision (BCD)" = "USB バージョン（BCD）";
 "USB configuration count" = "USB 構成数";
 "USB speed code" = "USB 速度コード";
+"General" = "一般";
+"Sampling interval" = "計測間隔";
+"seconds" = "秒";
+"Presets" = "プリセット";
+"Enter a value from {0} to 60 seconds." = "{0}～60 秒の範囲で入力してください。";
+"From {0} to 60 seconds, in {1} second steps. Manual refresh and hardware changes update immediately." = "{0}～60 秒の範囲で {1} 秒単位で設定できます。手動更新や機器の抜き差し時にはすぐに計測します。";
+"Short intervals use more power. Long intervals can miss brief changes." = "間隔を短くすると消費電力が増えます。長くすると短時間の変化を見逃す場合があります。";

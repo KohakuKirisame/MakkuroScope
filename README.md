@@ -30,7 +30,11 @@ open dist/MakkuroScope.app
 
 The app starts in a window. Choose **Use Menu Bar** for an icon-only app, then click the waveform to open its panel. **Use Window** brings back the window and Dock icon. MakkuroScope remembers your choice.
 
-In **Customize**, pin and reorder readings separately for the window and popover. Choose up to three values to appear beside the menu bar icon. Remove them to keep just the icon. The app samples every two seconds and updates the USB tree on hotplug. With the panel closed, the app reads pinned sensors and power data. Recording and temperature alerts keep temperature monitoring active. Press **⌘R** for a full scan.
+In **Customize**, pin and reorder readings separately for the window and popover. Choose up to three values to appear beside the menu bar icon. Remove them to keep just the icon. With the panel closed, the app reads pinned sensors and power data. Recording and temperature alerts keep temperature monitoring active. Press **⌘R** for a full scan.
+
+Set **Settings → General → Sampling interval** to a preset or enter a value from 0.5 to 60 seconds in 0.1-second steps. Press Return or leave the field to apply it. The default is two seconds. The window, menu bar, desktop pet and Flight Recorder share this setting. Hotplug events and manual refresh still request an immediate scan. Terminal intervals, controlled experiments and usage reporting keep their own schedules.
+
+Live values and charts update independently of menus and input fields. Longer intervals save power but may miss brief events. To keep normal samples in the same segment, the diagnostic gap threshold is at least 1.5 times the sampling interval. Sleep still resets the sampling baseline.
 
 ## Language, appearance and desktop pet
 

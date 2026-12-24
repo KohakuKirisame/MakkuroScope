@@ -42,6 +42,19 @@ extension Susuwatari.Port {
     }
 }
 
+/// Resolve the latest sample only inside the part of the inspector showing this port's readings.
+struct LivePort<Content: View>: View {
+    let monitor: Monitor
+    let id: String
+    @ViewBuilder let content: (Susuwatari.Port) -> Content
+
+    var body: some View {
+        if let port = monitor.snapshot?.ports?.first(where: { $0.id == id }) {
+            content(port)
+        }
+    }
+}
+
 /// Navigate by the same physical port ID used for collection and recording.
 struct PortShortcut: View {
     let monitor: Monitor
@@ -74,49 +87,54 @@ struct PortShortcut: View {
 
 struct CardInspector: View {
     let monitor: Monitor
-    let ports: [Susuwatari.Port]
     let compact: Bool
 
     var body: some View {
-        let readers = ports.filter { $0.sdCard != nil }
+        let readers = monitor.portOptions.filter { $0.kind == .sdxc }
         if readers.isEmpty {
             ContentUnavailableView(tr("No SDXC reader reported"), systemImage: "sdcard")
         }
-        ForEach(readers) { port in
+        ForEach(readers) { reader in
             HStack {
-                Label(port.id, systemImage: "sdcard").font(.headline)
-                Text(translated(port.statusLabel)).foregroundStyle(.secondary)
+                Label(reader.id, systemImage: "sdcard").font(.headline)
+                LivePort(monitor: monitor, id: reader.id) { port in
+                    Text(translated(port.statusLabel)).foregroundStyle(.secondary)
+                }
                 Spacer()
                 Button(tr("View ports")) {
-                    monitor.portID = port.id
+                    monitor.portID = reader.id
                     monitor.page = .ports
                 }
                 .buttonStyle(.link)
             }
-            if port.connected == true {
-                MetricTiles(monitor: monitor, ids: port.trafficMetrics.map(\.id), compact: compact)
-            } else if port.connected == false {
-                Label(tr("Insert an SD card to inspect its speed class, capacity and write protection."), systemImage: "tray.and.arrow.down")
-                    .foregroundStyle(.secondary).font(.callout)
+            LivePort(monitor: monitor, id: reader.id) { port in
+                if port.connected == true {
+                    MetricTiles(monitor: monitor, ids: port.trafficMetrics.map(\.id), compact: compact)
+                } else if port.connected == false {
+                    Label(tr("Insert an SD card to inspect its speed class, capacity and write protection."), systemImage: "tray.and.arrow.down")
+                        .foregroundStyle(.secondary).font(.callout)
+                }
+                ReadingSections(items: port.sdCard?.sections ?? [], compact: compact)
             }
-            ReadingSections(items: port.sdCard?.sections ?? [], compact: compact)
         }
     }
 }
 
 struct DisplayInspector: View {
     let monitor: Monitor
-    let snapshot: Snapshot
     let compact: Bool
 
     var body: some View {
-        let displays = snapshot.displays
-        let paths = (displays.screens ?? []).compactMap { $0.route?.port } +
-            (displays.unassignedRoutes ?? []).compactMap(\.port)
-        ForEach((snapshot.ports ?? []).filter { $0.kind == .hdmi || paths.contains($0.id) }) { port in
-            PortShortcut(monitor: monitor, port: port, displays: displays)
+        if let displays = monitor.displayInventory {
+            let paths = (displays.screens ?? []).compactMap { $0.route?.port } +
+                (displays.unassignedRoutes ?? []).compactMap(\.port)
+            LiveSnapshot(monitor: monitor) { snapshot in
+                ForEach((snapshot.ports ?? []).filter { $0.kind == .hdmi || paths.contains($0.id) }) { port in
+                    PortShortcut(monitor: monitor, port: port, displays: displays)
+                }
+            }
+            if displays.screens == nil { Text(tr("Display modes unavailable")) }
+            ReadingSections(items: displays.sections, compact: compact)
         }
-        if displays.screens == nil { Text(tr("Display modes unavailable")) }
-        ReadingSections(items: displays.sections, compact: compact)
     }
 }

@@ -98,11 +98,11 @@ struct PetSettingsView: View {
                 Button(tr("Reset")) { preferences.pins = PetPreferences.defaults }
             }
             ForEach(preferences.pins, id: \.self) { id in
-                let metric = monitor.metrics.first { $0.id == id }
+                let metric = monitor.metricOptions.first { $0.id == id }
                 HStack(spacing: 5) {
                     Text(translated(metric?.name ?? id)).lineLimit(1).help(translated(metric?.name ?? id))
                     Spacer(minLength: 0)
-                    Text(metric?.text ?? "—").monospacedDigit().foregroundStyle(.secondary).layoutPriority(1)
+                    LiveMetricText(monitor: monitor, id: id).foregroundStyle(.secondary).layoutPriority(1)
                     Button { move(id, step: -1) } label: { Image(systemName: "chevron.up") }
                         .disabled(id == preferences.pins.first).help(tr("Move up")).accessibilityLabel(tr("Move up"))
                     Button { move(id, step: 1) } label: { Image(systemName: "chevron.down") }
@@ -113,7 +113,7 @@ struct PetSettingsView: View {
                 .font(.callout)
             }
             Menu {
-                let groups = Dictionary(grouping: monitor.metrics, by: \.section)
+                let groups = Dictionary(grouping: monitor.metricOptions, by: \.section)
                 ForEach(groups.keys.sorted(), id: \.self) { group in
                     Menu(translated(group)) {
                         ForEach(groups[group] ?? []) { metric in

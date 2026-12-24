@@ -105,13 +105,10 @@ struct ReadingSections: View {
 
 struct PortInspector: View {
     let monitor: Monitor
-    let snapshot: Snapshot
     let compact: Bool
-    @State private var testPresented = false
-    @State private var measuredConnection: UUID?
 
     var body: some View {
-        let ports = snapshot.ports ?? []
+        let ports = monitor.portOptions
         if let port = ports.first(where: { $0.id == monitor.portID }) ?? ports.first {
             HStack {
                 Picker(tr("Connector"), selection: Binding(get: { port.id }, set: { monitor.portID = $0 })) {
@@ -125,59 +122,83 @@ struct PortInspector: View {
                 Spacer()
                 if port.kind == .sdxc {
                     Button(tr("SD cards")) { monitor.portID = port.id; monitor.page = .cards }
-                } else if port.kind == .hdmi || snapshot.displays.screens?.contains(where: { $0.route?.port == port.id }) == true {
+                } else if port.kind == .hdmi || monitor.displayInventory?.screens?.contains(where: { $0.route?.port == port.id }) == true {
                     Button(tr("Displays")) { monitor.page = .displays }
-                } else if let id = port.usbUplink?.connector, ports.contains(where: { $0.id == id }) {
-                    Button(id) { monitor.portID = id }
-                }
-            }
-            if port.kind.acceptsCable, let issue = monitor.archiveIssue { Text(translated(issue)).foregroundStyle(.orange) }
-            if port.connected == true && port.kind.acceptsCable {
-                ProfileAssignment(monitor: monitor, portID: port.id)
-                    .id(monitor.cables.current[port.id]?.id)
-            }
-            ForEach(port.diagnostics, id: \.self) { message in
-                Label(translated(message), systemImage: "exclamationmark.triangle")
-                    .foregroundStyle(.orange)
-            }
-            if port.connected == true && port.kind.usesAccessoryManager {
-                let info = [port.cable?.productType.map { translated($0) },
-                            port.cable?.ratedPowerWatts.map { String(format: tr("%g W declared"), $0) },
-                            port.connection?.powerRole.map { translated($0) },
-                            port.connection?.orientation.map { translated($0) }].compactMap { $0 }
-                Text(info.joined(separator: " · ")).font(.headline)
-            }
-            if port.kind.usesAccessoryManager { stability(port) }
-            if port.connected == true && port.kind.usesAccessoryManager {
-                if port.cable == nil {
-                    Text(tr("No cable declaration reported. Active links show demonstrated signaling rates."))
-                        .font(.callout).foregroundStyle(.secondary)
-                }
-                if !compact {
-                    Button(tr("Estimate cable resistance…")) {
-                        measuredConnection = monitor.cables.current[port.id]?.id
-                        testPresented = true
-                    }
-                        .sheet(isPresented: $testPresented) {
-                            CableMeter(monitor: monitor, portID: port.id,
-                                       attachment: measuredConnection)
+                } else if port.kind == .ethernet {
+                    LivePort(monitor: monitor, id: port.id) { current in
+                        if let id = current.usbUplink?.connector, ports.contains(where: { $0.id == id }) {
+                            Button(id) { monitor.portID = id }
                         }
+                    }
                 }
             }
-            if port.connected == true && !port.trafficMetrics.isEmpty {
-                MetricTiles(monitor: monitor, ids: port.trafficMetrics.map(\.id), compact: compact)
+            PortDetails(monitor: monitor, port: port, compact: compact)
+        } else {
+            ContentUnavailableView(tr("Port data unavailable"), systemImage: "cable.connector")
+        }
+    }
+}
+
+private struct PortDetails: View {
+    let monitor: Monitor
+    let port: PortOption
+    let compact: Bool
+    @State private var testPresented = false
+    @State private var measuredConnection: UUID?
+
+    var body: some View {
+        if port.kind.acceptsCable {
+            if let issue = monitor.archiveIssue { Text(translated(issue)).foregroundStyle(.orange) }
+            if let attachment = monitor.cableInventory.attachments[port.id] {
+                ProfileAssignment(monitor: monitor, portID: port.id).id(attachment)
             }
-            ReadingSections(items: port.detailSections.filter { !["Diagnostics", "Measured traffic"].contains($0.title) }, compact: compact)
-            ForEach((snapshot.displays.screens ?? []).indices, id: \.self) { index in
-                if let display = snapshot.displays.screens?[index], display.route?.port == port.id {
-                    Readings(section: display.section, compact: compact)
-                }
+        }
+        LivePort(monitor: monitor, id: port.id) { current in connection(current) }
+        if !compact, port.kind.usesAccessoryManager, let attachment = monitor.cableInventory.attachments[port.id] {
+            Button(tr("Estimate cable resistance…")) {
+                measuredConnection = attachment
+                testPresented = true
             }
+            .sheet(isPresented: $testPresented) {
+                CableMeter(monitor: monitor, portID: port.id, attachment: measuredConnection)
+            }
+        }
+        LivePort(monitor: monitor, id: port.id) { current in
+            let traffic = current.trafficMetrics
+            if current.connected == true && !traffic.isEmpty {
+                MetricTiles(monitor: monitor, ids: traffic.map(\.id), compact: compact)
+            }
+            ReadingSections(items: current.detailSections.filter { !["Diagnostics", "Measured traffic"].contains($0.title) }, compact: compact)
+        }
+        let displays = monitor.displayInventory?.screens ?? []
+        ForEach(displays.indices, id: \.self) { index in
+            if displays[index].route?.port == port.id {
+                Readings(section: displays[index].section, compact: compact)
+            }
+        }
+        LiveSnapshot(monitor: monitor) { snapshot in
             ForEach((snapshot.ports ?? []).filter { $0.usbUplink?.connector == port.id }) { adapter in
                 PortShortcut(monitor: monitor, port: adapter, displays: snapshot.displays)
             }
-        } else {
-            ContentUnavailableView(tr("Port data unavailable"), systemImage: "cable.connector")
+        }
+    }
+
+    @ViewBuilder private func connection(_ port: Susuwatari.Port) -> some View {
+        ForEach(port.diagnostics, id: \.self) { message in
+            Label(translated(message), systemImage: "exclamationmark.triangle")
+                .foregroundStyle(.orange)
+        }
+        if port.connected == true && port.kind.usesAccessoryManager {
+            let info = [port.cable?.productType.map { translated($0) },
+                        port.cable?.ratedPowerWatts.map { String(format: tr("%g W declared"), $0) },
+                        port.connection?.powerRole.map { translated($0) },
+                        port.connection?.orientation.map { translated($0) }].compactMap { $0 }
+            Text(info.joined(separator: " · ")).font(.headline)
+        }
+        if port.kind.usesAccessoryManager { stability(port) }
+        if port.connected == true && port.kind.usesAccessoryManager && port.cable == nil {
+            Text(tr("No cable declaration reported. Active links show demonstrated signaling rates."))
+                .font(.callout).foregroundStyle(.secondary)
         }
     }
 

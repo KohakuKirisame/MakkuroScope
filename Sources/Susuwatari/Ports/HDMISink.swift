@@ -4,7 +4,7 @@ import Foundation
 
 /// Capabilities advertised by the sink visible to macOS, possibly through
 /// an adapter. EDID contains neither a cable certification nor a live rate.
-public struct HDMISink: Encodable, Sendable {
+public struct HDMISink: Encodable, Equatable, Sendable {
     public let blocks: [String]
     public let maximumTMDSClockMHz: Int?
     public let maximumTMDSCharacterRateMHz: Int?
