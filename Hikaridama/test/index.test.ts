@@ -181,12 +181,32 @@ it("serves crawlable localized product pages, keeping data and report pages out 
 		expect(html).toContain('hreflang="zh-Hans" href="' + service + '/zh"');
 		expect(html).toContain('hreflang="en" href="' + service + '/"');
 		const metadata = /type="application\/ld\+json">([^<]+)<\/script>/.exec(html);
+		const releases = "https://github.com/KohakuKirisame/MakkuroScope/releases";
+		const storageShots = ["sdxc", "random", "latency"];
 		expect(JSON.parse(metadata?.[1] ?? "null")).toMatchObject({
 			"@type": "SoftwareApplication",
-			downloadUrl: "https://github.com/KohakuKirisame/MakkuroScope/releases/latest",
+			softwareVersion: "1.0.4",
+			releaseNotes: releases + "/tag/v1.0.4",
+			downloadUrl: releases + "/latest",
+			screenshot: expect.arrayContaining(
+				storageShots.map((name) => service + "/screens/" + name + ".png"),
+			),
 			isAccessibleForFree: true,
 			url: service + route,
 		});
+		expect(html.match(/class="ts-button" href="[^"]+"/g)).toEqual([
+			'class="ts-button" href="' + releases + '/latest"',
+			'class="ts-button" href="' + releases + '/latest"',
+		]);
+		expect(html).toContain('href="' + releases + '/tag/v1.0.4"');
+		expect(html).toContain(
+			lang === "en" ? "Test SD cards and external drives" : "测试 SD 卡和外置硬盘",
+		);
+		expect(html).toContain('href="#storage"');
+		for (const name of storageShots) {
+			expect(html).toContain('aria-controls="note-' + name + " view-" + name + '"');
+			expect(html).toContain('src="/screens/' + name + '.png"');
+		}
 		expect(html).toContain('href="https://github.com/KohakuKirisame/MakkuroScope/issues/new"');
 		expect(html.indexOf('id="usage"')).toBeGreaterThan(0);
 		expect(html.indexOf('id="usage"')).toBeLessThan(html.indexOf('id="inspect"'));

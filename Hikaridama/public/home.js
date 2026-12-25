@@ -31,28 +31,30 @@ document.addEventListener("keydown", (event) => {
 	}
 });
 
-const controls = [...document.querySelectorAll("[data-select]")];
-function select(active) {
-	for (const control of controls) {
-		const name = control.dataset.select;
-		const selected = control === active;
-		control.setAttribute("aria-expanded", String(selected));
-		byID("view-" + name).hidden = byID("note-" + name).hidden = !selected;
-	}
-}
-controls.forEach((control, index) => {
-	control.onclick = () => select(control);
-	control.onkeydown = (event) => {
-		const offset = { ArrowUp: -1, ArrowDown: 1 }[event.key];
-		if (!offset) {
-			return;
+for (const example of document.querySelectorAll(".example")) {
+	const controls = [...example.querySelectorAll("[data-select]")];
+	function select(active) {
+		for (const control of controls) {
+			const name = control.dataset.select;
+			const selected = control === active;
+			control.setAttribute("aria-expanded", String(selected));
+			byID("view-" + name).hidden = byID("note-" + name).hidden = !selected;
 		}
-		event.preventDefault();
-		const next = controls[(index + offset + controls.length) % controls.length];
-		next.focus();
-		select(next);
-	};
-});
+	}
+	controls.forEach((control, index) => {
+		control.onclick = () => select(control);
+		control.onkeydown = (event) => {
+			const offset = { ArrowUp: -1, ArrowDown: 1 }[event.key];
+			if (!offset) {
+				return;
+			}
+			event.preventDefault();
+			const next = controls[(index + offset + controls.length) % controls.length];
+			next.focus();
+			select(next);
+		};
+	});
+}
 
 const shots = [...document.querySelectorAll("[data-shot]")];
 const dialog = document.querySelector("dialog");

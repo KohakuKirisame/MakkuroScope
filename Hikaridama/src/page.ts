@@ -3,8 +3,7 @@ import { discovery } from "./search.ts";
 import logo from "../../Resources/AppIcon.svg?url&no-inline";
 import { icon } from "./artwork.ts";
 import { homepage } from "./home.ts";
-
-const repo = "https://github.com/KohakuKirisame/MakkuroScope";
+import { downloadUrl, repo } from "./release.ts";
 
 export function page(path: string, nonce: string) {
 	const home = path === "/" || path === "/zh";
@@ -17,13 +16,13 @@ export function page(path: string, nonce: string) {
 	const root = zh ? "/zh" : "/";
 	const other = (zh ? "" : "/zh") + (home ? "" : "/diagnostics") || "/";
 	const title = home
-		? t("USB-C cable and port inspector for Mac", "Mac 接口与线缆检测")
+		? t("Mac USB-C inspector and drive speed test", "Mac 接口、线缆与存储测速")
 		: share
 			? "Shared diagnostic summary"
 			: t("Hardware diagnostics", "硬件诊断");
 	const description = t(
-		"Inspect USB-C power delivery, cable ratings and negotiated link speeds on your Mac. Free and fully open source for Apple silicon.",
-		"查看 Mac 的 USB-C 充电协议、线缆规格和协商速率。适用于 Apple 芯片 Mac，免费且全部开源。",
+		"Check USB-C power and link speeds on your Mac. Inspect SD cards and test external drives for sequential throughput, random IOPS and latency. Free and open source.",
+		"查看 Mac 的 USB-C 供电、线缆规格和协商速率。检查 SD 卡，测量外置存储的顺序读写速度、随机 IOPS 和延迟。免费开源。",
 	);
 	const brand = `<a class="brand" href="${root}" rel="home"><img src="${logo}" width="42" height="42" alt="">MakkuroScope</a>`;
 	return `<!doctype html>
@@ -32,7 +31,7 @@ export function page(path: string, nonce: string) {
 <title>MakkuroScope · ${title}</title>
 <meta name="theme-color" content="#081314">
 <link rel="icon" type="image/svg+xml" href="${logo}">
-${home ? discovery(zh, repo, title, description, nonce) : '<meta name="robots" content="noindex,nofollow">'}
+${home ? discovery(zh, title, description, nonce) : '<meta name="robots" content="noindex,nofollow">'}
 <link rel="preload" as="font" type="font/woff2" crossorigin href="/figtree.woff2">
 <link rel="stylesheet" href="/site.css">
 ${home ? `<script nonce="${nonce}" type="module" src="/home.js"></script>` : ""}
@@ -46,6 +45,7 @@ ${home ? `<script nonce="${nonce}" type="module" src="/home.js"></script>` : ""}
 		home
 			? `<nav id="nav" aria-label="${t("Sections", "页面导航")}">
  <a href="#inspect">${t("Inspect", "协议检测")}</a>
+ <a href="#storage">${t("Storage", "存储测试")}</a>
  <a href="#compare">${t("Compare", "对比")}</a>
  <a href="#pet">${t("Desktop pet", "桌宠")}</a>
  <a href="#usage">${t("Statistics", "使用统计")}</a>
@@ -59,11 +59,11 @@ ${home ? `<script nonce="${nonce}" type="module" src="/home.js"></script>` : ""}
  </div>
 </header>
 <main id="main">
-${home ? homepage(t, repo) : share ? summary : diagnostics(t, root)}
+${home ? homepage(t) : share ? summary : diagnostics(t, root)}
 <noscript><p class="wrap">${t("Enable JavaScript to view interactive examples and community data.", "启用 JavaScript 即可查看交互示例和社区数据。")}</p></noscript>
 </main>
 <footer><div class="wrap foot">${brand}
-<nav aria-label="${t("Project", "项目")}"><a href="${repo}/releases/latest">${t("Download", "下载")}</a>
+<nav aria-label="${t("Project", "项目")}"><a href="${downloadUrl}">${t("Download", "下载")}</a>
 <a href="${repo}">GitHub</a><a href="${repo}/issues">Issues</a>
 <a href="${repo}/tree/main/Hikaridama">${t("Site source", "网站源码")}</a>
 <a href="${repo}/blob/main/LICENSE">AGPL-3.0-only</a></nav></div></footer>

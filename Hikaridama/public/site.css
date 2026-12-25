@@ -278,6 +278,24 @@ nav a,
 .pitch > * {
 	pointer-events: auto;
 }
+.release-link {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.6em;
+	margin-bottom: 1.2rem;
+	color: #c1d9d7;
+	font-size: clamp(0.82rem, 1.18vw, 0.96rem);
+	font-weight: 540;
+}
+.release-link strong {
+	color: var(--mint);
+	border-right: 1px solid #416366;
+	padding-right: 0.65em;
+	font-variant-numeric: tabular-nums;
+}
+.release-link .icon {
+	width: 1em;
+}
 h1,
 h2,
 h3 {
@@ -681,9 +699,41 @@ h3 {
 	top: 76.8%;
 	height: 8.6%;
 }
+[data-shot="sdxc"] .still::after {
+	top: 77.5%;
+	height: 10.4%;
+}
+[data-shot="random"] .still::after {
+	top: 77.5%;
+	left: 23%;
+	width: 25%;
+	height: 8.6%;
+}
+[data-shot="latency"] .still::after {
+	top: 64.2%;
+	left: 26%;
+	width: 23%;
+	height: 12.2%;
+}
+.storage-note {
+	max-width: 88ch;
+	margin-top: 2rem;
+	font-size: 0.9rem;
+}
+@media (min-width: 761px) {
+	#storage .example {
+		grid-template-columns: minmax(0, 1fr) 37%;
+	}
+	#storage .panels {
+		grid-column: 1;
+		grid-row: 1;
+	}
+	#storage .choices {
+		grid-column: 2;
+	}
+}
 .terminal {
 	padding-block: clamp(46px, 6vw, 90px) var(--gap);
-	border-top: 1px solid var(--border);
 }
 .split {
 	grid-template-columns: minmax(0, 1fr) minmax(0, 1.14fr);

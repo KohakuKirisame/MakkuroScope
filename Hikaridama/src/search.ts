@@ -1,13 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { downloadUrl, releaseNotes, repo, version } from "./release.ts";
+
 // Use the public origin even when the Worker is requested through another host.
 const origin = "https://makkuroscope.app";
-export function discovery(
-	zh: boolean,
-	repo: string,
-	title: string,
-	description: string,
-	nonce: string,
-) {
+export function discovery(zh: boolean, title: string, description: string, nonce: string) {
 	const url = origin + (zh ? "/zh" : "/");
 	const image = origin + (zh ? "/preview-zh.png" : "/preview.png");
 	const app = {
@@ -17,13 +13,22 @@ export function discovery(
 		url,
 		description,
 		image,
-		screenshot: ["overview", "contract", "links", "power", "cables"].map(
-			(name) => origin + "/screens/" + name + ".png",
-		),
+		screenshot: [
+			"overview",
+			"contract",
+			"links",
+			"power",
+			"cables",
+			"sdxc",
+			"random",
+			"latency",
+		].map((name) => origin + "/screens/" + name + ".png"),
 		applicationCategory: "UtilitiesApplication",
 		operatingSystem: "macOS 14+",
 		processorRequirements: "Apple silicon",
-		downloadUrl: repo + "/releases/latest",
+		softwareVersion: version,
+		releaseNotes,
+		downloadUrl,
 		license: repo + "/blob/main/LICENSE",
 		isAccessibleForFree: true,
 		offers: { "@type": "Offer", price: 0, priceCurrency: "USD" },
