@@ -24,14 +24,17 @@ enum PortCollector {
     private static let hpmKeys = ["BuiltIn", "ConnectionUUID", "PortTypeDescription", "PortType", "PortNumber", "ConnectionActive",
         "TransportsActive", "TransportsSupported", "TransportsProvisioned", "TransportsUnauthorized", "PlugOrientation",
         "ConnectionCount", "Plug Event Count", "Overcurrent Count", "Pin Configuration", "DisplayPortPinAssignment",
-        "LDCM_LiquidDetected", "LDCM_MitigationsEnabled", "LDCM_StateDescription", "LDCM_MeasurementStatusDescription",
+        "LDCM_LiquidDetected", "LDCM_MitigationsEnabled", "LDCM_StateDescription",
         "UserAuthorizationStatusDescription", "ActiveCable", "OpticalCable", "Error Count", "Reset Count",
-        "Unexpected Disconnect Count", "PowerRoleDescription", "DataRoleDescription"]
+        "Unexpected Disconnect Count"]
+    // These lists serve the live port model. Sibyl queries its own discovery probes.
+    private static let ccKeys = ["Active", "TransportStateDescription", "Vendor ID (SOP1)", "Product ID (SOP1)"]
     private static let transportKeys = ["Active", "DataRateDescription", "GenerationDescription", "SuperSpeedSignalingDescription",
         "Tunneled", "TRM_TransportRestricted", "LinkRateDescription", "LaneCount", "MaxLaneCount", "SinkCount", "DFP Type Description",
-        "TunneledTransportsProvisioned", "TunneledTransportsSupported", "PowerRoleDescription", "DataRoleDescription",
-        "DataRole", "PortDataRoleDescription", "RoleDescription", "DriverStatusDescription", "HPD_StateDescription", "Specification Revision", "TransportStateDescription", "Vendor ID (SOP1)", "Product ID (SOP1)"]
-    private static let sopKeys = ["ComponentName", "Metadata", "Specification Revision", "Serial Number"]
+        "TunneledTransportsProvisioned", "TunneledTransportsSupported", "DataRole", "RoleDescription",
+        "DriverStatusDescription", "HPD_StateDescription"]
+    private static let sopKeys = ["ComponentName", "Metadata", "Specification Revision"]
+    private static let markerKeys = sopKeys + ["Serial Number"]
 
     private static func properties(_ entry: RegistryEntry, keys: [String]) -> [String: Any] {
         var result: [String: Any] = [:]
@@ -40,9 +43,8 @@ enum PortCollector {
     }
     private static func records(_ service: String, keys: [String]) -> [Record] {
         RegistryEntry.collect(service) { entry in
-            let p = properties(entry, keys: identityKeys + keys)
-            guard let identity = PortIdentity.parse(p, parent: true) else { return nil }
-            return Record(identity: identity, properties: p)
+            guard let identity = PortIdentity.parse(properties(entry, keys: identityKeys), parent: true) else { return nil }
+            return Record(identity: identity, properties: properties(entry, keys: keys))
         } ?? []
     }
     static func unique(_ rows: [Record]) -> [PortIdentity: [String: Any]] {
@@ -57,14 +59,14 @@ enum PortCollector {
         }) else { return nil }
         let hpm = unique(roster)
         guard !hpm.isEmpty else { return nil }
-        let cc = unique(records("IOPortTransportStateCC", keys: transportKeys))
-        let pd = unique(records("IOPortFeaturePowerSource", keys: ["Active", "PowerSourceName", "WinningPowerSourceOption"]).filter {
+        let cc = unique(records("IOPortTransportStateCC", keys: ccKeys))
+        let pd = unique(records("IOPortFeaturePowerSource", keys: ["PowerSourceName", "WinningPowerSourceOption"]).filter {
             PortValue.text($0.properties["PowerSourceName"]) == "USB-PD"
         })
         let sop = unique(records("IOPortTransportComponentCCUSBPDSOP", keys: sopKeys).filter {
             PortValue.text($0.properties["ComponentName"]) == "SOP"
         })
-        let sopPrime = unique(records("IOPortTransportComponentCCUSBPDSOPp", keys: sopKeys).filter {
+        let sopPrime = unique(records("IOPortTransportComponentCCUSBPDSOPp", keys: markerKeys).filter {
             PortValue.text($0.properties["ComponentName"]) == "SOP'"
         })
         let sopDoublePrime = unique(records("IOPortTransportComponentCCUSBPDSOPpp", keys: sopKeys).filter {

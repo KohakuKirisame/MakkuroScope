@@ -22,19 +22,26 @@ enum PortThunderbolt {
         let partner: Adapter?
         let pairedAdapter: Int?
     }
-    private static let keys = ["Adapter Type", "Socket ID", "Port Number", "Dual-Link Port", "Current Link Width", "Current Link Speed",
-                               "Supported Link Width", "Supported Link Speed", "Target Link Width", "Target Link Speed", "Thunderbolt Version"]
+    private static let keys = ["Socket ID", "Dual-Link Port", "Current Link Width", "Current Link Speed",
+                               "Supported Link Width", "Supported Link Speed", "Target Link Width", "Target Link Speed"]
     static func capture() -> [PortIdentity: Physical] {
         let adapters: [Adapter] = RegistryEntry.collect("IOThunderboltPort") { entry in
-            var p: [String: Any] = [:]
-            for key in keys { if let value = entry.property(key) { p[key] = value } }
-            guard PortValue.int(p["Adapter Type"]) == 1, let number = PortValue.int(p["Port Number"]),
-                  let router = router(of: entry.handle) else { return nil }
-            return Adapter(router: router, number: number, dual: PortValue.int(p["Dual-Link Port"]),
-                           socket: PortValue.text(p["Socket ID"]).flatMap(Int.init), properties: p)
+            readAdapter(property: entry.property, router: { router(of: entry.handle) })
         } ?? []
         return associate(adapters)
     }
+
+    static func readAdapter(property: (String) -> Any?, router: () -> Router?) -> Adapter? {
+        // Only physical lane adapters need a parent walk and link registers.
+        guard PortValue.int(property("Adapter Type")) == 1,
+              let number = PortValue.int(property("Port Number")),
+              let router = router() else { return nil }
+        var p: [String: Any] = [:]
+        for key in keys { if let value = property(key) { p[key] = value } }
+        return Adapter(router: router, number: number, dual: PortValue.int(p["Dual-Link Port"]),
+                       socket: PortValue.text(p["Socket ID"]).flatMap(Int.init), properties: p)
+    }
+
     static func associate(_ adapters: [Adapter]) -> [PortIdentity: Physical] {
         let hosts = adapters.filter { $0.router.route == 0 && ($0.socket ?? 0) > 0 }
         let grouped = Dictionary(grouping: hosts, by: { PortIdentity(kind: .usbC, number: $0.socket!) })

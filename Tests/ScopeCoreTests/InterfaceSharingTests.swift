@@ -56,6 +56,16 @@ private actor SurveyMock {
     #expect(!disabled.enabled && !disabled.busy)
 }
 
+@Test func interfaceDiscoveryKeepsCCProbesBeyondTheLivePortReadings() throws {
+    let service = "IOPortTransportStateCC"
+    let keys = ["Active", "LaneCount", "MaxLaneCount", "Specification Revision"]
+    let defaults = InterfaceExplorer.defaultProbes.filter { $0.service == service }
+    #expect(Set(keys).isSubset(of: Set(defaults.map(\.key))))
+    let coverage = try #require(InterfaceCoverage(family: service, keys: keys))
+    #expect(coverage.keys == keys.sorted())
+    #expect(InterfaceCoverage(family: service, keys: ["Vendor ID (SOP1)"]) == nil)
+}
+
 @Test func interfaceCoverageOmitsUnapprovedNamesAndValues() {
     #expect(InterfaceCoverage(family: "AppleSDXCSlot", keys: ["Card Present"]) != nil)
     #expect(InterfaceCoverage(family: "IOPort", keys: ["en0"]) == nil)

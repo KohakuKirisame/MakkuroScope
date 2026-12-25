@@ -81,6 +81,39 @@ import Testing
     #expect(PortRootHealth.parse(node: "AppleUSB30HubPort", path: path, statistics: [:]) == nil)
 }
 
+@Test func thunderboltReadsRegistersOnlyForPhysicalAdaptersWithARouter() throws {
+    let root = PortThunderbolt.Router(rootID: 1, registryID: 1, route: 0, upstream: nil)
+    var requested: [String] = []
+    var walks = 0
+    func read(_ properties: [String: Any], router: PortThunderbolt.Router?) -> PortThunderbolt.Adapter? {
+        requested.removeAll()
+        return PortThunderbolt.readAdapter(property: { key in
+            requested.append(key)
+            return properties[key]
+        }, router: {
+            walks += 1
+            return router
+        })
+    }
+    #expect(read(["Adapter Type": 2], router: root) == nil)
+    #expect(requested == ["Adapter Type"])
+    #expect(read(["Adapter Type": 1], router: root) == nil)
+    #expect(requested == ["Adapter Type", "Port Number"])
+    #expect(walks == 0)
+
+    let lane: [String: Any] = ["Adapter Type": 1, "Port Number": 3, "Socket ID": "2",
+                               "Dual-Link Port": 4, "Current Link Speed": 0, "Supported Link Width": 2]
+    #expect(read(lane, router: nil) == nil)
+    #expect(requested == ["Adapter Type", "Port Number"])
+    let adapter = try #require(read(lane, router: root))
+    #expect(walks == 2)
+    #expect(adapter.number == 3 && adapter.socket == 2 && adapter.dual == 4)
+    #expect(PortValue.int(adapter.properties["Current Link Speed"]) == 0)
+    #expect(adapter.properties["Current Link Width"] == nil)
+    #expect(PortValue.int(adapter.properties["Supported Link Width"]) == 2)
+    #expect(Set(requested).count == requested.count)
+}
+
 @Test func thunderboltPairsAndDirectPartnerHaveExactRootIdentity() throws {
     let root = PortThunderbolt.Router(rootID: 10, registryID: 10, route: 0, upstream: 7)
     let peer = PortThunderbolt.Router(rootID: 10, registryID: 20, route: 1, upstream: 3)
