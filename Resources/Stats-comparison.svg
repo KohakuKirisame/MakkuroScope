@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="820" height="752" viewBox="0 0 820 752" role="img" aria-labelledby="usage-title usage-description">
+<title id="usage-title">MakkuroScope 1.0.3 vs Stats 3.1.5 · Menu bar resource use</title>
+<desc id="usage-description">Main process, two 60-second runs on an M5 Pro, menu bar panels closed. MakkuroScope with pet off: 0.52% of one CPU core, 23.0 MiB median physical footprint, 0.50 interrupt wakeups per second. MakkuroScope with pet on: 0.56% of one CPU core, 29.3 MiB median physical footprint, 0.50 interrupt wakeups per second. Stats defaults: 1.55% of one CPU core, 40.8 MiB median physical footprint, 6.02 interrupt wakeups per second.</desc>
+<rect x="0" y="0" width="820" height="752" rx="22" fill="#F6F9F9"/>
+<g font-family="-apple-system, BlinkMacSystemFont, Segoe UI, Helvetica Neue, Arial, PingFang SC, Microsoft YaHei, sans-serif" style="font-variant-numeric:tabular-nums">
+<rect x="34" y="32" width="9" height="34" rx="4" fill="#006C60"/>
+<text x="58" y="62" text-anchor="start" fill="#14222B" font-size="36" font-weight="700" letter-spacing="-0.9">MakkuroScope 1.0.3 vs Stats 3.1.5</text>
+<text x="35" y="103" text-anchor="start" fill="#465C63" font-size="22" font-weight="500" letter-spacing="0">Apple M5 Pro  ·  macOS 27.4  ·  2 × 60 s</text>
+<text x="785" y="103" text-anchor="end" fill="#465C63" font-size="22" font-weight="500" letter-spacing="0">Menu bar  /  菜单栏</text>
+<path d="M34 131L786 131" stroke="#D2E0DF" stroke-width="1"/>
+<text x="35" y="169" text-anchor="start" fill="#14222B" font-size="26" font-weight="650" letter-spacing="-0.35">CPU usage  /  CPU 占用</text>
+<text x="785" y="168" text-anchor="end" fill="#465C63" font-size="21" font-weight="500" letter-spacing="0">Mean · 单核平均值</text>
+<text x="35" y="209" text-anchor="start" fill="#14222B" font-size="23" font-weight="550" letter-spacing="-0.35">MakkuroScope</text>
+<rect x="240" y="192" rx="4" width="116.06" height="18" fill="#006C60"/>
+<text x="368.06" y="209" text-anchor="start" fill="#006C60" font-size="23" font-weight="650" letter-spacing="0">0.52%</text>
+<text x="51" y="249" text-anchor="start" fill="#006C60" font-size="23" font-weight="500" letter-spacing="-0.35">With pet · 桌宠</text>
+<rect x="240" y="232" rx="4" width="124.21" height="18" fill="#278E82"/>
+<text x="376.21" y="249" text-anchor="start" fill="#006C60" font-size="23" font-weight="650" letter-spacing="0">0.56%</text>
+<text x="35" y="289" text-anchor="start" fill="#14222B" font-size="23" font-weight="550" letter-spacing="-0.35">Stats</text>
+<rect x="240" y="272" rx="4" width="342.24" height="18" fill="#687B83"/>
+<text x="594.24" y="289" text-anchor="start" fill="#14222B" font-size="23" font-weight="650" letter-spacing="0">1.55%</text>
+<path d="M240 182L240 300" stroke="#AAC3C0" stroke-width="1.2"/>
+<path d="M34 318L786 318" stroke="#D2E0DF" stroke-width="1"/>
+<text x="35" y="356" text-anchor="start" fill="#14222B" font-size="26" font-weight="650" letter-spacing="-0.35">Memory  /  内存占用</text>
+<text x="785" y="355" text-anchor="end" fill="#465C63" font-size="21" font-weight="500" letter-spacing="0">Median · 物理占用中位数</text>
+<text x="35" y="396" text-anchor="start" fill="#14222B" font-size="23" font-weight="550" letter-spacing="-0.35">MakkuroScope</text>
+<rect x="240" y="379" rx="4" width="203.58" height="18" fill="#006C60"/>
+<text x="455.58" y="396" text-anchor="start" fill="#006C60" font-size="23" font-weight="650" letter-spacing="0">23.0 MiB</text>
+<text x="51" y="436" text-anchor="start" fill="#006C60" font-size="23" font-weight="500" letter-spacing="-0.35">With pet · 桌宠</text>
+<rect x="240" y="419" rx="4" width="259.30" height="18" fill="#278E82"/>
+<text x="511.3" y="436" text-anchor="start" fill="#006C60" font-size="23" font-weight="650" letter-spacing="0">29.3 MiB</text>
+<text x="35" y="476" text-anchor="start" fill="#14222B" font-size="23" font-weight="550" letter-spacing="-0.35">Stats</text>
+<rect x="240" y="459" rx="4" width="361.61" height="18" fill="#687B83"/>
+<text x="613.61" y="476" text-anchor="start" fill="#14222B" font-size="23" font-weight="650" letter-spacing="0">40.8 MiB</text>
+<path d="M240 369L240 487" stroke="#AAC3C0" stroke-width="1.2"/>
+<path d="M34 505L786 505" stroke="#D2E0DF" stroke-width="1"/>
+<text x="35" y="543" text-anchor="start" fill="#14222B" font-size="26" font-weight="650" letter-spacing="-0.35">Interrupt wakeups  /  中断唤醒</text>
+<text x="785" y="542" text-anchor="end" fill="#465C63" font-size="21" font-weight="500" letter-spacing="0">Per second · 每秒</text>
+<text x="35" y="583" text-anchor="start" fill="#14222B" font-size="23" font-weight="550" letter-spacing="-0.35">MakkuroScope</text>
+<rect x="240" y="566" rx="4" width="27.69" height="18" fill="#006C60"/>
+<text x="279.69" y="583" text-anchor="start" fill="#006C60" font-size="23" font-weight="650" letter-spacing="0">0.50/s</text>
+<text x="51" y="623" text-anchor="start" fill="#006C60" font-size="23" font-weight="500" letter-spacing="-0.35">With pet · 桌宠</text>
+<rect x="240" y="606" rx="4" width="27.69" height="18" fill="#278E82"/>
+<text x="279.69" y="623" text-anchor="start" fill="#006C60" font-size="23" font-weight="650" letter-spacing="0">0.50/s</text>
+<text x="35" y="663" text-anchor="start" fill="#14222B" font-size="23" font-weight="550" letter-spacing="-0.35">Stats</text>
+<rect x="240" y="646" rx="4" width="333.61" height="18" fill="#687B83"/>
+<text x="585.61" y="663" text-anchor="start" fill="#14222B" font-size="23" font-weight="650" letter-spacing="0">6.02/s</text>
+<path d="M240 556L240 674" stroke="#AAC3C0" stroke-width="1.2"/>
+<path d="M34 692L786 692" stroke="#D2E0DF" stroke-width="1"/>
+<text x="35" y="728" text-anchor="start" fill="#465C63" font-size="20" font-weight="500" letter-spacing="0">Main processes only  ·  仅统计主进程</text>
+<text x="785" y="728" text-anchor="end" fill="#465C63" font-size="20" font-weight="500" letter-spacing="0">Different features  ·  监测范围不同</text>
+</g></svg>

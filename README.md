@@ -20,6 +20,14 @@ Open the DMG and drag **MakkuroScope** into **Applications**. If you are updatin
 2. Go to **System Settings → Privacy & Security**. Scroll to **Security** and find the notice for MakkuroScope.
 3. Click **Open Anyway**, authenticate if prompted, then click **Open**.
 
+## Menu bar resource use
+
+![M5 Pro results for average single-core CPU, median memory footprint and interrupt wakeups per second. MakkuroScope 1.0.3 used 0.52%, 23.0 MiB and 0.50/s with the pet off, or 0.56%, 29.3 MiB and 0.50/s with it on. Stats 3.1.5 used 1.55%, 40.8 MiB and 6.02/s.](Resources/Stats-comparison.svg)
+
+The first two rows in each group show MakkuroScope sampling every two seconds, first with just the menu bar icon and then with a built-in pet displaying four readings. [Stats 3.1.5](https://github.com/exelban/stats/releases/tag/v3.1.5) used its default CPU, memory, disk, network and battery modules. The apps monitor different things.
+
+We measured the three main processes together for two 60-second runs after warm-up, reversing launch order for the second run. Panels were closed and outbound network access was blocked. CPU is relative to one core. Results vary with hardware, settings and workload.
+
 ## Explore your hardware
 
 - **Performance** — switch between overall and CPU cluster views. Plot available CPU, GPU and Neural Engine activity, active frequency and modeled power. Check memory pressure, compression, swap, storage capacity, physical drive traffic and network speeds.

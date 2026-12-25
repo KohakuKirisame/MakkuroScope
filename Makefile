@@ -32,7 +32,7 @@ dmg: app
 	ditto "$(APP)" "$$stage/MakkuroScope.app"; \
 	ln -s /Applications "$$stage/Applications"; \
 	mkdir -p "$$stage/Command Line Tools/Resources"; \
-	cp Resources/AppIcon.svg "$$stage/Command Line Tools/Resources/"; \
+	cp Resources/AppIcon.svg Resources/Stats-comparison.svg "$$stage/Command Line Tools/Resources/"; \
 	cp dist/makkuro README.md README.zh-CN.md LICENSE CONTRIBUTING.md "$$stage/Command Line Tools/"; \
 	ditto dist/MakkuroScope_Kotodama.bundle "$$stage/Command Line Tools/MakkuroScope_Kotodama.bundle"; \
 	hdiutil create -quiet -ov -format ULMO -fs HFS+ -volname "MakkuroScope $(VERSION)" -srcfolder "$$stage" "$(DMG)"; \
