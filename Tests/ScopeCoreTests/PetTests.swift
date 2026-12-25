@@ -3,7 +3,7 @@
 import CoreGraphics
 import Foundation
 import ImageIO
-import Kotodama
+@testable import Kotodama
 import Testing
 import UniformTypeIdentifiers
 
@@ -20,7 +20,19 @@ import UniformTypeIdentifiers
     }
 }
 
-@Test func allBuiltInsUseTheSameCodexPackageAndThumbnailAsImports() throws {
+private func renderedPixels(_ frame: CGImage) throws -> Data {
+    try #require(frame.width == 192 && frame.height == 208)
+    var pixels = Data(count: 192 * 208 * 4)
+    try pixels.withUnsafeMutableBytes { bytes in
+        let context = try #require(CGContext(data: bytes.baseAddress, width: 192, height: 208, bitsPerComponent: 8,
+                                             bytesPerRow: 192 * 4, space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                                             bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+        context.draw(frame, in: CGRect(x: 0, y: 0, width: 192, height: 208))
+    }
+    return pixels
+}
+
+@Test func allBuiltInsMatchTheirOriginalPackagesFrameForFrame() throws {
     let pets = BuiltInPet.allCases
     let chinese = Catalog(language: .simplified)
     #expect(pets.map { chinese.text($0.title) } == ["小煤球", "雾雨魔理沙", "泡狐龙", "法仆塔"])
@@ -29,13 +41,18 @@ import UniformTypeIdentifiers
         #expect(Set(pets.compactMap { catalog.strings[$0.title] }).count == pets.count)
     }
     for pet in pets {
-        let url = pet.packageURL
+        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent()
+        let url = root.appending(path: "Sources/Kotodama/Pets").appending(path: pet.id)
         let manifest = try Data(contentsOf: url.appending(path: "pet.json"))
         let json = try #require(JSONSerialization.jsonObject(with: manifest) as? [String: Any])
         #expect(json["id"] as? String == pet.id)
         #expect(json["spriteVersionNumber"] as? Int == 2)
         let package = try PetPackage(from: url)
         #expect(package.name == pet.title && package.hasDirections)
+        let sprite = try PetSprite(builtIn: pet)
+        #expect(sprite.name == package.name && sprite.hasDirections)
+        #expect(sprite.frame(-1) == nil && sprite.frame(88) == nil)
         let thumb = try PetPackage.thumbnail(from: url)
         #expect(thumb.width == 192 && thumb.height == 208)
         let image = package.image
@@ -45,6 +62,11 @@ import UniformTypeIdentifiers
         ctx.draw(image, in: CGRect(x: 0, y: 0, width: 1536, height: 2288))
         let alpha = try #require(ctx.data?.assumingMemoryBound(to: UInt8.self))
         for index in 0..<88 {
+            try autoreleasepool {
+                let expected = try renderedPixels(#require(package.frame(index)))
+                let actual = try renderedPixels(#require(sprite.frame(index)))
+                #expect(actual.elementsEqual(expected), "Changed pixels in \(pet.id)/\(index)")
+            }
             let row = index / 8, column = index % 8
             let count = row < 9 ? PetMotion.allCases[row].milliseconds.count : 8
             let required = column < count || index == 6
@@ -60,6 +82,27 @@ import UniformTypeIdentifiers
             #expect(required ? visible > 1_000 : visible == 0, "Invalid cell \(pet.id)/\(index)")
             #expect(!touchesEdge, "Frame touches its neighbor in \(pet.id)/\(index)")
         }
+    }
+}
+
+@Test func packedPetRejectsInvalidIndexAndTruncatedBlocks() throws {
+    try withPetFolder { _, folder in
+        let source = BuiltInPet.makkuro
+        let url = folder.appending(path: "sample.lz4")
+        let data = try Data(contentsOf: source.atlasURL)
+        #expect(throws: PetError.sheet) { try PackedPetAtlas(url: source.atlasURL, id: "another-pet") }
+        for invalid in [Data(), Data([255, 255, 255, 255]), Data(data.dropLast()), data + Data([0])] {
+            try invalid.write(to: url, options: .atomic)
+            #expect(throws: PetError.sheet) { try PackedPetAtlas(url: url, id: source.id) }
+        }
+        var damaged = data
+        let headerSize = data.withUnsafeBytes { Int(UInt32(littleEndian: $0.loadUnaligned(as: UInt32.self))) }
+        damaged[4 + headerSize] ^= 0xff
+        try damaged.write(to: url, options: .atomic)
+        let atlas = try PackedPetAtlas(url: url, id: source.id)
+        #expect(atlas.frame(0) == nil)
+        #expect(atlas.frame(1) != nil)
+        #expect(throws: PetError.package) { try PetPackage(from: url) }
     }
 }
 
@@ -101,6 +144,9 @@ private func writeSheet(to url: URL, rows: Int) throws {
         let v1 = try PetPackage(from: manifest)
         #expect(v1.name == "Sample")
         #expect(!v1.hasDirections)
+        let legacy = PetSprite(imported: v1)
+        #expect(!legacy.hasDirections && legacy.name == "Sample")
+        #expect(legacy.frame(71) != nil && legacy.frame(72) == nil)
         #expect(v1.frame(71)?.width == 192)
         #expect(v1.frame(71)?.height == 208)
         #expect(v1.frame(72) == nil)
@@ -119,12 +165,42 @@ private func writeSheet(to url: URL, rows: Int) throws {
         try FileManager.default.removeItem(at: folder)
         let copy = library.appending(path: id.uuidString)
         #expect(PetPackage.discover(in: library).map(\.name) == ["Test"])
-        #expect(try PetPackage(from: copy).hasDirections)
+        let restored = PetSprite(imported: try PetPackage(from: copy))
+        #expect(restored.hasDirections && restored.name == "Test")
+        for motion in PetMotion.allCases {
+            for offset in motion.milliseconds.indices {
+                let index = motion.rawValue * 8 + offset
+                #expect(legacy.frame(index) != nil && restored.frame(index) != nil)
+            }
+        }
+        for index in 72..<88 { #expect(restored.frame(index) != nil) }
         let json = try String(contentsOf: copy.appending(path: "pet.json"), encoding: .utf8)
         #expect(!json.contains("private"))
         let installed = try #require(JSONSerialization.jsonObject(with: Data(json.utf8)) as? [String: Any])
         #expect(installed["id"] as? String == id.uuidString.lowercased())
         #expect(installed["spriteVersionNumber"] as? Int == 2)
+    }
+}
+
+@Test func petImportsWebPAndRetainsTheOriginalSheet() throws {
+    try withPetFolder { root, folder in
+        // A synthetic, transparent 1536 × 2288 lossless WebP. ImageIO on
+        // macOS can read WebP without providing an encoder for test fixtures.
+        let bytes = try #require(Data(base64Encoded: """
+        UklGRrQAAABXRUJQVlA4TKgAAAAv/8U7EgcQEREQkCT93x8Y0f+M//znP//5z3/+85///Oc///nPf/7zn//8
+        5z//+c9//vOf//znP//5z3/+85///Oc///nPf/7zn//85z//+c9//vOf//znP//5z3/+85///Oc///nPf/7z
+        n//85z//+c9//vOf//znP//5z3/+85///Oc///nPf/7zn//85z//+c9//vOf//znP//5z3/+85///Of/aQA=
+        """, options: .ignoreUnknownCharacters))
+        let file = folder.appending(path: "gaze.webp")
+        try bytes.write(to: file)
+        let package = try PetPackage(from: file)
+        let id = try package.install(in: root)
+        let copy = root.appending(path: id.uuidString)
+        #expect(try Data(contentsOf: copy.appending(path: "spritesheet.webp")) == bytes)
+        let restored = PetSprite(imported: try PetPackage(from: copy))
+        #expect(restored.name == "gaze" && restored.hasDirections)
+        #expect(restored.frame(87)?.width == 192)
+        #expect(try PetPackage.thumbnail(from: copy).height == 208)
     }
 }
 
@@ -166,6 +242,12 @@ private func writeSheet(to url: URL, rows: Int) throws {
             try #require(process.terminationStatus == 0)
             let package = try PetPackage(from: zip)
             #expect(package.name == "Test")
+            for ext in ["pet", "petdex"] {
+                let archive = root.appending(path: "copy-\(index).\(ext)")
+                try FileManager.default.copyItem(at: zip, to: archive)
+                let imported = PetSprite(imported: try PetPackage(from: archive))
+                #expect(imported.name == "Test" && imported.frame(0) != nil)
+            }
             var broken = try Data(contentsOf: zip)
             let directory = try #require(broken.range(of: Data([0x50, 0x4b, 0x01, 0x02]), options: .backwards))
             broken[directory.lowerBound + 16] ^= 0x01

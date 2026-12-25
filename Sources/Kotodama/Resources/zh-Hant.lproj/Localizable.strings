@@ -1690,6 +1690,8 @@
 "Imported pets" = "已匯入的寵物";
 "Hide desktop pet" = "隱藏桌面寵物";
 "Choose a pet folder, pet.json, ZIP, PNG or WebP sprite sheet." = "選擇寵物資料夾、pet.json、ZIP 壓縮檔或 PNG、WebP 動畫圖集。";
+"Open Pet Folder" = "打開桌寵檔案夾";
+"Show in Finder" = "在 Finder 中顯示";
 "Remove imported copy" = "移除匯入的副本";
 "Drag to move, click for a line or right-click for options." = "拖移桌面寵物可調整位置，點一下看一句彩蛋，按右鍵開啟選單。";
 "Show a random line every 8–20 minutes" = "每隔 8 到 20 分鐘隨機說一句彩蛋";

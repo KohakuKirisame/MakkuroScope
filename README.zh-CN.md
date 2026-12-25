@@ -68,9 +68,11 @@ open dist/MakkuroScope.app
 
 拖动桌宠可调整位置，单击查看台词，右键打开选项。随机台词每 8 到 20 分钟出现一次，可关闭。最多显示六项读数，默认显示电池充电功率和 AppleSMC 系统功率（PSTR）。缺失读数以短横线显示。
 
-点按**导入…**选择本机的 Codex 或 Petdex 桌宠，也可以拖入桌宠文件夹、`pet.json`、ZIP 压缩包或 PNG/WebP 精灵图。导入后会自动启用新角色。通过缩略图移除本地副本时，原文件保留。
+点按**导入…**选择本机的 Codex 或 Petdex 桌宠，也可以拖入桌宠文件夹、`pet.json`、ZIP、`.pet`、`.petdex` 压缩包或 PNG/WebP 精灵图。导入后会自动启用新角色。通过缩略图移除本地副本时，原文件保留。
 
-内置和导入的桌宠均使用 `pet.json` 清单和八列透明精灵图，单格为 192 × 208 像素。第 1 版尺寸为 1,536 × 1,872，第 2 版增加两行注视方向，尺寸为 1,536 × 2,288。内置资源见 [Sources/Kotodama/Pets](https://github.com/KohakuKirisame/MakkuroScope/tree/main/Sources/Kotodama/Pets)。
+在桌宠设置或悬浮桌宠的右键菜单中选择**打开桌宠文件夹**，即可在访达打开 `~/Library/Application Support/MakkuroScope/Pets/`。右键点按缩略图并选择**在访达中显示**，可以定位该角色的导入副本或内置资源。
+
+[内置桌宠源文件](https://github.com/KohakuKirisame/MakkuroScope/tree/main/Sources/Kotodama/Pets)和导入的桌宠均使用 `pet.json` 清单和八列透明精灵图，单格为 192 × 208 像素。第 1 版尺寸为 1,536 × 1,872，第 2 版增加两行注视方向，尺寸为 1,536 × 2,288。SwiftPM 在构建时将内置图集按帧无损压缩为 LZ4，应用按需解压当前动作所需的帧。导入副本保留原来的 PNG 或 WebP 图集。
 
 ## 排查问题
 

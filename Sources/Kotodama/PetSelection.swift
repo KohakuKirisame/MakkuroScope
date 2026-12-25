@@ -2,7 +2,7 @@
 
 import Foundation
 
-/// A built-in is an ordinary pet folder. Its stable ID is also its directory name.
+/// The stable source directory name also identifies its compiled frame archive.
 public enum BuiltInPet: String, CaseIterable, Sendable, Identifiable {
     case makkuro, marisa, mizutsune, faputa
 
@@ -16,10 +16,9 @@ public enum BuiltInPet: String, CaseIterable, Sendable, Identifiable {
         }
     }
 
-    public var packageURL: URL {
+    public var atlasURL: URL {
         let bundle = Bundle.kotodama
-        return (bundle.resourceURL ?? bundle.bundleURL).appending(path: "Pets", directoryHint: .isDirectory)
-            .appending(path: id, directoryHint: .isDirectory)
+        return (bundle.resourceURL ?? bundle.bundleURL).appending(path: "Kotodama-\(id).lz4")
     }
 }
 

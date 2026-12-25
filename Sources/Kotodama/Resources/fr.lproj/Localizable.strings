@@ -1690,6 +1690,8 @@
 "Imported pets" = "Compagnons importés";
 "Hide desktop pet" = "Masquer le compagnon de bureau";
 "Choose a pet folder, pet.json, ZIP, PNG or WebP sprite sheet." = "Choisissez un dossier, un fichier pet.json, un ZIP ou une planche d’animation PNG ou WebP.";
+"Open Pet Folder" = "Ouvrir le dossier des compagnons";
+"Show in Finder" = "Afficher dans le Finder";
 "Remove imported copy" = "Supprimer la copie importée";
 "Drag to move, click for a line or right-click for options." = "Faites glisser le compagnon pour le déplacer. Cliquez pour une réplique ou faites un clic droit pour voir les options.";
 "Show a random line every 8–20 minutes" = "Afficher une réplique au hasard toutes les 8 à 20 minutes";

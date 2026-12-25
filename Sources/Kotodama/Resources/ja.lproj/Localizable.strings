@@ -1690,6 +1690,8 @@
 "Imported pets" = "読み込んだペット";
 "Hide desktop pet" = "デスクトップペットを隠す";
 "Choose a pet folder, pet.json, ZIP, PNG or WebP sprite sheet." = "ペットのフォルダ、pet.json、ZIP または PNG・WebP のスプライトシートを選択してください。";
+"Open Pet Folder" = "ペットフォルダを開く";
+"Show in Finder" = "Finder に表示";
 "Remove imported copy" = "読み込んだコピーを削除";
 "Drag to move, click for a line or right-click for options." = "ドラッグで移動、クリックでひと言、右クリックでメニューを表示します。";
 "Show a random line every 8–20 minutes" = "8〜20 分おきにランダムなひと言を表示";

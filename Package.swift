@@ -13,7 +13,10 @@ let package = Package(
         .executable(name: "makkuro", targets: ["ScopeCLI"]),
     ],
     targets: [
-        .target(name: "Kotodama", resources: [.process("Resources"), .copy("Pets")]),
+        .target(name: "Kotodama", exclude: ["Pets"], resources: [.process("Resources")],
+                plugins: [.plugin(name: "KotodamaAtlasPlugin")]),
+        .executableTarget(name: "KotodamaAtlasTool", path: "scripts/KotodamaAtlasTool"),
+        .plugin(name: "KotodamaAtlasPlugin", capability: .buildTool(), dependencies: ["KotodamaAtlasTool"]),
         .target(name: "Susuwatari"),
         .target(name: "Calcifer", dependencies: ["Susuwatari"]),
         .target(name: "Dango", dependencies: ["Susuwatari"]),

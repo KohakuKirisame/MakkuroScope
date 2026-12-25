@@ -1690,6 +1690,8 @@
 "Imported pets" = "Imported pets";
 "Hide desktop pet" = "Hide desktop pet";
 "Choose a pet folder, pet.json, ZIP, PNG or WebP sprite sheet." = "Choose a pet folder, pet.json, ZIP, PNG or WebP sprite sheet.";
+"Open Pet Folder" = "Open Pet Folder";
+"Show in Finder" = "Show in Finder";
 "Remove imported copy" = "Remove imported copy";
 "Drag to move, click for a line or right-click for options." = "Drag to move, click for a line or right-click for options.";
 "Show a random line every 8–20 minutes" = "Show a random line every 8–20 minutes";

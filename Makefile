@@ -16,7 +16,9 @@ app: build .build/AppIcon.icns
 	cp -R Sources/Kotodama/Resources/*.lproj $(CLI_RESOURCES)/Resources/
 	cp Resources/Info.plist $(CONTENTS)/
 	cp LICENSE Resources/Mascot*.svg .build/AppIcon.icns $(CONTENTS)/Resources/
-	cp -R Sources/Kotodama/Pets $(CONTENTS)/Resources/
+	# Discard the previous layout on incremental builds. Only the app needs the packed frames.
+	rm -rf "$(CONTENTS)/Resources/Pets"
+	cp .build/release/MakkuroScope_Kotodama.bundle/Contents/Resources/Kotodama-*.lz4 $(CONTENTS)/Resources/
 	cp -R Sources/Kotodama/Resources/*.lproj $(CONTENTS)/Resources/
 	@codesign --force --sign "$(CODE_SIGN_IDENTITY)" dist/makkuro
 	@codesign --force --sign "$(CODE_SIGN_IDENTITY)" $(APP)
@@ -33,7 +35,7 @@ dmg: app
 	cp Resources/AppIcon.svg "$$stage/Command Line Tools/Resources/"; \
 	cp dist/makkuro README.md README.zh-CN.md LICENSE CONTRIBUTING.md "$$stage/Command Line Tools/"; \
 	ditto dist/MakkuroScope_Kotodama.bundle "$$stage/Command Line Tools/MakkuroScope_Kotodama.bundle"; \
-	hdiutil create -quiet -ov -format UDZO -fs HFS+ -volname "MakkuroScope $(VERSION)" -srcfolder "$$stage" "$(DMG)"; \
+	hdiutil create -quiet -ov -format ULMO -fs HFS+ -volname "MakkuroScope $(VERSION)" -srcfolder "$$stage" "$(DMG)"; \
 	codesign --force --sign "$(CODE_SIGN_IDENTITY)" "$(DMG)"; \
 	codesign --verify --strict "$(DMG)"; \
 	echo "Created $(DMG)"

@@ -68,9 +68,11 @@ In **Settings → Desktop pet**, pick a thumbnail to switch between Makkuro, Mar
 
 Drag it to move, click for a line or right-click for options. Random lines appear every 8–20 minutes and can be turned off. Choose up to six readings. The defaults show power entering the battery and the AppleSMC system power reading (PSTR). Missing measurements display a dash.
 
-Choose **Import** to select a locally installed Codex or Petdex pet, or drop a pet folder, `pet.json`, ZIP package or PNG/WebP sprite sheet on the settings card. The imported copy appears in the same grid and becomes active. Select its thumbnail to remove the local copy. The original stays in its source folder.
+Choose **Import** to select a locally installed Codex or Petdex pet, or drop a pet folder, `pet.json`, ZIP, `.pet`, `.petdex` or PNG/WebP sprite sheet on the settings card. The imported copy appears in the same grid and becomes active. Select its thumbnail to remove the local copy. The original stays in its source folder.
 
-Built-in and imported pets use a `pet.json` manifest and an eight-column transparent sprite sheet with 192 × 208 pixel cells. Version 1 sheets are 1,536 × 1,872 pixels. Version 2 adds two rows of gaze directions for a total of 1,536 × 2,288 pixels. The built-in packages live in [Sources/Kotodama/Pets](https://github.com/KohakuKirisame/MakkuroScope/tree/main/Sources/Kotodama/Pets).
+Choose **Open Pet Folder** in pet settings or the floating pet’s right-click menu to open `~/Library/Application Support/MakkuroScope/Pets/` in Finder. Right-click a thumbnail and choose **Show in Finder** to locate that imported copy or the built-in resource.
+
+The [built-in source packages](https://github.com/KohakuKirisame/MakkuroScope/tree/main/Sources/Kotodama/Pets) and imported pets use a `pet.json` manifest and an eight-column transparent sprite sheet with 192 × 208 pixel cells. Version 1 sheets are 1,536 × 1,872 pixels. Version 2 adds two rows of gaze directions for a total of 1,536 × 2,288 pixels. SwiftPM packs the built-ins into lossless LZ4 frames at build time. The app decodes frames for the current action on demand. Imported copies keep their PNG or WebP sheets.
 
 ## Investigate a problem
 

@@ -1690,6 +1690,8 @@
 "Imported pets" = "Importierte Haustiere";
 "Hide desktop pet" = "Desktop-Haustier ausblenden";
 "Choose a pet folder, pet.json, ZIP, PNG or WebP sprite sheet." = "Haustierordner, pet.json, ZIP-Archiv oder Animationsbogen im PNG- oder WebP-Format auswählen.";
+"Open Pet Folder" = "Tierordner öffnen";
+"Show in Finder" = "Im Finder zeigen";
 "Remove imported copy" = "Importierte Kopie entfernen";
 "Drag to move, click for a line or right-click for options." = "Zum Verschieben ziehen, für einen Spruch klicken oder per Rechtsklick das Menü öffnen.";
 "Show a random line every 8–20 minutes" = "Alle 8 bis 20 Minuten einen zufälligen Spruch anzeigen";

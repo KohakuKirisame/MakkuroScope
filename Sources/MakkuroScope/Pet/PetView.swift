@@ -74,7 +74,7 @@ struct PetView: View {
 /// Only the floating panel provides pointer gestures. The underlying action
 /// always follows the same status, even when the desktop panel is disabled.
 struct PetArtwork: View {
-    let sprite: PetPackage
+    let sprite: PetSprite
     let mood: CompanionMood
     var interaction: PetInteraction? = nil
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -90,13 +90,13 @@ struct PetArtwork: View {
 /// Core Animation advances just the cropped cells for the active row. New
 /// hardware samples do not restart the loop or cause a full atlas redraw.
 struct PetSpriteView: NSViewRepresentable {
-    let sprite: PetPackage
+    let sprite: PetSprite
     let motion: PetMotion
     let gaze: Int?
     let still: Bool
 
     final class Sprite: NSView {
-        var image: CGImage?
+        weak var sprite: PetSprite?
         var index: Int?
         var playing = false
     }
@@ -112,20 +112,26 @@ struct PetSpriteView: NSViewRepresentable {
     func updateNSView(_ view: Sprite, context: Context) {
         let first = gaze ?? motion.rawValue * 8
         let playing = !still && gaze == nil
-        guard let layer = view.layer, sprite.image !== view.image || first != view.index || playing != view.playing else { return }
-        view.image = sprite.image
+        guard let layer = view.layer, sprite !== view.sprite || first != view.index || playing != view.playing else { return }
+        view.sprite = sprite
         view.index = first
         view.playing = playing
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         defer { CATransaction.commit() }
         layer.removeAnimation(forKey: "motion")
-        layer.contents = sprite.frame(first)
-        guard playing else { return }
+        let initial = sprite.frame(first)
+        layer.contents = initial
+        guard playing, let initial else { return }
         let durations = motion.milliseconds
         let total = Double(durations.reduce(0, +))
         let animation = CAKeyframeAnimation(keyPath: "contents")
-        animation.values = durations.indices.compactMap { sprite.frame(first + $0) }
+        var frames = [initial]
+        for offset in durations.indices.dropFirst() {
+            guard let frame = sprite.frame(first + offset) else { return }
+            frames.append(frame)
+        }
+        animation.values = frames
         animation.calculationMode = .discrete
         var elapsed = 0
         animation.keyTimes = durations.map { duration in

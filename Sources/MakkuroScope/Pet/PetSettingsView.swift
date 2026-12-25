@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
+import AppKit
 import Kotodama
 import ScopeCore
 import SwiftUI
@@ -18,6 +19,16 @@ struct PetSettingsView: View {
                 }.toggleStyle(.switch)
                 Spacer(minLength: 0)
                 if preferences.loading { ProgressView().controlSize(.small) }
+                Button(action: preferences.openLibrary) {
+                    if compact {
+                        Image(systemName: "folder")
+                    } else {
+                        Label(tr("Open Pet Folder"), systemImage: "folder")
+                    }
+                }
+                .help(tr("Open Pet Folder"))
+                .accessibilityLabel(tr("Open Pet Folder"))
+                .accessibilityIdentifier("open-pet-folder")
                 importMenu.disabled(preferences.loading)
             }
             .frame(maxWidth: 520)
@@ -141,10 +152,17 @@ private actor PetThumbnails {
 
     init() { images.countLimit = 48 }
 
-    func image(at url: URL) throws -> CGImage {
+    func image(for choice: PetSelection, at url: URL) throws -> CGImage {
         try Task.checkCancellation()
         if let image = images.object(forKey: url as NSURL) { return image }
-        let image = try PetPackage.thumbnail(from: url)
+        let image: CGImage
+        switch choice {
+        case .builtIn(let pet):
+            guard let frame = try PetSprite(builtIn: pet).frame(0) else { throw PetError.sheet }
+            image = frame
+        case .imported:
+            image = try PetPackage.thumbnail(from: url)
+        }
         images.setObject(image, forKey: url as NSURL)
         return image
     }
@@ -206,6 +224,11 @@ private struct PetChoice: View {
         .help(description)
         .accessibilityLabel(description)
         .accessibilityAddTraits(selected ? .isSelected : [])
+        .contextMenu {
+            Button {
+                NSWorkspace.shared.activateFileViewerSelecting([choice.resourceURL])
+            } label: { Label(tr("Show in Finder"), systemImage: "folder") }
+        }
         .overlay(alignment: .topLeading) {
             if case .imported(let id) = choice {
                 if selected || unavailable {
@@ -226,7 +249,7 @@ private struct PetChoice: View {
             }
         }
         .task(id: ObjectIdentifier(thumbnails)) {
-            let image = try? await thumbnails.image(at: choice.packageURL)
+            let image = try? await thumbnails.image(for: choice, at: choice.resourceURL)
             guard !Task.isCancelled else { return }
             thumbnail = image
             unavailable = image == nil

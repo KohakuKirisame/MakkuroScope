@@ -139,12 +139,14 @@ final class DesktopPetController: NSObject {
         let menu = NSMenu()
         menu.addItem(withTitle: tr("Another line"), action: #selector(clicked), keyEquivalent: "").target = self
         menu.addItem(withTitle: tr("Preferences…"), action: #selector(settings), keyEquivalent: "").target = self
+        menu.addItem(withTitle: tr("Open Pet Folder"), action: #selector(openLibrary), keyEquivalent: "").target = self
         menu.addItem(.separator())
         menu.addItem(withTitle: tr("Hide desktop pet"), action: #selector(hide), keyEquivalent: "").target = self
         NSMenu.popUpContextMenu(menu, with: event, for: view)
     }
 
     @objc private func settings() { openSettings() }
+    @objc private func openLibrary() { preferences.openLibrary() }
     @objc private func hide() { preferences.enabled = false }
     @objc fileprivate func clicked() { speak(.jump) }
 

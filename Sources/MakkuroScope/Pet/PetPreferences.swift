@@ -7,9 +7,9 @@ import UniformTypeIdentifiers
 
 @MainActor
 extension PetSelection {
-    var packageURL: URL {
+    var resourceURL: URL {
         switch self {
-        case .builtIn(let pet): pet.packageURL
+        case .builtIn(let pet): pet.atlasURL
         case .imported(let id): PetPreferences.library.appending(path: id.uuidString, directoryHint: .isDirectory)
         }
     }
@@ -37,7 +37,7 @@ final class PetPreferences {
     private(set) var selected: PetSelection {
         didSet { store.set(selected.storedValue, forKey: "pet.selected") }
     }
-    private(set) var sprite: PetPackage?
+    private(set) var sprite: PetSprite?
     var displayName: String {
         switch selected {
         case .builtIn(let pet): tr(pet.title)
@@ -122,7 +122,14 @@ final class PetPreferences {
     }
 
     func select(_ choice: PetSelection) {
-        load(choice.packageURL, existing: choice)
+        load(choice.resourceURL, existing: choice)
+    }
+
+    func openLibrary() {
+        do {
+            try FileManager.default.createDirectory(at: Self.library, withIntermediateDirectories: true)
+            guard NSWorkspace.shared.open(Self.library) else { throw PetError.storage }
+        } catch { failure = .file(.storage) }
     }
 
     func chooseFile() {
@@ -145,12 +152,17 @@ final class PetPreferences {
         Task {
             defer { loading = false }
             do {
-                let (pet, choice) = try await Task.detached(priority: .userInitiated) { () -> (PetPackage, PetSelection) in
-                    if let existing { return (try PetPackage(from: url), existing) }
+                let (pet, choice) = try await Task.detached(priority: .userInitiated) { () -> (PetSprite, PetSelection) in
+                    if let existing {
+                        switch existing {
+                        case .builtIn(let builtIn): return (try PetSprite(builtIn: builtIn), existing)
+                        case .imported: return (PetSprite(imported: try PetPackage(from: url)), existing)
+                        }
+                    }
                     let access = url.startAccessingSecurityScopedResource()
                     defer { if access { url.stopAccessingSecurityScopedResource() } }
                     let pet = try PetPackage(from: url)
-                    return (pet, .imported(try pet.install(in: library)))
+                    return (PetSprite(imported: pet), .imported(try pet.install(in: library)))
                 }.value
                 // Keep the previous selection and animation intact until the new package is ready.
                 sprite = pet
@@ -176,7 +188,7 @@ final class PetPreferences {
         guard !loading, installed.contains(where: { $0.id == id }) else { return }
         let choice = PetSelection.imported(id)
         do {
-            try FileManager.default.trashItem(at: choice.packageURL, resultingItemURL: nil)
+            try FileManager.default.trashItem(at: choice.resourceURL, resultingItemURL: nil)
             libraryRevision += 1
             installed.removeAll { $0.id == id }
             failure = nil

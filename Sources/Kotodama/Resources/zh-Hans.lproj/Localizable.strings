@@ -1690,6 +1690,8 @@
 "Imported pets" = "已导入的桌宠";
 "Hide desktop pet" = "隐藏桌宠";
 "Choose a pet folder, pet.json, ZIP, PNG or WebP sprite sheet." = "选择宠物文件夹、pet.json、ZIP 压缩包或 PNG、WebP 动画图集。";
+"Open Pet Folder" = "打开桌宠文件夹";
+"Show in Finder" = "在访达中显示";
 "Remove imported copy" = "移除导入的副本";
 "Drag to move, click for a line or right-click for options." = "拖动桌宠可移动位置，点击看一句彩蛋，右键打开菜单。";
 "Show a random line every 8–20 minutes" = "每隔 8 到 20 分钟随机说一句彩蛋";
