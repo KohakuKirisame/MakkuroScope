@@ -8,7 +8,9 @@
 
 [官网与截图](https://makkuroscope.app/zh) · [最新版本](https://github.com/KohakuKirisame/MakkuroScope/releases/latest) · [提交问题](https://github.com/KohakuKirisame/MakkuroScope/issues/new)
 
-[下载 MakkuroScope 1.0.2（Apple 芯片）](https://github.com/KohakuKirisame/MakkuroScope/releases/download/v1.0.2/MakkuroScope-1.0.2-arm64.dmg) · macOS 14 或更高版本 · [更新说明](https://github.com/KohakuKirisame/MakkuroScope/releases/tag/v1.0.2)
+[下载 MakkuroScope 1.0.3（Apple 芯片）](https://github.com/KohakuKirisame/MakkuroScope/releases/download/v1.0.3/MakkuroScope-1.0.3-arm64.dmg) · macOS 14 或更高版本 · [更新说明](https://github.com/KohakuKirisame/MakkuroScope/releases/tag/v1.0.3)
+
+**1.0.3 开启内置桌宠时，M5 Pro 实测内存占用降低 33.6%。** 应用按需加载当前动作的帧，进程物理内存占用中位数从 44.80 MiB 降至 29.75 MiB，完整保留九种动画和十六个注视方向。
 
 打开 DMG，将 **MakkuroScope** 拖入**应用程序**文件夹。升级时先退出正在运行的应用，再替换旧版。命令行工具和中英文说明文件都在 **Command Line Tools** 文件夹中。
 

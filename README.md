@@ -8,7 +8,9 @@ English · [简体中文](README.zh-CN.md)
 
 [Website and screenshots](https://makkuroscope.app/) · [Latest release](https://github.com/KohakuKirisame/MakkuroScope/releases/latest) · [Ask a question](https://github.com/KohakuKirisame/MakkuroScope/issues/new)
 
-[Download MakkuroScope 1.0.2 for Apple silicon](https://github.com/KohakuKirisame/MakkuroScope/releases/download/v1.0.2/MakkuroScope-1.0.2-arm64.dmg) · macOS 14 or later · [Release notes](https://github.com/KohakuKirisame/MakkuroScope/releases/tag/v1.0.2)
+[Download MakkuroScope 1.0.3 for Apple silicon](https://github.com/KohakuKirisame/MakkuroScope/releases/download/v1.0.3/MakkuroScope-1.0.3-arm64.dmg) · macOS 14 or later · [Release notes](https://github.com/KohakuKirisame/MakkuroScope/releases/tag/v1.0.3)
+
+**1.0.3 used 33.6% less memory with a built-in desktop pet in our M5 Pro test.** Loading only the frames needed for the current animation reduced the app’s median memory footprint from 44.80 to 29.75 MiB. All nine animations and sixteen gaze directions are preserved.
 
 Open the DMG and drag **MakkuroScope** into **Applications**. If you are updating, quit the running app first and replace the old copy. The optional CLI and both READMEs are in **Command Line Tools**.
 
