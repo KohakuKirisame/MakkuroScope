@@ -67,10 +67,88 @@ import Homura
         try FileManager.default.moveItem(at: folder.appendingPathComponent("test-data.bin"), to: folder.appendingPathComponent("original.bin"))
         let replacement = folder.appendingPathComponent("test-data.bin")
         try Data("user data".utf8).write(to: replacement)
+        #expect(throws: DriveTestError.self) { try directory.openReader() }
         #expect(throws: DriveTestError.self) { try directory.cleanup() }
         #expect(try Data(contentsOf: replacement) == Data("user data".utf8))
         #expect(throws: DriveTestError.self) { try DriveTestDirectory(root: fd, name: "../escape") }
     }
+}
+
+@Test func storageTestPinsLiveFileAcrossAllocationAndModeChanges() throws {
+    try withStorageTestRoot { _, root in
+        let directory = try DriveTestDirectory(root: root, name: ".makkuroscope-test-allocation")
+        let writer = try directory.createFile()
+        #expect(try directory.remainingAllocation(for: 4) == 4)
+        #expect(Darwin.write(writer, "data", 4) == 4)
+        #expect(fchmod(writer, 0o400) == 0)
+        close(writer)
+        #expect(try directory.remainingAllocation(for: 4) == 0)
+        let reader = try directory.openReader()
+        close(reader)
+        try directory.cleanup()
+        try directory.cleanup()
+        #expect(throws: DriveTestError.self) { try directory.createFile() }
+    }
+}
+
+@Test func storageTestRandomAccessAndLatencyVerifyEveryBlock() throws {
+    for mode in [DriveTestMode.random, .latency] {
+        try withStorageTestRoot { rootURL, fd in
+            let directory = try DriveTestDirectory(root: fd, name: ".makkuroscope-test-access")
+            let bytes = mode.allowedSizes[0]
+            let timing = try DriveTest.perform(directory: directory, bytes: bytes, mode: mode,
+                cancellation: .init(), progress: { _ in }, validate: {})
+            let metrics = try #require(timing.metrics)
+            #expect(metrics.mode == mode && metrics.operations == Int(bytes / 4096))
+            for samples in [metrics.read, metrics.write] {
+                #expect(samples.meanMS > 0 && samples.p50MS <= samples.p95MS && samples.p95MS <= samples.p99MS)
+            }
+            let result = DriveTestResult(volumeName: "Fixture", fileSystem: "apfs", connection: "USB",
+                bytes: bytes, writeSeconds: timing.write, syncSeconds: timing.sync, readSeconds: timing.read, metrics: metrics)
+            #expect(result.writeIOPS == Double(metrics.operations) / (timing.write + timing.sync))
+            #expect(result.readIOPS == Double(metrics.operations) / timing.read)
+            #expect(result.mode == mode && result.cachePolicy == mode.cachePolicy)
+            try directory.cleanup()
+            #expect(try FileManager.default.contentsOfDirectory(atPath: rootURL.appendingPathComponent("volume").path).isEmpty)
+        }
+    }
+}
+
+@Test func storageTestAccessCancellationAndReadbackFailure() throws {
+    for cancel in [true, false] {
+        try withStorageTestRoot { _, root in
+            let directory = try DriveTestDirectory(root: root, name: ".makkuroscope-test-interrupt")
+            let parent = directory.descriptor
+            let token = DriveTestCancellation()
+            do {
+                _ = try DriveTest.perform(directory: directory, bytes: DriveTestMode.random.allowedSizes[0],
+                    mode: .random, cancellation: token, progress: { progress in
+                        guard progress.completedBytes == 0 else { return }
+                        if cancel && progress.phase == .writing { token.cancel() }
+                        if !cancel && progress.phase == .reading {
+                            let writer = openat(parent, "test-data.bin", O_WRONLY | O_NOFOLLOW)
+                            if writer >= 0 {
+                                var marker: UInt8 = 255
+                                _ = pwrite(writer, &marker, 1, 0)
+                                _ = fsync(writer)
+                                close(writer)
+                            }
+                        }
+                    }, validate: {})
+                Issue.record("An interrupted or corrupt test must not produce measurements.")
+            } catch let error as DriveTestError {
+                #expect(error.message.contains(cancel ? "cancelled" : "verification failed"))
+            }
+            try directory.cleanup()
+        }
+    }
+}
+
+@Test func storageTestLatencyRanksUseCompletedOperations() throws {
+    let ms = try DriveLatency.summarize((1...100).reversed().map(Double.init))
+    #expect(ms.meanMS == 50.5)
+    #expect(ms.p50MS == 50 && ms.p95MS == 95 && ms.p99MS == 99)
+    #expect(throws: DriveTestError.self) { try DriveLatency.summarize([]) }
 }
 
 @Test func storageTestReadsAndVerifiesTemporaryData() throws {

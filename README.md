@@ -8,9 +8,9 @@ English · [简体中文](README.zh-CN.md)
 
 [Website and screenshots](https://makkuroscope.app/) · [Latest release](https://github.com/KohakuKirisame/MakkuroScope/releases/latest) · [Ask a question](https://github.com/KohakuKirisame/MakkuroScope/issues/new)
 
-[Download MakkuroScope 1.0.3 for Apple silicon](https://github.com/KohakuKirisame/MakkuroScope/releases/download/v1.0.3/MakkuroScope-1.0.3-arm64.dmg) · macOS 14 or later · [Release notes](https://github.com/KohakuKirisame/MakkuroScope/releases/tag/v1.0.3)
+[Download MakkuroScope 1.0.4 for Apple silicon](https://github.com/KohakuKirisame/MakkuroScope/releases/download/v1.0.4/MakkuroScope-1.0.4-arm64.dmg) · macOS 14 or later · [Release notes](https://github.com/KohakuKirisame/MakkuroScope/releases/tag/v1.0.4)
 
-**1.0.3 used 33.6% less memory with a built-in desktop pet in our M5 Pro test.** Loading only the frames needed for the current animation reduced the app’s median memory footprint from 44.80 to 29.75 MiB. All nine animations and sixteen gaze directions are preserved.
+**New in 1.0.4** — Measure 4 KiB random reads and writes in MB/s and IOPS, and check latency up to P99. Drive test now recognizes SD cards in the built-in slot and handles exFAT temporary files correctly.
 
 Open the DMG and drag **MakkuroScope** into **Applications**. If you are updating, quit the running app first and replace the old copy. The optional CLI and both READMEs are in **Command Line Tools**.
 
@@ -21,6 +21,8 @@ Open the DMG and drag **MakkuroScope** into **Applications**. If you are updatin
 3. Click **Open Anyway**, authenticate if prompted, then click **Open**.
 
 ## Menu bar resource use
+
+**1.0.3 used 33.6% less memory with a built-in desktop pet in our M5 Pro test.** Loading only the frames needed for the current animation reduced the app’s median memory footprint from 44.80 to 29.75 MiB. All nine animations and sixteen gaze directions are preserved.
 
 ![M5 Pro results for average single-core CPU, median memory footprint and interrupt wakeups per second. MakkuroScope 1.0.3 used 0.52%, 23.0 MiB and 0.50/s with the pet off, or 0.56%, 29.3 MiB and 0.50/s with it on. Stats 3.1.5 used 1.55%, 40.8 MiB and 6.02/s.](Resources/Stats-comparison.svg)
 
@@ -91,7 +93,17 @@ The [built-in source packages](https://github.com/KohakuKirisame/MakkuroScope/tr
 3. Review **Diagnostics** for possible causes, confidence, evidence and suggested checks. Under **Alerts**, configure macOS notifications for repeated disconnects, protocol downgrades, power changes and temperature anomalies. Related events can coincide without one causing the other.
 4. Save a snapshot, a session or matching findings as CSV, JSON or text. Session exports include all matching pages.
 
-**Drive test** measures sequential file throughput on an eligible external physical volume. Choose 256 MiB, 1 GiB or 4 GiB, then review and confirm. The test writes a temporary file, synchronizes it, reads it back and verifies the contents. Write rates include synchronization and read rates include verification. Compare runs with matching sizes and cache policies. The results describe the tested storage path and workload. Cable ratings are shown separately in **Ports**.
+### Test an external drive or SD card
+
+Open **Drive test** in the window and choose a writable external drive or removable SD card, including a card in the built-in slot. The list updates when volumes mount or unmount. Review the target and total writes before confirming. Each test uses a new temporary file, verifies every block and removes only its own file and folder.
+
+| Mode | File size | Measurements |
+| --- | --- | --- |
+| Sequential | 256 MiB, 1 GiB or 4 GiB | Write and read MB/s |
+| Random 4 KiB | 4, 16 or 64 MiB | Write and read MB/s and IOPS, with one full sync after the write pass |
+| Latency 4 KiB | 1, 2 or 4 MiB | Mean, P50, P95 and P99 in milliseconds, with a full sync per write |
+
+Both 4 KiB modes issue one request at a time (QD1). They prepare the file, overwrite each block once in random order and read it back in a separate random order. Total writes are twice the file size. MB/s and IOPS exclude preparation and include write synchronization or read verification. Read latency excludes verification. Compare runs with the same mode, size and cache policy. Only sequential rates contribute to optional usage statistics.
 
 ## Explore hardware interfaces
 

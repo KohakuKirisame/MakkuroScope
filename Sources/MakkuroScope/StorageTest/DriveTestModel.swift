@@ -8,9 +8,14 @@ import Homura
 @MainActor @Observable
 final class DriveTestModel {
     static let shared = DriveTestModel()
-    var volumes: [DriveVolume] = []
+    private(set) var volumes: [DriveVolume] = []
     var selectedID: String?
-    var bytes: UInt64 = DriveTest.allowedSizes[0]
+    var mode: DriveTestMode = .sequential {
+        didSet {
+            if mode != oldValue { bytes = mode.allowedSizes[0] }
+        }
+    }
+    var bytes: UInt64 = DriveTestMode.sequential.allowedSizes[0]
     private(set) var results: [DriveTestResult] = []
     private(set) var progress: DriveTestProgress?
     private(set) var running = false
@@ -26,14 +31,19 @@ final class DriveTestModel {
     @ObservationIgnored private let history = DriveTestHistory()
     @ObservationIgnored private var cancellation: DriveTestCancellation?
     @ObservationIgnored private var task: Task<Void, Never>?
+    @ObservationIgnored private var refreshQueued = false
     @ObservationIgnored private var stopping = false
     @ObservationIgnored private var activeRunID: UUID?
 
     var selected: DriveVolume? { volumes.first { $0.id == selectedID } }
-    var canStart: Bool {
+    var hasSpace: Bool {
         guard let selected else { return false }
-        return ExplorerModel.activeExperiment == nil && !stopping && !running && !refreshing && historyIssue == nil && DriveTest.hasSpace(available: selected.availableBytes,
-            bytes: bytes, reserve: DriveTest.reserveBytes(capacity: selected.capacityBytes))
+        return DriveTest.hasSpace(available: selected.availableBytes, bytes: bytes,
+                                  reserve: DriveTest.reserveBytes(capacity: selected.capacityBytes))
+    }
+    var canStart: Bool {
+        ExplorerModel.activeExperiment == nil && !stopping && !running && !refreshing
+            && historyIssue == nil && mode.allowedSizes.contains(bytes) && hasSpace
     }
     var comparison: DriveTestComparison? {
         guard let baseline = results.first(where: { $0.id == baselineID }),
@@ -44,30 +54,53 @@ final class DriveTestModel {
     private init() {
         do { results = try history.load() }
         catch { historyIssue = "Cannot read local test history: " + error.localizedDescription }
-        candidateID = results.first?.id
-        baselineID = results.dropFirst().first?.id
+        selectLatestResult()
+    }
+
+    private func selectLatestResult() {
+        guard let latest = results.first else { return }
+        candidateID = latest.id
+        guard comparison?.comparable != true else { return }
+        baselineID = results.dropFirst().first {
+            DriveTestComparison(baseline: $0, candidate: latest).comparable
+        }?.id
     }
 
     func refresh() {
-        guard !stopping, !refreshing, !running else { return }
+        guard !stopping, !running else { return }
+        guard !refreshing else { refreshQueued = true; return }
         refreshing = true
         Task {
-            let result = await Task.detached(priority: .utility) { Result { try DriveVolumes.available() } }.value
-            refreshing = false
-            guard !stopping else { return }
+            defer { refreshing = false }
+            var result: Result<[DriveVolume], Error>
+            // A mount change during enumeration invalidates that scan.
+            repeat {
+                refreshQueued = false
+                result = await Task.detached(priority: .utility) { Result { try DriveVolumes.available() } }.value
+                guard !stopping else { return }
+            } while refreshQueued
             switch result {
             case .success(let found):
+                // A replacement can reuse both the mount path and BSD name.
+                selectedID = selected.flatMap { previous in
+                    found.first { $0.isSameMount(as: previous) }?.id
+                }
                 volumes = found
-                if !found.contains(where: { $0.id == selectedID }) { selectedID = nil }
             case .failure(let error):
                 volumes = []; selectedID = nil; issue = error.localizedDescription
             }
         }
     }
 
+    func matchesSelection(volume: DriveVolume, bytes: UInt64, mode: DriveTestMode) -> Bool {
+        guard let selected else { return false }
+        return selected.isSameMount(as: volume) && selected.name == volume.name
+            && selected.capacityBytes == volume.capacityBytes && self.bytes == bytes && self.mode == mode
+    }
+
     /// Called only by the explicit confirmation button in the window view.
-    func startConfirmed(volume: DriveVolume, bytes: UInt64) {
-        guard canStart, selected == volume, self.bytes == bytes else {
+    func startConfirmed(volume: DriveVolume, bytes: UInt64, mode: DriveTestMode) {
+        guard canStart, matchesSelection(volume: volume, bytes: bytes, mode: mode) else {
             issue = "The selection changed. Review the volume and confirm again."; return
         }
         let token = DriveTestCancellation()
@@ -77,7 +110,7 @@ final class DriveTestModel {
         activeRunID = runID
         task = Task.detached(priority: .utility) { [self] in
             let outcome = Result {
-                try DriveTest.run(volume: volume, bytes: bytes, cancellation: token) { update in
+                try DriveTest.run(volume: volume, bytes: bytes, mode: mode, cancellation: token) { update in
                     Task { @MainActor [weak self] in
                         guard let self, self.running, self.activeRunID == runID else { return }
                         self.progress = update
@@ -110,8 +143,7 @@ final class DriveTestModel {
             onTestCompleted?(result)
             let updated = Array(([result] + results).prefix(DriveTestHistory.limit))
             results = updated
-            candidateID = result.id
-            if baselineID == nil { baselineID = updated.dropFirst().first?.id }
+            selectLatestResult()
             do {
                 try history.save(updated)
                 status = "Completed. Every byte was read back and verified; the temporary files were removed."

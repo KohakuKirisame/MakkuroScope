@@ -58,9 +58,17 @@ struct ExperimentPanel: View {
             get: { pending != nil }, set: { if !$0 { pending = nil } }
         ), titleVisibility: .visible, presenting: pending) { selection in
             Button(selection.volume == nil ? tr("Start test") : tr("Write 8 MiB and start")) {
-                guard selection.volume == volume, selection.kind == kind, selection.seconds == seconds else {
+                guard selection.kind == kind, selection.seconds == seconds else {
                     model.message = "The selection changed. Review the volume and confirm again."
                     return
+                }
+                if kind == .externalStorage {
+                    guard !storage.refreshing, hasSpace, let target = selection.volume, let volume,
+                          target.isSameMount(as: volume), target.name == volume.name,
+                          target.capacityBytes == volume.capacityBytes else {
+                        model.message = "The selection changed. Review the volume and confirm again."
+                        return
+                    }
                 }
                 model.beginExperiment(kind: selection.kind, seconds: selection.seconds, volume: selection.volume)
             }
@@ -111,10 +119,17 @@ struct ExperimentPanel: View {
                         .foregroundStyle(.orange)
                 }
             } else if storage.volumes.isEmpty && !storage.refreshing {
-                Text(tr("No eligible volumes. Connect a writable external disk and refresh. Internal, network, disk-image and unverified devices are excluded."))
+                Text(tr("Connect a writable external drive or SD card. Internal disks, network volumes and disk images are excluded."))
             }
         }.font(.caption)
-            .onAppear { selectedID = nil; storage.refresh() }
+            .onAppear { selectedID = nil }
+            .onChange(of: storage.volumes) { previous, current in
+                guard let selectedID else { return }
+                let old = previous.first { $0.id == selectedID }
+                if let old, current.contains(where: { $0.isSameMount(as: old) }) { return }
+                self.selectedID = nil
+            }
+            .refreshDriveVolumesOnChange()
     }
 
     private var running: some View {

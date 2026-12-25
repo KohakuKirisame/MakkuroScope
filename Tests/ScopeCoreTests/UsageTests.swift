@@ -2,7 +2,7 @@
 
 import Foundation
 import Testing
-import Susuwatari
+@testable import Susuwatari
 @testable import Hikaridama
 
 private let usageDimensions = UsageDimensions(model: "Mac14,2", osVersion: "15.2.0", appVersion: "0.5.0")
@@ -183,6 +183,12 @@ private func usageDate(_ text: String) -> Date { ISO8601DateFormatter().date(fro
     #expect(model.previews.isEmpty)
     model.setEnabled(true)
     model.observeTest(usageResult(at: date.addingTimeInterval(-1)))
+    let sample = DriveLatency(meanMS: 1, p50MS: 1, p95MS: 2, p99MS: 3)
+    for mode in [DriveTestMode.random, .latency] {
+        model.observeTest(DriveTestResult(date: date, volumeName: "Fixture", fileSystem: "exfat", connection: "SD",
+            bytes: 4_194_304, writeSeconds: 1, syncSeconds: 1, readSeconds: 1,
+            metrics: .init(mode: mode, operations: 1024, write: sample, read: sample)))
+    }
     #expect(model.previews.isEmpty)
     let fresh = usageResult(at: date)
     model.observeTest(fresh)

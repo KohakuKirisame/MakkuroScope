@@ -191,7 +191,8 @@ public final class UsageModel {
     /// Call only from the successful completion of an explicitly confirmed
     /// external-drive test. This method never opens or enumerates test history.
     public func observeTest(_ result: DriveTestResult) {
-        guard enabled, !stopped, storageIssue == nil, result.verified,
+        // The community throughput histogram only describes sequential transfers.
+        guard result.mode == .sequential, enabled, !stopped, storageIssue == nil, result.verified,
               result.date >= launchedAt, !seenTests.contains(result.id) else { return }
         let date = now()
         guard result.date <= date, let consent = ledger.consentSince, result.date >= consent else { return }

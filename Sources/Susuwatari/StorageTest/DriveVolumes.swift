@@ -15,6 +15,10 @@ public struct DriveVolume: Identifiable, Sendable, Equatable {
     public let connection: String
     let identity: DriveMountIdentity
     public var id: String { mountPath + ":" + identity.source }
+
+    public func isSameMount(as other: DriveVolume) -> Bool {
+        mountPath == other.mountPath && identity == other.identity
+    }
 }
 
 struct DriveMountIdentity: Sendable, Equatable {
@@ -54,7 +58,7 @@ public enum DriveVolumes {
             throw DriveTestError("The selected volume could not be revalidated.")
         }
         let current = try inspect(URL(fileURLWithPath: volume.mountPath), session: session)
-        guard current.identity == volume.identity else {
+        guard current.isSameMount(as: volume) else {
             throw DriveTestError("The selected volume was replaced or remounted. Select it again.")
         }
     }
@@ -81,14 +85,14 @@ public enum DriveVolumes {
               path != "/", driveCString(info.f_mntonname) == path,
               let disk = DADiskCreateFromVolumePath(kCFAllocatorDefault, session, url as CFURL),
               let description = DADiskCopyDescription(disk) as? [String: Any],
-              (description[kDADiskDescriptionDeviceInternalKey as String] as? Bool) == false,
+              let deviceInternal = description[kDADiskDescriptionDeviceInternalKey as String] as? Bool,
               (description[kDADiskDescriptionMediaWritableKey as String] as? Bool) == true,
               let bsd = DADiskGetBSDName(disk), "/dev/" + String(cString: bsd) == driveCString(info.f_mntfromname)
         else { throw DriveTestError("Choose a writable, local external physical volume.") }
         let media = DADiskCopyIOMedia(disk)
         guard media != 0 else { throw DriveTestError("The volume has no verified physical media.") }
         defer { IOObjectRelease(media) }
-        let physical = try physicalMedia(from: media)
+        let physical = try physicalMedia(from: media, deviceInternal: deviceInternal)
         let blockSize = UInt64(info.f_bsize)
         let name = (description[kDADiskDescriptionVolumeNameKey as String] as? String) ?? url.lastPathComponent
         return DriveVolume(name: name, mountPath: path, fileSystem: driveCString(info.f_fstypename),
@@ -98,32 +102,76 @@ public enum DriveVolumes {
                             source: driveCString(info.f_mntfromname), physicalMedia: physical.ids))
     }
 
-    /// Walk every parent branch, including APFS containers, and require external
-    /// physical storage evidence. Unknown, mixed, internal and virtual backing is rejected.
-    private static func physicalMedia(from media: io_registry_entry_t) throws -> (ids: Set<UInt64>, protocols: Set<String>) {
+    struct Backing {
+        let transport: String
+        let location: String?
+        let nativeSD: Bool
+        let removable: Bool?
+        let writable: Bool?
+    }
+
+    static func eligible(_ devices: [Backing], deviceInternal: Bool) -> Bool {
+        guard !devices.isEmpty else { return false }
+        return devices.allSatisfy { device in
+            guard device.writable == true else { return false }
+            // Disk Arbitration can describe the built-in slot as internal. Only a
+            // removable card on the native SD driver can qualify through that slot.
+            if device.nativeSD {
+                return devices.count == 1 && device.removable == true
+                    && (device.transport == "Secure Digital" || device.transport == "SD")
+                    && (device.location == "Internal" || device.location == "External")
+            }
+            guard !deviceInternal, device.location == "External" else { return false }
+            switch device.transport {
+            case "USB", "FireWire", "SATA", "SAS", "PCI", "PCI-Express", "Thunderbolt": return true
+            case "Secure Digital": return device.removable == true
+            default: return false
+            }
+        }
+    }
+
+    /// Walk all backing stores. Only a whole IOMedia directly below a storage
+    /// driver identifies the physical medium. APFS containers can also report Whole.
+    private static func physicalMedia(from media: io_registry_entry_t, deviceInternal: Bool) throws
+        -> (ids: Set<UInt64>, protocols: Set<String>) {
         var visited = Set<UInt64>()
         var physical = Set<UInt64>()
-        var protocols = Set<String>()
+        var devices = [Backing]()
         var rejected = false
-        func visit(_ entry: io_registry_entry_t, depth: Int) {
+        func visit(_ entry: io_registry_entry_t, depth: Int, child: io_registry_entry_t = 0,
+                   whole: RegistryEntry? = nil) {
             guard depth < 64 else { rejected = true; return }
             var identifier: UInt64 = 0
             guard IORegistryEntryGetRegistryEntryID(entry, &identifier) == KERN_SUCCESS else { rejected = true; return }
             guard visited.insert(identifier).inserted else { return }
-            if let properties = IORegistryEntryCreateCFProperty(entry, "Protocol Characteristics" as CFString, kCFAllocatorDefault, 0)?.takeRetainedValue() as? [String: Any],
-               let transport = properties["Physical Interconnect"] as? String {
-                let location = properties["Physical Interconnect Location"] as? String
-                let physicalTypes: Set<String> = ["USB", "FireWire", "SATA", "SAS", "PCI", "PCI-Express", "Thunderbolt", "Secure Digital"]
-                if location != "External" || !physicalTypes.contains(transport) { rejected = true }
-                else { physical.insert(identifier); protocols.insert(transport) }
-            }
             // Disk images must remain ineligible even when their backing file is on an external disk.
-            if IOObjectConformsTo(entry, "IOHDIXController") != 0 || IOObjectConformsTo(entry, "IOHDIXHDDrive") != 0 {
-                rejected = true
+            if IOObjectConformsTo(entry, "IOHDIXController") != 0 || IOObjectConformsTo(entry, "IOHDIXHDDrive") != 0
+                || IOObjectConformsTo(entry, "IODiskImageBlockStorageDeviceInKernel") != 0 {
+                rejected = true; return
             }
-            // Stop at storage device protocol evidence; upstream PCI controllers describe
-            // the Mac's internal controller rather than the location of the attached media.
-            if physical.contains(identifier) { return }
+            let properties = RegistryEntry(handle: entry).property("Protocol Characteristics") as? [String: Any]
+            if let whole {
+                guard let transport = properties?["Physical Interconnect"] as? String else { rejected = true; return }
+                devices.append(Backing(transport: transport, location: properties?["Physical Interconnect Location"] as? String,
+                                       nativeSD: IOObjectConformsTo(entry, "AppleSDXCBlockStorageDevice") != 0,
+                                       removable: PortValue.bool(whole.property("Removable")),
+                                       writable: PortValue.bool(whole.property("Writable"))))
+                physical.insert(identifier)
+                return
+            }
+            var medium: RegistryEntry?
+            if IOObjectConformsTo(entry, "IOBlockStorageDriver") != 0 {
+                let disk = RegistryEntry(handle: child)
+                var mediaID: UInt64 = 0
+                guard child != 0, IOObjectConformsTo(child, "IOMedia") != 0,
+                      PortValue.bool(disk.property("Whole")) == true,
+                      IORegistryEntryGetRegistryEntryID(child, &mediaID) == KERN_SUCCESS else { rejected = true; return }
+                // A card replacement can reuse the same reader and BSD name.
+                physical.insert(mediaID)
+                medium = disk
+            } else if properties?["Physical Interconnect"] != nil {
+                rejected = true; return
+            }
             var iterator: io_iterator_t = 0
             guard IORegistryEntryGetParentIterator(entry, kIOServicePlane, &iterator) == KERN_SUCCESS,
                   iterator != IO_OBJECT_NULL else { rejected = true; return }
@@ -131,16 +179,16 @@ public enum DriveVolumes {
             var foundParent = false
             while case let parent = IOIteratorNext(iterator), parent != 0 {
                 foundParent = true
-                visit(parent, depth: depth + 1)
+                visit(parent, depth: depth + 1, child: entry, whole: medium)
                 IOObjectRelease(parent)
             }
             if !foundParent || IOIteratorIsValid(iterator) == 0 { rejected = true }
         }
         visit(media, depth: 0)
-        guard !rejected, !physical.isEmpty else {
+        guard !rejected, eligible(devices, deviceInternal: deviceInternal) else {
             throw DriveTestError("macOS did not confirm exclusively external physical storage for this volume.")
         }
-        return (physical, protocols)
+        return (physical, Set(devices.map(\.transport)))
     }
 }
 

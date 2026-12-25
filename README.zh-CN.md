@@ -8,9 +8,9 @@
 
 [官网与截图](https://makkuroscope.app/zh) · [最新版本](https://github.com/KohakuKirisame/MakkuroScope/releases/latest) · [提交问题](https://github.com/KohakuKirisame/MakkuroScope/issues/new)
 
-[下载 MakkuroScope 1.0.3（Apple 芯片）](https://github.com/KohakuKirisame/MakkuroScope/releases/download/v1.0.3/MakkuroScope-1.0.3-arm64.dmg) · macOS 14 或更高版本 · [更新说明](https://github.com/KohakuKirisame/MakkuroScope/releases/tag/v1.0.3)
+[下载 MakkuroScope 1.0.4（Apple 芯片）](https://github.com/KohakuKirisame/MakkuroScope/releases/download/v1.0.4/MakkuroScope-1.0.4-arm64.dmg) · macOS 14 或更高版本 · [更新说明](https://github.com/KohakuKirisame/MakkuroScope/releases/tag/v1.0.4)
 
-**1.0.3 开启内置桌宠时，M5 Pro 实测内存占用降低 33.6%。** 应用按需加载当前动作的帧，进程物理内存占用中位数从 44.80 MiB 降至 29.75 MiB，完整保留九种动画和十六个注视方向。
+**1.0.4 更新** — 新增 4 KiB 随机读写（MB/s、IOPS）和延迟测试（平均值、P50、P95、P99）。修复内置读卡器的 SD 卡未列出、exFAT 测试文件回读和清理失败的问题。
 
 打开 DMG，将 **MakkuroScope** 拖入**应用程序**文件夹。升级时先退出正在运行的应用，再替换旧版。命令行工具和中英文说明文件都在 **Command Line Tools** 文件夹中。
 
@@ -21,6 +21,8 @@
 3. 点按**仍要打开**，按提示完成身份验证，再点按**打开**。
 
 ## 菜单栏资源占用
+
+**1.0.3 开启内置桌宠时，M5 Pro 实测内存占用降低 33.6%。** 应用按需加载当前动作的帧，进程物理内存占用中位数从 44.80 MiB 降至 29.75 MiB，完整保留九种动画和十六个注视方向。
 
 ![M5 Pro 同机实测平均单核 CPU、物理内存占用中位数和每秒中断唤醒次数。MakkuroScope 1.0.3 静默时为 0.52%、23.0 MiB、0.50 次，开启桌宠为 0.56%、29.3 MiB、0.50 次。Stats 3.1.5 为 1.55%、40.8 MiB、6.02 次。](Resources/Stats-comparison.svg)
 
@@ -91,7 +93,17 @@ open dist/MakkuroScope.app
 3. 在**诊断**中查看可能原因、置信度、证据和建议检查项。在**提醒**中设置反复断连、协议降级、供电变化和温度异常的 macOS 通知。同时出现的事件可能各有原因。
 4. 将快照、会话或匹配的诊断结论导出为 CSV、JSON 或文本。会话导出包含全部匹配页。
 
-**硬盘测试**测量符合条件的外置物理卷上的顺序文件吞吐量。选择 256 MiB、1 GiB 或 4 GiB，核对目标后确认。测试会写入临时文件、同步落盘、回读并校验内容。写入速率包含同步时间，读取速率包含校验时间。对比测试时应使用相同大小和缓存策略。结果反映本次存储路径和负载，线缆额定规格单独显示在**端口**中。
+### 测试外置硬盘和 SD 卡
+
+在窗口模式下打开**硬盘测试**，选择可写的外置硬盘或可移除 SD 卡，支持 Mac 内置读卡器。挂载和卸载时列表会自动更新。确认前可核对目标和累计写入量。每次测试都新建临时文件，逐块回读校验，只清理本次创建的文件和目录。
+
+| 模式 | 文件大小 | 测量结果 |
+| --- | --- | --- |
+| 顺序 | 256 MiB、1 GiB、4 GiB | 读写速度（MB/s） |
+| 随机 4 KiB | 4、16、64 MiB | 读写速度（MB/s）和每秒操作数（IOPS），全部写完后同步一次 |
+| 延迟 4 KiB | 1、2、4 MiB | 读写延迟的平均值、P50、P95、P99（毫秒），每次写入后都完整同步 |
+
+两项 4 KiB 测试每次只发出一个请求（QD1）。先写满文件，再按随机顺序覆盖每个块一次，并按另一随机顺序回读，累计写入量为文件大小的两倍。计算 MB/s 和 IOPS 时排除文件准备时间，写入计入同步，读取计入校验。读取延迟不含校验时间。仅对比模式、大小和缓存策略均相同的结果。开启使用统计后，只有顺序读写速率会计入社区吞吐量统计。
 
 ## 探索硬件接口
 

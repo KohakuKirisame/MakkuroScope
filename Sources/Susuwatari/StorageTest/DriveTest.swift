@@ -15,30 +15,48 @@ public struct DriveTestResult: Codable, Identifiable, Sendable {
     public let readSeconds: Double
     public let cachePolicy: String
     public let verified: Bool
+    // Absent in sequential runs, including existing version 1 history.
+    public let metrics: DriveAccessMetrics?
+    public var mode: DriveTestMode { metrics?.mode ?? .sequential }
+    public var writeIOPS: Double? { metrics.map { Double($0.operations) / (writeSeconds + syncSeconds) } }
+    public var readIOPS: Double? { metrics.map { Double($0.operations) / readSeconds } }
     public var writeMBps: Double { Double(bytes) / (writeSeconds + syncSeconds) / 1_000_000 }
     public var readMBps: Double { Double(bytes) / readSeconds / 1_000_000 }
 
     public init(id: UUID = UUID(), date: Date = Date(), volumeName: String, fileSystem: String, connection: String,
                 bytes: UInt64, writeSeconds: Double, syncSeconds: Double, readSeconds: Double,
-                cachePolicy: String = DriveTest.cachePolicy, verified: Bool = true) {
+                cachePolicy: String? = nil, verified: Bool = true, metrics: DriveAccessMetrics? = nil) {
         self.id = id; self.date = date; self.volumeName = volumeName; self.fileSystem = fileSystem
         self.connection = connection; self.bytes = bytes; self.writeSeconds = writeSeconds
-        self.syncSeconds = syncSeconds; self.readSeconds = readSeconds; self.cachePolicy = cachePolicy
-        self.verified = verified
+        self.syncSeconds = syncSeconds; self.readSeconds = readSeconds
+        self.cachePolicy = cachePolicy ?? (metrics?.mode ?? .sequential).cachePolicy
+        self.verified = verified; self.metrics = metrics
     }
 }
 
 public struct DriveTestProgress: Sendable {
-    public enum Phase: String, Sendable { case preparing = "Preparing", writing = "Writing", syncing = "Synchronizing", reading = "Reading and verifying", cleaning = "Cleaning up" }
+    public enum Phase: String, Sendable {
+        case preparing = "Preparing", seeding = "Preparing test data", writing = "Writing"
+        case syncing = "Synchronizing", reading = "Reading and verifying", cleaning = "Cleaning up"
+    }
     public let phase: Phase
     public let completedBytes: UInt64
     public let totalBytes: UInt64
+    let hasSeed: Bool
+
+    init(phase: Phase, completedBytes: UInt64, totalBytes: UInt64, hasSeed: Bool = false) {
+        self.phase = phase; self.completedBytes = completedBytes
+        self.totalBytes = totalBytes; self.hasSeed = hasSeed
+    }
+
     public var fraction: Double {
-        switch phase {
+        let fraction = Double(completedBytes) / Double(max(1, totalBytes))
+        return switch phase {
         case .preparing: 0
-        case .writing: 0.45 * Double(completedBytes) / Double(max(1, totalBytes))
+        case .seeding: 0.1 * fraction
+        case .writing: hasSeed ? 0.10 + 0.35 * fraction : 0.45 * fraction
         case .syncing: 0.45
-        case .reading: 0.50 + 0.45 * Double(completedBytes) / Double(max(1, totalBytes))
+        case .reading: 0.50 + 0.45 * fraction
         case .cleaning: 0.95
         }
     }
@@ -67,10 +85,11 @@ public enum DriveTest {
 
     /// Only call after an explicit user confirmation. A selection is revalidated
     /// immediately before any mutation; all mutations are relative to its pinned FD.
-    public static func run(volume: DriveVolume, bytes: UInt64, cancellation: DriveTestCancellation,
+    public static func run(volume: DriveVolume, bytes: UInt64, mode: DriveTestMode = .sequential,
+                           cancellation: DriveTestCancellation,
                            progress: @escaping @Sendable (DriveTestProgress) -> Void) throws -> DriveTestResult {
-        guard allowedSizes.contains(bytes) else { throw DriveTestError("Choose a supported test size: 256 MiB, 1 GiB or 4 GiB.") }
-        return try run(volume: volume, bytes: bytes, cancellation: cancellation, progress: progress,
+        guard mode.allowedSizes.contains(bytes) else { throw DriveTestError("Choose a supported size for this test mode.") }
+        return try run(volume: volume, bytes: bytes, mode: mode, cancellation: cancellation, progress: progress,
                        readUntil: nil, check: {})
     }
 
@@ -84,11 +103,11 @@ public enum DriveTest {
         guard deadline > .now, deadline <= ContinuousClock.now.advanced(by: .seconds(30)) else {
             throw DriveTestError("The load interval expired before sampling finished.")
         }
-        _ = try run(volume: volume, bytes: readLoadBytes, cancellation: .init(), progress: { _ in },
+        _ = try run(volume: volume, bytes: readLoadBytes, mode: .sequential, cancellation: .init(), progress: { _ in },
                     readUntil: deadline, check: check)
     }
 
-    private static func run(volume: DriveVolume, bytes: UInt64, cancellation: DriveTestCancellation,
+    private static func run(volume: DriveVolume, bytes: UInt64, mode: DriveTestMode, cancellation: DriveTestCancellation,
                             progress: @escaping @Sendable (DriveTestProgress) -> Void,
                             readUntil: ContinuousClock.Instant?, check: () throws -> Void) throws -> DriveTestResult {
         try cancellation.check()
@@ -107,26 +126,28 @@ public enum DriveTest {
         }
         let identity = UUID()
         let directory = try DriveTestDirectory(root: root, name: ".makkuroscope-test-" + identity.uuidString)
+        let timings: DriveTimings
         do {
-            let timings = try perform(directory: directory, bytes: bytes, cancellation: cancellation,
+            timings = try perform(directory: directory, bytes: bytes, mode: mode, cancellation: cancellation,
                                       progress: progress, readUntil: readUntil) {
                 try check()
                 try DriveVolumes.validatePinned(volume, root: root)
-                try requireSpace(root: root, bytes: min(bytes, 8 * 1_024 * 1_024), reserve: reserve)
+                try requireSpace(root: root, bytes: directory.remainingAllocation(for: bytes), reserve: reserve)
             }
-            progress(.init(phase: .cleaning, completedBytes: bytes, totalBytes: bytes))
-            try directory.cleanup()
-            return DriveTestResult(id: identity, volumeName: volume.name, fileSystem: volume.fileSystem,
-                connection: volume.connection, bytes: bytes, writeSeconds: timings.write,
-                syncSeconds: timings.sync, readSeconds: timings.read)
         } catch {
             progress(.init(phase: .cleaning, completedBytes: 0, totalBytes: bytes))
             do { try directory.cleanup() }
             catch let cleanupError {
-                throw DriveTestError(error.localizedDescription + " " + cleanupError.localizedDescription)
+                throw DriveTestError(error.localizedDescription + "\n" + cleanupError.localizedDescription)
             }
             throw error
         }
+        progress(.init(phase: .cleaning, completedBytes: bytes, totalBytes: bytes))
+        try directory.cleanup()
+        try cancellation.check()
+        return DriveTestResult(id: identity, volumeName: volume.name, fileSystem: volume.fileSystem,
+            connection: volume.connection, bytes: bytes, writeSeconds: timings.write,
+            syncSeconds: timings.sync, readSeconds: timings.read, metrics: timings.metrics)
     }
 
     static func requireSpace(root: Int32, bytes: UInt64, reserve: UInt64) throws {
@@ -140,10 +161,15 @@ public enum DriveTest {
 
     /// Internal seam for temporary-directory tests. Production always supplies the
     /// strict physical-volume validator above, and cannot opt out of uncached I/O.
-    static func perform(directory: DriveTestDirectory, bytes: UInt64, cancellation: DriveTestCancellation,
+    static func perform(directory: DriveTestDirectory, bytes: UInt64, mode: DriveTestMode = .sequential,
+                        cancellation: DriveTestCancellation,
                         progress: @escaping @Sendable (DriveTestProgress) -> Void,
                         readUntil: ContinuousClock.Instant? = nil,
-                        validate: () throws -> Void) throws -> (write: Double, sync: Double, read: Double) {
+                        validate: () throws -> Void) throws -> DriveTimings {
+        if mode != .sequential {
+            return try performAccess(directory: directory, bytes: bytes, mode: mode, cancellation: cancellation,
+                                     progress: progress, validate: validate)
+        }
         let blockSize = 8 * 1_024 * 1_024
         let block = UnsafeMutableRawPointer.allocate(byteCount: blockSize, alignment: 4_096)
         let readBlock = UnsafeMutableRawPointer.allocate(byteCount: blockSize, alignment: 4_096)
@@ -229,10 +255,10 @@ public enum DriveTest {
         try cancellation.check()
         try validate()
         guard writeSeconds > 0, syncSeconds >= 0, readSeconds > 0 else { throw DriveTestError("The timing interval was invalid.") }
-        return (writeSeconds, syncSeconds, readSeconds)
+        return DriveTimings(write: writeSeconds, sync: syncSeconds, read: readSeconds, metrics: nil)
     }
 
-    private static func seconds(_ duration: Duration) -> Double {
+    static func seconds(_ duration: Duration) -> Double {
         let parts = duration.components
         return Double(parts.seconds) + Double(parts.attoseconds) / 1e18
     }
@@ -245,7 +271,9 @@ final class DriveTestDirectory {
     let descriptor: Int32
     let name: String
     private let directoryIdentity: stat
-    private var fileIdentity: stat?
+    // exFAT can assign a different file number on first allocation. Keep the
+    // exclusive creation handle alive even after the caller closes its writer.
+    private var pinnedFile: Int32 = -1
     private var cleaned = false
     private let filename = "test-data.bin"
 
@@ -265,37 +293,48 @@ final class DriveTestDirectory {
         self.descriptor = descriptor; directoryIdentity = metadata
     }
 
-    deinit { close(descriptor) }
+    deinit {
+        if pinnedFile >= 0 { close(pinnedFile) }
+        close(descriptor)
+    }
 
     func createFile() throws -> Int32 {
-        guard fileIdentity == nil else { throw DriveTestError("A test file has already been created.") }
+        guard !cleaned, pinnedFile < 0 else { throw DriveTestError("A test file has already been created.") }
         let fd = openat(descriptor, filename, O_RDWR | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0o600)
         guard fd >= 0 else { throw drivePOSIX("Create exclusive test file") }
-        var metadata = stat()
-        guard fstat(fd, &metadata) == 0 else { close(fd); throw drivePOSIX("Read test file identity") }
-        fileIdentity = metadata
-        return fd
+        pinnedFile = fd
+        let writer = fcntl(fd, F_DUPFD_CLOEXEC, 0)
+        guard writer >= 0 else { throw drivePOSIX("Create exclusive test file") }
+        return writer
     }
 
     func openReader() throws -> Int32 {
-        let fd = openat(descriptor, filename, O_RDONLY | O_NOFOLLOW | O_CLOEXEC)
+        let fd = openat(descriptor, filename, O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC)
         guard fd >= 0 else { throw drivePOSIX("Reopen test file") }
         var metadata = stat()
-        guard let original = fileIdentity, fstat(fd, &metadata) == 0, same(original, metadata) else {
+        guard fstat(fd, &metadata) == 0, matchesPinnedFile(metadata) else {
             close(fd); throw DriveTestError("The temporary test file changed identity.")
         }
         return fd
     }
 
+    func remainingAllocation(for bytes: UInt64) throws -> UInt64 {
+        guard pinnedFile >= 0 else { return bytes }
+        var metadata = stat()
+        guard fstat(pinnedFile, &metadata) == 0, metadata.st_size >= 0 else { throw drivePOSIX("Read test file identity") }
+        return bytes - min(bytes, UInt64(metadata.st_size))
+    }
+
     func cleanup() throws {
         if cleaned { return }
         let message = "Automatic cleanup could not safely finish. The folder '\(name)' may remain on the selected volume; remove it manually after reconnecting."
-        if let original = fileIdentity {
+        if pinnedFile >= 0 {
             var current = stat()
             if fstatat(descriptor, filename, &current, AT_SYMLINK_NOFOLLOW) == 0 {
-                guard same(original, current), unlinkat(descriptor, filename, 0) == 0 else { throw DriveTestError(message) }
+                guard matchesPinnedFile(current), unlinkat(descriptor, filename, 0) == 0 else { throw DriveTestError(message) }
             } else if errno != ENOENT { throw DriveTestError(message) }
-            fileIdentity = nil
+            close(pinnedFile)
+            pinnedFile = -1
         }
         var current = stat()
         if fstatat(root, name, &current, AT_SYMLINK_NOFOLLOW) == 0 {
@@ -304,7 +343,16 @@ final class DriveTestDirectory {
         cleaned = true
     }
 
-    private func same(_ a: stat, _ b: stat) -> Bool { a.st_dev == b.st_dev && a.st_ino == b.st_ino && a.st_mode == b.st_mode }
+    private func matchesPinnedFile(_ candidate: stat) -> Bool {
+        var original = stat()
+        return pinnedFile >= 0 && fstat(pinnedFile, &original) == 0
+            && original.st_mode & S_IFMT == S_IFREG && original.st_nlink == 1
+            && same(original, candidate)
+    }
+
+    private func same(_ a: stat, _ b: stat) -> Bool {
+        a.st_dev == b.st_dev && a.st_ino == b.st_ino && (a.st_mode & S_IFMT) == (b.st_mode & S_IFMT)
+    }
 }
 
 func drivePOSIX(_ operation: String) -> DriveTestError {
